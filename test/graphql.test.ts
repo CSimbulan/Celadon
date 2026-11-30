@@ -207,6 +207,57 @@ describe("notes", () => {
   });
 });
 
+describe("lucky friends", () => {
+  const SET = `mutation ($a: ID!, $b: ID!, $lucky: Boolean!) {
+    setLucky(accountId: $a, otherAccountId: $b, lucky: $lucky) { luckyPairs { accountIds } }
+  }`;
+  const pairs = async (userId: string) =>
+    (await run(userId, `{ me { luckyPairs { accountIds } } }`)).me.luckyPairs.map(
+      (p: { accountIds: string[] }) => [...p.accountIds].sort().join("+"),
+    );
+
+  it("are one pair whichever way round, many per account, and can be unset", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    const brock = await addAccount(ann, { name: "Brock" });
+    await run(ann, SET, { a: ash.id, b: misty.id, lucky: true });
+    // The same pair the other way round, and twice at once, is still one pair.
+    await Promise.all([
+      run(ann, SET, { a: misty.id, b: ash.id, lucky: true }),
+      run(ann, SET, { a: misty.id, b: ash.id, lucky: true }),
+    ]);
+    await run(ann, SET, { a: ash.id, b: brock.id, lucky: true });
+    const key = (x: string, y: string) => [x, y].sort().join("+");
+    expect((await pairs(ann)).sort()).toEqual(
+      [key(ash.id, misty.id), key(ash.id, brock.id)].sort(),
+    );
+
+    const data = await run(ann, SET, { a: misty.id, b: ash.id, lucky: false });
+    expect(data.setLucky.luckyPairs).toHaveLength(1);
+    // Unsetting a pair that isn't lucky is fine.
+    await run(ann, SET, { a: misty.id, b: brock.id, lucky: false });
+    expect(await pairs(ann)).toEqual([key(ash.id, brock.id)]);
+  });
+
+  it("refuse an account with itself, and go when an account is deleted", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    expect(await errorCode(ann, SET, { a: ash.id, b: ash.id, lucky: true })).toBe("BAD_USER_INPUT");
+    await run(ann, SET, { a: ash.id, b: misty.id, lucky: true });
+    await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: misty.id });
+    expect(await pairs(ann)).toEqual([]);
+  });
+
+  it("only join the caller's own accounts", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const brock = await addAccount(bob, { name: "Brock" });
+    expect(await errorCode(ann, SET, { a: ash.id, b: brock.id, lucky: true })).toBe("NOT_FOUND");
+    expect(await errorCode(bob, SET, { a: brock.id, b: ash.id, lucky: true })).toBe("NOT_FOUND");
+    expect(await pairs(ann)).toEqual([]);
+    expect(await pairs(bob)).toEqual([]);
+  });
+});
+
 describe("privacy", () => {
   it("needs a signed-in user", async () => {
     expect(await errorCode(null, `{ me { id } }`)).toBe("UNAUTHENTICATED");

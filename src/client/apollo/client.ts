@@ -5,7 +5,13 @@ function makeCache() {
   return new InMemoryCache({
     typePolicies: {
       // Lists come back complete from the server (or from optimistic responses), so replace them.
-      User: { fields: { accounts: { merge: false }, notes: { merge: false } } },
+      User: {
+        fields: {
+          accounts: { merge: false },
+          notes: { merge: false },
+          luckyPairs: { merge: false },
+        },
+      },
       GoAccount: { fields: { notes: { merge: false } } },
     },
   });

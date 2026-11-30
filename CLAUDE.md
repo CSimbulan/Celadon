@@ -21,7 +21,8 @@ notes first, then the Pokémon API proxy, then one tracker tab per PR).
 
 ```bash
 npm run dev            # next dev on :3000 using MONGODB_URI from .env.local (real database)
-npm run dev:memory     # next dev against a throwaway in-memory MongoDB, dev login on; PORT=… to change port
+npm run dev:memory     # next dev against a throwaway in-memory MongoDB, dev login on, sample Pokémon; PORT=… to change port
+npm run dev:memory:pokemon  # the same, but with the real pokemon-go-api (POKEMON_API_KEY in .env.local)
 npm test               # Vitest: unit tests + API tests (in-memory MongoDB)
 npm run test:e2e       # Playwright (desktop + phone); starts dev:memory on :3100
 npm run lint           # ESLint (next + prettier config)
@@ -89,8 +90,12 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - Cells edit in place (`EditableCell`): Enter or leaving saves, Escape cancels, an invalid value
   stays open with its error shown inside the cell (a floating one was clipped by the table's
   sideways scroll).
-- Deleting an account must delete everything that belongs to it (notes now; tracker data later):
-  see `deleteAccount`.
+- Deleting an account must delete everything that belongs to it (notes, lucky pairs; tracker
+  data later): see `deleteAccount`.
+- Lucky Chart (`/lucky`, `LuckyChart.tsx`): a `LuckyPair` document exists only while two accounts
+  are lucky friends, unique per owner by `pairKey` ("<id>:<id>", sorted). Don't put a unique index
+  on the `accountIds` array: that would allow only one lucky friend per account. Wider screens
+  show a grid, phones one account's list; both use the same "Ash and Misty" toggle buttons.
 
 ## Pokémon data
 

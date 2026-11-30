@@ -16,9 +16,11 @@ import { insertIndex, planInsert, positionsAfter } from "../../lib/position";
 import { TEAMS } from "../../lib/teams";
 import {
   GoAccountModel,
+  LuckyPairModel,
   NoteModel,
   UserModel,
   type GoAccountDoc,
+  type LuckyPairDoc,
   type NoteDoc,
   type UserDoc,
 } from "../db/models";
@@ -100,6 +102,7 @@ function buildSchema() {
   const UserRef = builder.objectRef<UserDoc>("User");
   const AccountRef = builder.objectRef<GoAccountDoc>("GoAccount");
   const NoteRef = builder.objectRef<NoteDoc>("Note");
+  const LuckyPairRef = builder.objectRef<LuckyPairDoc>("LuckyPair");
   const NotePayloadRef = builder.objectRef<{ account: GoAccountDoc; me: UserDoc }>(
     "NoteChangePayload",
   );
@@ -151,6 +154,24 @@ function buildSchema() {
         resolve: async (u) =>
           (await NoteModel.find({ ownerId: u._id }).lean<NoteDoc[]>()).sort(compareNotes),
       }),
+      luckyPairs: t.field({
+        type: [LuckyPairRef],
+        description: "Pairs of their accounts that are lucky friends.",
+        resolve: (u) =>
+          LuckyPairModel.find({ ownerId: u._id }).sort({ createdAt: 1 }).lean<LuckyPairDoc[]>(),
+      }),
+    }),
+  });
+
+  LuckyPairRef.implement({
+    description: "Two of the owner's accounts that are lucky friends.",
+    fields: (t) => ({
+      id: t.id({ resolve: (p) => p.pairKey }),
+      accountIds: t.idList({
+        description: "The two accounts, in a fixed order.",
+        resolve: (p) => p.accountIds.map((id) => id.toString()),
+      }),
+      since: t.string({ resolve: (p) => iso(p.createdAt) }),
     }),
   });
 
@@ -348,8 +369,40 @@ function buildSchema() {
           const account = await ownedAccount(ctx, id);
           // Every collection that belongs to an account is cleaned up here.
           await NoteModel.deleteMany({ accountId: account._id });
+          await LuckyPairModel.deleteMany({ accountIds: account._id });
           await GoAccountModel.deleteOne({ _id: account._id });
           forget(ctx, account._id);
+          return me(ctx);
+        },
+      }),
+
+      setLucky: t.field({
+        type: UserRef,
+        description:
+          "Mark two of the owner's accounts as lucky friends, or not. Returns the owner.",
+        args: {
+          accountId: t.arg.id({ required: true }),
+          otherAccountId: t.arg.id({ required: true }),
+          lucky: t.arg.boolean({ required: true }),
+        },
+        resolve: async (_root, { accountId, otherAccountId, lucky }, ctx) => {
+          const a = await ownedAccount(ctx, accountId);
+          const b = await ownedAccount(ctx, otherAccountId);
+          if (a._id.equals(b._id)) throw badInput("An account can't be lucky friends with itself");
+          const pair = [a._id, b._id].sort((x, y) => x.toString().localeCompare(y.toString()));
+          const pairKey = pair.map(String).join(":");
+          if (lucky) {
+            await LuckyPairModel.updateOne(
+              { ownerId: a.ownerId, pairKey },
+              { $setOnInsert: { ownerId: a.ownerId, pairKey, accountIds: pair } },
+              { upsert: true },
+            ).catch((err: { code?: number }) => {
+              // Two taps at once both tried to create it: it exists, which is what was asked.
+              if (err.code !== 11000) throw err;
+            });
+          } else {
+            await LuckyPairModel.deleteOne({ ownerId: a.ownerId, pairKey });
+          }
           return me(ctx);
         },
       }),

@@ -35,6 +35,14 @@ type GoAccount {
   team: Team!
 }
 
+"""Two of the owner's accounts that are lucky friends."""
+type LuckyPair {
+  """The two accounts, in a fixed order."""
+  accountIds: [ID!]!
+  id: ID!
+  since: String!
+}
+
 type Mutation {
   """Add an account at the end of the owner's order. Returns the owner."""
   createAccount(input: AccountInput!): User!
@@ -48,6 +56,11 @@ type Mutation {
   Put an account between two others in the owner's order: `beforeId` is the one directly above it, `afterId` the one directly below (neither: the end). Returns the owner.
   """
   moveAccount(afterId: ID, beforeId: ID, id: ID!): User!
+
+  """
+  Mark two of the owner's accounts as lucky friends, or not. Returns the owner.
+  """
+  setLucky(accountId: ID!, lucky: Boolean!, otherAccountId: ID!): User!
 
   """Change some of an account's fields (one cell at a time, or several)."""
   updateAccount(id: ID!, input: AccountInput!): GoAccount!
@@ -168,6 +181,9 @@ type User {
   accounts: [GoAccount!]!
   email: String!
   id: ID!
+
+  """Pairs of their accounts that are lucky friends."""
+  luckyPairs: [LuckyPair!]!
   name: String
 
   """Every note on every account: open first, High first, newest first."""

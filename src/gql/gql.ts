@@ -27,6 +27,8 @@ type Documents = {
     "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.DeleteNoteDocument,
     "\n  fragment PokemonFields on Pokemon {\n    id\n    dex\n    species\n    name\n    form\n    types\n    legendary\n    mythical\n    ultraBeast\n    costume\n    imageUrl\n  }\n": typeof types.PokemonFieldsFragmentDoc,
     "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n": typeof types.PokemonSearchDocument,
+    "\n  query LuckyChart {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": typeof types.LuckyChartDocument,
+    "\n  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {\n    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {\n      id\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": typeof types.SetLuckyDocument,
 };
 const documents: Documents = {
     "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    position\n  }\n": types.AccountFieldsFragmentDoc,
@@ -42,6 +44,8 @@ const documents: Documents = {
     "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n": types.DeleteNoteDocument,
     "\n  fragment PokemonFields on Pokemon {\n    id\n    dex\n    species\n    name\n    form\n    types\n    legendary\n    mythical\n    ultraBeast\n    costume\n    imageUrl\n  }\n": types.PokemonFieldsFragmentDoc,
     "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n": types.PokemonSearchDocument,
+    "\n  query LuckyChart {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": types.LuckyChartDocument,
+    "\n  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {\n    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {\n      id\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": types.SetLuckyDocument,
 };
 
 /**
@@ -110,6 +114,14 @@ export function graphql(source: "\n  fragment PokemonFields on Pokemon {\n    id
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n"): (typeof documents)["\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query LuckyChart {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n"): (typeof documents)["\n  query LuckyChart {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {\n    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {\n      id\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {\n    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {\n      id\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

@@ -18,7 +18,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "schema:print": "tsx scripts/print-schema.mts",
-    "codegen": "npm run schema:print && graphql-codegen"
+    "codegen": "npm run schema:print && graphql-codegen",
+    "dev:memory:pokemon": "tsx scripts/dev-memory.mts --live-pokemon"
   },
   "dependencies": {
     "@apollo/client": "^4.3.8",

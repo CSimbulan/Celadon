@@ -101,6 +101,18 @@ export interface PokemonCacheDoc {
   entries: PokemonEntry[];
 }
 
+/**
+ * Two of the owner's accounts that are lucky friends (a document exists only while they are).
+ * `accountIds` is the pair sorted, and `pairKey` ("<id>:<id>") makes each pair unique.
+ */
+export interface LuckyPairDoc {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  accountIds: [Types.ObjectId, Types.ObjectId];
+  pairKey: string;
+  createdAt: Date;
+}
+
 const userSchema = new Schema<UserDoc>(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -176,6 +188,19 @@ const pokemonCacheSchema = new Schema<PokemonCacheDoc>({
   entries: { type: Schema.Types.Mixed, required: true },
 });
 
+const luckyPairSchema = new Schema<LuckyPairDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    accountIds: { type: [ObjectId], ref: "GoAccount", required: true },
+    pairKey: { type: String, required: true },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+);
+// Not a unique index on accountIds: on an array that would make each account unique, allowing
+// only one lucky friend per account.
+luckyPairSchema.index({ ownerId: 1, pairKey: 1 }, { unique: true });
+luckyPairSchema.index({ accountIds: 1 });
+
 function model<T>(name: string, schema: Schema<T>): Model<T> {
   // This file runs more than once in one server: Next.js dev reloads it, and the page code and the
   // API code each load their own copy. Replace an existing model rather than reuse it (a reused
@@ -192,3 +217,4 @@ export const RateLimitModel = model("RateLimit", rateLimitSchema);
 export const GoAccountModel = model("GoAccount", goAccountSchema);
 export const NoteModel = model("Note", noteSchema);
 export const PokemonCacheModel = model("PokemonCache", pokemonCacheSchema);
+export const LuckyPairModel = model("LuckyPair", luckyPairSchema);

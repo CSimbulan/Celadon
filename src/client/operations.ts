@@ -159,3 +159,36 @@ export const PokemonSearchQuery = graphql(`
     }
   }
 `);
+
+/** The Lucky Chart: every account (with notes, for the Lucky notes) and the lucky pairs. */
+export const LuckyChartQuery = graphql(`
+  query LuckyChart {
+    me {
+      id
+      accounts {
+        id
+        name
+        team
+        notes {
+          ...NoteFields
+        }
+      }
+      luckyPairs {
+        id
+        accountIds
+      }
+    }
+  }
+`);
+
+export const SetLuckyMutation = graphql(`
+  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {
+    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {
+      id
+      luckyPairs {
+        id
+        accountIds
+      }
+    }
+  }
+`);
