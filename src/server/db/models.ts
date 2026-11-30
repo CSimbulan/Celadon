@@ -1,4 +1,6 @@
 import mongoose, { Schema, type Model, type Types } from "mongoose";
+import { NOTE_PRIORITIES, NOTE_TABS, type NotePriority, type NoteTab } from "../../lib/notes";
+import { TEAMS, type Team } from "../../lib/teams";
 
 // Explicit interfaces: Mongoose's InferSchemaType is slow enough to exhaust tsc's memory.
 type Timestamps = { createdAt: Date; updatedAt: Date };
@@ -58,6 +60,36 @@ export interface RateLimitDoc {
   expiresAt: Date;
 }
 
+/** One Pokémon GO account the user tracks. Private to its owner. */
+export interface GoAccountDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  /** Trainer name (or any label the owner prefers). */
+  name: string;
+  team: Team;
+  level: number;
+  /** 12 digits, or "" when not entered. Shown as "1234 5678 9012". */
+  friendCode: string;
+  /** Uppercase letters and digits, or "". */
+  referralCode: string;
+  raidPasses: number;
+  remoteRaidPasses: number;
+  maxParticles: number;
+  /** Fractional-index key for the owner's own order (see src/lib/position.ts). */
+  position: string;
+}
+
+/** A note on one account, for one dashboard tab. Private to the account's owner. */
+export interface NoteDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  accountId: Types.ObjectId;
+  tab: NoteTab;
+  text: string;
+  priority: NotePriority;
+  done: boolean;
+}
+
 const userSchema = new Schema<UserDoc>(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -96,6 +128,36 @@ const rateLimitSchema = new Schema<RateLimitDoc>({
   expiresAt: { type: Date, required: true, index: { expires: 0 } },
 });
 
+const goAccountSchema = new Schema<GoAccountDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    name: { type: String, required: true, trim: true },
+    team: { type: String, enum: TEAMS, required: true, default: "NONE" },
+    level: { type: Number, required: true, default: 1 },
+    friendCode: { type: String, default: "" },
+    referralCode: { type: String, default: "" },
+    raidPasses: { type: Number, required: true, default: 0 },
+    remoteRaidPasses: { type: Number, required: true, default: 0 },
+    maxParticles: { type: Number, required: true, default: 0 },
+    position: { type: String, required: true },
+  },
+  { timestamps: true },
+);
+goAccountSchema.index({ ownerId: 1, position: 1 });
+
+const noteSchema = new Schema<NoteDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    accountId: { type: ObjectId, ref: "GoAccount", required: true, index: true },
+    tab: { type: String, enum: NOTE_TABS, required: true },
+    text: { type: String, required: true },
+    priority: { type: String, enum: NOTE_PRIORITIES, required: true, default: "NORMAL" },
+    done: { type: Boolean, required: true, default: false },
+  },
+  { timestamps: true },
+);
+noteSchema.index({ ownerId: 1, createdAt: -1 });
+
 function model<T>(name: string, schema: Schema<T>): Model<T> {
   // This file runs more than once in one server: Next.js dev reloads it, and the page code and the
   // API code each load their own copy. Replace an existing model rather than reuse it (a reused
@@ -109,3 +171,5 @@ export const UserModel = model("User", userSchema);
 export const EmailTokenModel = model("EmailToken", emailTokenSchema);
 export const SignInFailureModel = model("SignInFailure", signInFailureSchema);
 export const RateLimitModel = model("RateLimit", rateLimitSchema);
+export const GoAccountModel = model("GoAccount", goAccountSchema);
+export const NoteModel = model("Note", noteSchema);

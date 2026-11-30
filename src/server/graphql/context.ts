@@ -1,0 +1,36 @@
+import DataLoader from "dataloader";
+import { Types } from "mongoose";
+import { compareNotes } from "../../lib/notes";
+import { GoAccountModel, NoteModel, type GoAccountDoc, type NoteDoc } from "../db/models";
+
+export type Loaders = ReturnType<typeof createLoaders>;
+
+export type Context = {
+  /** Signed-in user's id, or null for anonymous requests. */
+  userId: string | null;
+  loaders: Loaders;
+};
+
+const ids = (keys: readonly string[]) => keys.map((k) => new Types.ObjectId(k));
+
+/** Per-request loaders, so resolvers don't issue one query per account. */
+export function createLoaders() {
+  return {
+    accountById: new DataLoader<string, GoAccountDoc | null>(async (keys) => {
+      const docs = await GoAccountModel.find({ _id: { $in: ids(keys) } }).lean<GoAccountDoc[]>();
+      const map = new Map(docs.map((d) => [d._id.toString(), d]));
+      return keys.map((k) => map.get(k) ?? null);
+    }),
+    /** Each account's notes, open before done, High first, newest first. */
+    notesByAccount: new DataLoader<string, NoteDoc[]>(async (keys) => {
+      const docs = await NoteModel.find({ accountId: { $in: ids(keys) } }).lean<NoteDoc[]>();
+      const map = new Map<string, NoteDoc[]>(keys.map((k) => [k, []]));
+      for (const d of docs) map.get(d.accountId.toString())?.push(d);
+      return keys.map((k) => (map.get(k) ?? []).sort(compareNotes));
+    }),
+  };
+}
+
+export function createContext(userId: string | null): Context {
+  return { userId, loaders: createLoaders() };
+}

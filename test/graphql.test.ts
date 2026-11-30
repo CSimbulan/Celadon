@@ -1,0 +1,268 @@
+import { graphql, type ExecutionResult } from "graphql";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import mongoose from "mongoose";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { connectDb } from "../src/server/db/connect";
+import { GoAccountModel, NoteModel, UserModel } from "../src/server/db/models";
+import { createContext } from "../src/server/graphql/context";
+import { schema } from "../src/server/graphql/schema";
+
+// The real schema, run through graphql() against an in-memory MongoDB, as Ann and Bob.
+
+let mongo: MongoMemoryServer;
+let ann: string;
+let bob: string;
+
+beforeAll(async () => {
+  mongo = await MongoMemoryServer.create();
+  await connectDb(mongo.getUri("celadon-graphql-test"));
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+  await mongo.stop();
+});
+
+beforeEach(async () => {
+  await mongoose.connection.db!.dropDatabase();
+  await Promise.all(Object.values(mongoose.models).map((m) => m.syncIndexes()));
+  ann = (await UserModel.create({ email: "ann@example.com", name: "Ann" }))._id.toString();
+  bob = (await UserModel.create({ email: "bob@example.com", name: "Bob" }))._id.toString();
+});
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Data = any;
+
+async function exec(userId: string | null, source: string, variableValues?: object) {
+  return (await graphql({
+    schema,
+    source,
+    variableValues: variableValues as Record<string, unknown>,
+    contextValue: createContext(userId),
+  })) as ExecutionResult<Data>;
+}
+
+/** Run as `userId`, failing the test on any GraphQL error. */
+async function run(userId: string | null, source: string, variableValues?: object) {
+  const result = await exec(userId, source, variableValues);
+  if (result.errors?.length) throw result.errors[0];
+  return result.data!;
+}
+
+/** The error code of a query that must fail. */
+async function errorCode(userId: string | null, source: string, variableValues?: object) {
+  const result = await exec(userId, source, variableValues);
+  if (!result.errors?.length) throw new Error("Expected an error");
+  return result.errors[0].extensions?.code;
+}
+
+const ACCOUNT_FIELDS = `id name team level friendCode referralCode raidPasses remoteRaidPasses maxParticles`;
+
+async function addAccount(userId: string, input: object) {
+  const data = await run(
+    userId,
+    `mutation ($input: AccountInput!) { createAccount(input: $input) { accounts { ${ACCOUNT_FIELDS} } } }`,
+    { input },
+  );
+  return data.createAccount.accounts.at(-1) as { id: string; name: string };
+}
+
+const names = async (userId: string) =>
+  (await run(userId, `{ me { accounts { name } } }`)).me.accounts.map(
+    (a: { name: string }) => a.name,
+  );
+
+describe("accounts", () => {
+  it("are created with defaults, in order, and returned on the owner", async () => {
+    const created = await addAccount(ann, {
+      name: " Ash ",
+      team: "VALOR",
+      friendCode: "1234 5678 9012",
+      referralCode: "ab12",
+    });
+    expect(created).toMatchObject({
+      name: "Ash",
+      team: "VALOR",
+      level: 1,
+      friendCode: "123456789012",
+      referralCode: "AB12",
+      raidPasses: 0,
+      remoteRaidPasses: 0,
+      maxParticles: 0,
+    });
+    await addAccount(ann, { name: "Misty" });
+    await addAccount(ann, { name: "Brock" });
+    expect(await names(ann)).toEqual(["Ash", "Misty", "Brock"]);
+  });
+
+  it("refuse bad values", async () => {
+    const create = `mutation ($input: AccountInput!) { createAccount(input: $input) { id } }`;
+    expect(await errorCode(ann, create, { input: {} })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, create, { input: { name: "Ash", level: 81 } })).toBe(
+      "BAD_USER_INPUT",
+    );
+    expect(await errorCode(ann, create, { input: { name: "Ash", friendCode: "123" } })).toBe(
+      "BAD_USER_INPUT",
+    );
+    expect(await errorCode(ann, create, { input: { name: "Ash", raidPasses: -2 } })).toBe(
+      "BAD_USER_INPUT",
+    );
+    expect(await GoAccountModel.countDocuments()).toBe(0);
+  });
+
+  it("update one field at a time, keeping the rest", async () => {
+    const { id } = await addAccount(ann, { name: "Ash", level: 30, raidPasses: 2 });
+    const update = `mutation ($id: ID!, $input: AccountInput!) { updateAccount(id: $id, input: $input) { ${ACCOUNT_FIELDS} } }`;
+    const data = await run(ann, update, { id, input: { raidPasses: 5 } });
+    expect(data.updateAccount).toMatchObject({ name: "Ash", level: 30, raidPasses: 5 });
+    const cleared = await run(ann, update, { id, input: { friendCode: "" } });
+    expect(cleared.updateAccount.friendCode).toBe("");
+    expect(await errorCode(ann, update, { id, input: { name: "" } })).toBe("BAD_USER_INPUT");
+  });
+
+  it("move between neighbours, and to the end", async () => {
+    const a = await addAccount(ann, { name: "A" });
+    const b = await addAccount(ann, { name: "B" });
+    const c = await addAccount(ann, { name: "C" });
+    const move = `mutation ($id: ID!, $before: ID, $after: ID) { moveAccount(id: $id, beforeId: $before, afterId: $after) { accounts { name } } }`;
+    // C to the top (above A).
+    await run(ann, move, { id: c.id, after: a.id });
+    expect(await names(ann)).toEqual(["C", "A", "B"]);
+    // C between A and B.
+    await run(ann, move, { id: c.id, before: a.id, after: b.id });
+    expect(await names(ann)).toEqual(["A", "C", "B"]);
+    // A to the end.
+    const data = await run(ann, move, { id: a.id });
+    expect(data.moveAccount.accounts.map((x: { name: string }) => x.name)).toEqual(["C", "B", "A"]);
+  });
+
+  it("delete with their notes", async () => {
+    const a = await addAccount(ann, { name: "A" });
+    const b = await addAccount(ann, { name: "B" });
+    const note = `mutation ($id: ID!) { createNote(accountId: $id, tab: GENERAL, text: "hi") { me { id } } }`;
+    await run(ann, note, { id: a.id });
+    await run(ann, note, { id: b.id });
+    const data = await run(
+      ann,
+      `mutation ($id: ID!) { deleteAccount(id: $id) { accounts { name } notes { account { name } } } }`,
+      { id: a.id },
+    );
+    expect(data.deleteAccount.accounts).toEqual([{ name: "B" }]);
+    expect(data.deleteAccount.notes).toEqual([{ account: { name: "B" } }]);
+    expect(await NoteModel.countDocuments()).toBe(1);
+  });
+});
+
+describe("notes", () => {
+  const CREATE = `mutation ($id: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {
+    createNote(accountId: $id, tab: $tab, text: $text, priority: $priority) {
+      account { notes { id text tab priority done } }
+      me { notes { text account { name } } }
+    }
+  }`;
+
+  it("go on an account and into the feed, High first and done last", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    await run(ann, CREATE, { id: ash.id, tab: "GENERAL", text: "Use passes" });
+    const first = await run(ann, CREATE, {
+      id: misty.id,
+      tab: "BATTLE",
+      text: "Work on Fire types",
+      priority: "HIGH",
+    });
+    expect(first.createNote.account.notes).toMatchObject([
+      { text: "Work on Fire types", tab: "BATTLE", priority: "HIGH", done: false },
+    ]);
+    const feed = await run(ann, CREATE, { id: ash.id, tab: "GENERAL", text: "Newest" });
+    expect(feed.createNote.me.notes.map((n: { text: string }) => n.text)).toEqual([
+      "Work on Fire types",
+      "Newest",
+      "Use passes",
+    ]);
+
+    const noteId = first.createNote.account.notes[0].id;
+    const done = await run(
+      ann,
+      `mutation ($id: ID!) { updateNote(id: $id, done: true) { me { notes { text done } } } }`,
+      { id: noteId },
+    );
+    expect(done.updateNote.me.notes.at(-1)).toEqual({ text: "Work on Fire types", done: true });
+  });
+
+  it("edit and delete, refusing empty text", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const created = await run(ann, CREATE, { id: ash.id, tab: "UNOWN", text: "Need F" });
+    const id = created.createNote.account.notes[0].id;
+    const edit = `mutation ($id: ID!, $text: String, $priority: NotePriority) { updateNote(id: $id, text: $text, priority: $priority) { account { notes { text priority } } } }`;
+    const edited = await run(ann, edit, { id, text: "Need F and G", priority: "HIGH" });
+    expect(edited.updateNote.account.notes).toEqual([{ text: "Need F and G", priority: "HIGH" }]);
+    expect(await errorCode(ann, edit, { id, text: "  " })).toBe("BAD_USER_INPUT");
+    const deleted = await run(
+      ann,
+      `mutation ($id: ID!) { deleteNote(id: $id) { account { notes { id } } me { notes { id } } } }`,
+      { id },
+    );
+    expect(deleted.deleteNote).toEqual({ account: { notes: [] }, me: { notes: [] } });
+  });
+});
+
+describe("privacy", () => {
+  it("needs a signed-in user", async () => {
+    expect(await errorCode(null, `{ me { id } }`)).toBe("UNAUTHENTICATED");
+    expect(await errorCode(null, `mutation { createAccount(input: { name: "X" }) { id } }`)).toBe(
+      "UNAUTHENTICATED",
+    );
+  });
+
+  it("keeps each user's accounts and notes to themselves", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const note = await run(
+      ann,
+      `mutation ($id: ID!) { createNote(accountId: $id, tab: GENERAL, text: "secret") { account { notes { id } } } }`,
+      { id: ash.id },
+    );
+    const noteId = note.createNote.account.notes[0].id;
+
+    expect(await run(bob, `{ me { accounts { id } notes { id } } }`)).toEqual({
+      me: { accounts: [], notes: [] },
+    });
+    // Everything of Ann's is NOT_FOUND to Bob, not FORBIDDEN, so ids don't leak.
+    const asBob: [string, object][] = [
+      [`query ($id: ID!) { account(id: $id) { id } }`, { id: ash.id }],
+      [
+        `mutation ($id: ID!) { updateAccount(id: $id, input: { raidPasses: 9 }) { id } }`,
+        { id: ash.id },
+      ],
+      [`mutation ($id: ID!) { moveAccount(id: $id) { id } }`, { id: ash.id }],
+      [`mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id }],
+      [
+        `mutation ($id: ID!) { createNote(accountId: $id, tab: GENERAL, text: "x") { me { id } } }`,
+        { id: ash.id },
+      ],
+      [`mutation ($id: ID!) { updateNote(id: $id, done: true) { me { id } } }`, { id: noteId }],
+      [`mutation ($id: ID!) { deleteNote(id: $id) { me { id } } }`, { id: noteId }],
+      [`query ($id: ID!) { account(id: $id) { id } }`, { id: "not-an-id" }],
+    ];
+    for (const [source, vars] of asBob)
+      expect(await errorCode(bob, source, vars)).toBe("NOT_FOUND");
+
+    // Bob can't move his account next to one of Ann's either.
+    const brock = await addAccount(bob, { name: "Brock" });
+    expect(
+      await errorCode(
+        bob,
+        `mutation ($id: ID!, $b: ID) { moveAccount(id: $id, beforeId: $b) { id } }`,
+        {
+          id: brock.id,
+          b: ash.id,
+        },
+      ),
+    ).toBe("BAD_USER_INPUT");
+
+    // Nothing of Ann's changed.
+    expect(await names(ann)).toEqual(["Ash"]);
+    expect((await NoteModel.findById(noteId).lean())?.done).toBe(false);
+    expect((await GoAccountModel.findById(ash.id).lean())?.raidPasses).toBe(0);
+  });
+});

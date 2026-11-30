@@ -4,6 +4,8 @@ const PORT = 3100;
 
 export default defineConfig({
   testDir: "e2e",
+  // Opens every page once first, so the dev server has compiled them (see the file).
+  globalSetup: "./e2e/global-setup.ts",
   timeout: 60_000,
   // On CI: fail if a test.only was left in, and keep an HTML report to download when a test fails.
   forbidOnly: !!process.env.CI,

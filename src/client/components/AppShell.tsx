@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { SignedInUser } from "@/server/auth/session";
 import { ConfirmEmailBanner } from "./AuthForms";
 import { LogoMark } from "./Logo";
+import { Providers } from "./Providers";
 import { TabNav } from "./TabNav";
 import { UserMenu } from "./UserMenu";
 
@@ -26,7 +27,9 @@ export function AppShell({ user, children }: { user: SignedInUser; children: Rea
         </div>
         {!user.verified && <ConfirmEmailBanner email={user.email} />}
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+        <Providers userId={user.id}>{children}</Providers>
+      </main>
     </div>
   );
 }

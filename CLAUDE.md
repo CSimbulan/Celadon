@@ -30,7 +30,13 @@ npm run format         # Prettier (printWidth 100)
 ```
 
 Use `npm run dev:memory` (never the real database) for experiments and browser checks. Only one
-`next dev` can run per project folder, so stop the dev server before running Playwright.
+`next dev` can run per project folder, so stop the dev server before running Playwright. On
+Windows, stopping the npm/tsx wrapper can leave the `next` process running (check ports 3000 and
+3100); two dev servers sharing `.next` made pages reload in a loop.
+
+Playwright's `e2e/global-setup.ts` opens every page once before the tests: on a cold dev server,
+first-time compiles told open pages to reload over and over, so sign-in never got clicked. Add new
+pages to it.
 
 ## Layout
 
@@ -65,6 +71,26 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   menu item is unmounted before it submits.
 - `/privacy` and `/terms` describe what's really stored; update them (and `UPDATED`) when that
   changes.
+
+## GraphQL and the General tab
+
+- `src/server/graphql/schema.ts` is the whole API. It builds a **fresh Pothos builder inside
+  `buildSchema()`** (a module-level one breaks on hot reload). Everything belongs to one user:
+  resolvers start from `requireUserId`, and anything not theirs is `NOT_FOUND`, never
+  `FORBIDDEN`. Validation is Zod from `src/lib/accounts.ts` / `notes.ts`, shared with the client.
+- Mutations that change a list return its parent (`createAccount`/`moveAccount`/`deleteAccount`
+  return the `User` with `accounts`; note mutations return `NoteChangePayload { account, me }`), so
+  Apollo updates itself. Lists use `merge: false` in `src/client/apollo/client.ts`.
+- Operations live in `src/client/operations.ts`; run `npm run codegen` after changing them or the
+  schema. `schema.graphql` and `src/gql/` are generated and committed (CI checks they're current).
+- Account order: fractional `position` keys (`src/lib/position.ts`, from Maple Flow); `moveAccount`
+  takes neighbour ids. Column sorts are `src/lib/account-sort.ts`, remembered per device in
+  localStorage (`celadon.accountSort`). Rows drag only by their grip, and only in Your Order.
+- Cells edit in place (`EditableCell`): Enter or leaving saves, Escape cancels, an invalid value
+  stays open with its error shown inside the cell (a floating one was clipped by the table's
+  sideways scroll).
+- Deleting an account must delete everything that belongs to it (notes now; tracker data later):
+  see `deleteAccount`.
 
 ## Pokémon data
 

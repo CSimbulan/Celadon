@@ -1,0 +1,137 @@
+import { graphql } from "@/gql";
+
+// Every GraphQL operation the browser sends. Run `npm run codegen` after changing any of them.
+
+export const AccountFields = graphql(`
+  fragment AccountFields on GoAccount {
+    id
+    name
+    team
+    level
+    friendCode
+    referralCode
+    raidPasses
+    remoteRaidPasses
+    maxParticles
+    position
+  }
+`);
+
+export const NoteFields = graphql(`
+  fragment NoteFields on Note {
+    id
+    accountId
+    tab
+    text
+    priority
+    done
+    createdAt
+  }
+`);
+
+/** The General tab: every account with its notes, and the notes feed. */
+export const DashboardQuery = graphql(`
+  query Dashboard {
+    me {
+      id
+      accounts {
+        ...AccountFields
+        notes {
+          ...NoteFields
+        }
+      }
+      notes {
+        ...NoteFields
+      }
+    }
+  }
+`);
+
+export const CreateAccountMutation = graphql(`
+  mutation CreateAccount($input: AccountInput!) {
+    createAccount(input: $input) {
+      id
+      accounts {
+        ...AccountFields
+        notes {
+          ...NoteFields
+        }
+      }
+    }
+  }
+`);
+
+export const UpdateAccountMutation = graphql(`
+  mutation UpdateAccount($id: ID!, $input: AccountInput!) {
+    updateAccount(id: $id, input: $input) {
+      ...AccountFields
+    }
+  }
+`);
+
+export const MoveAccountMutation = graphql(`
+  mutation MoveAccount($id: ID!, $beforeId: ID, $afterId: ID) {
+    moveAccount(id: $id, beforeId: $beforeId, afterId: $afterId) {
+      id
+      accounts {
+        ...AccountFields
+      }
+    }
+  }
+`);
+
+export const DeleteAccountMutation = graphql(`
+  mutation DeleteAccount($id: ID!) {
+    deleteAccount(id: $id) {
+      id
+      accounts {
+        ...AccountFields
+      }
+      notes {
+        ...NoteFields
+      }
+    }
+  }
+`);
+
+/** What a note change brings back: the account's notes and the whole feed. */
+export const NoteChangeFields = graphql(`
+  fragment NoteChangeFields on NoteChangePayload {
+    account {
+      id
+      notes {
+        ...NoteFields
+      }
+    }
+    me {
+      id
+      notes {
+        ...NoteFields
+      }
+    }
+  }
+`);
+
+export const CreateNoteMutation = graphql(`
+  mutation CreateNote($accountId: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {
+    createNote(accountId: $accountId, tab: $tab, text: $text, priority: $priority) {
+      ...NoteChangeFields
+    }
+  }
+`);
+
+export const UpdateNoteMutation = graphql(`
+  mutation UpdateNote($id: ID!, $text: String, $priority: NotePriority, $done: Boolean) {
+    updateNote(id: $id, text: $text, priority: $priority, done: $done) {
+      ...NoteChangeFields
+    }
+  }
+`);
+
+export const DeleteNoteMutation = graphql(`
+  mutation DeleteNote($id: ID!) {
+    deleteNote(id: $id) {
+      ...NoteChangeFields
+    }
+  }
+`);

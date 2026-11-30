@@ -1,0 +1,106 @@
+/* eslint-disable */
+import * as types from './graphql';
+import type { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-node/core';
+
+/**
+ * Map of all GraphQL operations in the project.
+ *
+ * This map has several performance disadvantages:
+ * 1. It is not tree-shakeable, so it will include all operations in the project.
+ * 2. It is not minifiable, so the string of a GraphQL query will be multiple times inside the bundle.
+ * 3. It does not support dead code elimination, so it will add unused operations.
+ *
+ * Therefore it is highly recommended to use the babel or swc plugin for production.
+ * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
+ */
+type Documents = {
+    "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    position\n  }\n": typeof types.AccountFieldsFragmentDoc,
+    "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    done\n    createdAt\n  }\n": typeof types.NoteFieldsFragmentDoc,
+    "\n  query Dashboard {\n    me {\n      id\n      accounts {\n        ...AccountFields\n        notes {\n          ...NoteFields\n        }\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": typeof types.DashboardDocument,
+    "\n  mutation CreateAccount($input: AccountInput!) {\n    createAccount(input: $input) {\n      id\n      accounts {\n        ...AccountFields\n        notes {\n          ...NoteFields\n        }\n      }\n    }\n  }\n": typeof types.CreateAccountDocument,
+    "\n  mutation UpdateAccount($id: ID!, $input: AccountInput!) {\n    updateAccount(id: $id, input: $input) {\n      ...AccountFields\n    }\n  }\n": typeof types.UpdateAccountDocument,
+    "\n  mutation MoveAccount($id: ID!, $beforeId: ID, $afterId: ID) {\n    moveAccount(id: $id, beforeId: $beforeId, afterId: $afterId) {\n      id\n      accounts {\n        ...AccountFields\n      }\n    }\n  }\n": typeof types.MoveAccountDocument,
+    "\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": typeof types.DeleteAccountDocument,
+    "\n  fragment NoteChangeFields on NoteChangePayload {\n    account {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n    me {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": typeof types.NoteChangeFieldsFragmentDoc,
+    "\n  mutation CreateNote($accountId: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {\n    createNote(accountId: $accountId, tab: $tab, text: $text, priority: $priority) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.CreateNoteDocument,
+    "\n  mutation UpdateNote($id: ID!, $text: String, $priority: NotePriority, $done: Boolean) {\n    updateNote(id: $id, text: $text, priority: $priority, done: $done) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.UpdateNoteDocument,
+    "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.DeleteNoteDocument,
+};
+const documents: Documents = {
+    "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    position\n  }\n": types.AccountFieldsFragmentDoc,
+    "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    done\n    createdAt\n  }\n": types.NoteFieldsFragmentDoc,
+    "\n  query Dashboard {\n    me {\n      id\n      accounts {\n        ...AccountFields\n        notes {\n          ...NoteFields\n        }\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": types.DashboardDocument,
+    "\n  mutation CreateAccount($input: AccountInput!) {\n    createAccount(input: $input) {\n      id\n      accounts {\n        ...AccountFields\n        notes {\n          ...NoteFields\n        }\n      }\n    }\n  }\n": types.CreateAccountDocument,
+    "\n  mutation UpdateAccount($id: ID!, $input: AccountInput!) {\n    updateAccount(id: $id, input: $input) {\n      ...AccountFields\n    }\n  }\n": types.UpdateAccountDocument,
+    "\n  mutation MoveAccount($id: ID!, $beforeId: ID, $afterId: ID) {\n    moveAccount(id: $id, beforeId: $beforeId, afterId: $afterId) {\n      id\n      accounts {\n        ...AccountFields\n      }\n    }\n  }\n": types.MoveAccountDocument,
+    "\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": types.DeleteAccountDocument,
+    "\n  fragment NoteChangeFields on NoteChangePayload {\n    account {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n    me {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": types.NoteChangeFieldsFragmentDoc,
+    "\n  mutation CreateNote($accountId: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {\n    createNote(accountId: $accountId, tab: $tab, text: $text, priority: $priority) {\n      ...NoteChangeFields\n    }\n  }\n": types.CreateNoteDocument,
+    "\n  mutation UpdateNote($id: ID!, $text: String, $priority: NotePriority, $done: Boolean) {\n    updateNote(id: $id, text: $text, priority: $priority, done: $done) {\n      ...NoteChangeFields\n    }\n  }\n": types.UpdateNoteDocument,
+    "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n": types.DeleteNoteDocument,
+};
+
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ *
+ *
+ * @example
+ * ```ts
+ * const query = graphql(`query GetUser($id: ID!) { user(id: $id) { name } }`);
+ * ```
+ *
+ * The query argument is unknown!
+ * Please regenerate the types.
+ */
+export function graphql(source: string): unknown;
+
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    position\n  }\n"): (typeof documents)["\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    position\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    done\n    createdAt\n  }\n"): (typeof documents)["\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    done\n    createdAt\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Dashboard {\n    me {\n      id\n      accounts {\n        ...AccountFields\n        notes {\n          ...NoteFields\n        }\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"): (typeof documents)["\n  query Dashboard {\n    me {\n      id\n      accounts {\n        ...AccountFields\n        notes {\n          ...NoteFields\n        }\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateAccount($input: AccountInput!) {\n    createAccount(input: $input) {\n      id\n      accounts {\n        ...AccountFields\n        notes {\n          ...NoteFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation CreateAccount($input: AccountInput!) {\n    createAccount(input: $input) {\n      id\n      accounts {\n        ...AccountFields\n        notes {\n          ...NoteFields\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateAccount($id: ID!, $input: AccountInput!) {\n    updateAccount(id: $id, input: $input) {\n      ...AccountFields\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateAccount($id: ID!, $input: AccountInput!) {\n    updateAccount(id: $id, input: $input) {\n      ...AccountFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation MoveAccount($id: ID!, $beforeId: ID, $afterId: ID) {\n    moveAccount(id: $id, beforeId: $beforeId, afterId: $afterId) {\n      id\n      accounts {\n        ...AccountFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation MoveAccount($id: ID!, $beforeId: ID, $afterId: ID) {\n    moveAccount(id: $id, beforeId: $beforeId, afterId: $afterId) {\n      id\n      accounts {\n        ...AccountFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment NoteChangeFields on NoteChangePayload {\n    account {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n    me {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"): (typeof documents)["\n  fragment NoteChangeFields on NoteChangePayload {\n    account {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n    me {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateNote($accountId: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {\n    createNote(accountId: $accountId, tab: $tab, text: $text, priority: $priority) {\n      ...NoteChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation CreateNote($accountId: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {\n    createNote(accountId: $accountId, tab: $tab, text: $text, priority: $priority) {\n      ...NoteChangeFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateNote($id: ID!, $text: String, $priority: NotePriority, $done: Boolean) {\n    updateNote(id: $id, text: $text, priority: $priority, done: $done) {\n      ...NoteChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateNote($id: ID!, $text: String, $priority: NotePriority, $done: Boolean) {\n    updateNote(id: $id, text: $text, priority: $priority, done: $done) {\n      ...NoteChangeFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n"];
+
+export function graphql(source: string) {
+  return (documents as any)[source] ?? {};
+}
+
+export type DocumentType<TDocumentNode extends DocumentNode<any, any>> = TDocumentNode extends DocumentNode<  infer TType,  any>  ? TType  : never;
