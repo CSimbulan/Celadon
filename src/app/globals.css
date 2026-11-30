@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+/* Brand tokens: keep in step with src/brand.ts. */
+@theme {
+  --color-brand: #1f6b4f;
+  --color-brand-hover: #185a42;
+  --color-brand-tint: #ace1af;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+:root {
+  --background: #f6faf6;
+  --foreground: #14201a;
+  --surface: #ffffff;
+  --muted: #52615a;
+  --border: #d6e2da;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0d1512;
+    --foreground: #e6efe9;
+    --surface: #15211c;
+    --muted: #9db0a6;
+    --border: #26362f;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}

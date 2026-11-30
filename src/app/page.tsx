@@ -1,0 +1,58 @@
+import { TEAM_INFO, TEAMS } from "@/lib/teams";
+
+// The landing page. Sign In and Create Account arrive with authentication (Phase 2).
+
+const FEATURES = [
+  { title: "General", text: "Every account at a glance: team, level, raid passes, Max Particles." },
+  { title: "Lucky Chart", text: "Which of your accounts are lucky friends with each other." },
+  { title: "Battle Parties", text: "A party per type, so you know which account needs work." },
+  { title: "Trade Fodder", text: "The valuable Pokémon each account has ready to trade." },
+  { title: "Unown Tracker", text: "Which Unown letters each account still needs." },
+  { title: "Medals", text: "Medal tiers and progress for every account." },
+];
+
+export default function Home() {
+  return (
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-4 py-12 sm:px-6 sm:py-20">
+      <section className="flex flex-col gap-6">
+        <div className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static SVG */}
+          <img src="/icon.svg" alt="" width={40} height={40} />
+          <span className="text-xl font-semibold tracking-tight">Celadon</span>
+        </div>
+        <h1 className="max-w-2xl text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+          All your Pokémon GO accounts in one dashboard
+        </h1>
+        <p className="text-muted max-w-xl text-lg">
+          Track teams, levels, friend codes, lucky friends, battle parties, trades, Unown and medals
+          across every account you play, with notes that keep your priorities in view.
+        </p>
+        <ul className="flex flex-wrap gap-2" aria-label="Teams">
+          {TEAMS.map((team) => (
+            <li
+              key={team}
+              className="rounded-full px-3 py-1 text-sm font-medium"
+              style={{ background: TEAM_INFO[team].background, color: TEAM_INFO[team].text }}
+            >
+              {TEAM_INFO[team].label}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="features" className="flex flex-col gap-4">
+        <h2 id="features" className="text-2xl font-semibold tracking-tight">
+          What You Can Track
+        </h2>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((feature) => (
+            <li key={feature.title} className="border-border bg-surface rounded-xl border p-5">
+              <h3 className="font-semibold">{feature.title}</h3>
+              <p className="text-muted mt-1 text-sm">{feature.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </main>
+  );
+}

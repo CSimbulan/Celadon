@@ -1,0 +1,67 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+@AGENTS.md
+
+## What this is
+
+Celadon: a dashboard for managing several Pokémon GO accounts (General, Lucky Chart, Battle
+Party, Trade Fodder, Unown and Medal tabs, with per-account notes). Next.js 16 (App Router),
+Tailwind CSS 4, GraphQL (Yoga + Pothos, served by Next at `/api/graphql`, no Express),
+Apollo Client 4, MongoDB (Mongoose 9), Auth.js 5 (email + password and Google). Package manager
+is **npm**. Repo: `CSimbulan/Celadon`, default branch `main`.
+
+The stack follows Maple Flow (`C:\Users\Chris\GitHub\maple-flow`) and the
+`nextjs-graphql-mongo-stack` skill: copy and adapt its tested code rather than writing from
+memory. The build plan, phase by phase, is in the plan the owner approved (General tab and
+notes first, then the Pokémon API proxy, then one tracker tab per PR).
+
+## Commands
+
+```bash
+npm run dev            # next dev on :3000 using MONGODB_URI from .env.local (real database)
+npm run dev:memory     # next dev against a throwaway in-memory MongoDB, dev login on; PORT=… to change port
+npm test               # Vitest: unit tests + API tests (in-memory MongoDB)
+npm run test:e2e       # Playwright (desktop + phone); starts dev:memory on :3100
+npm run lint           # ESLint (next + prettier config)
+npm run typecheck      # tsc --noEmit
+npm run format         # Prettier (printWidth 100)
+```
+
+Use `npm run dev:memory` (never the real database) for experiments and browser checks. Only one
+`next dev` can run per project folder, so stop the dev server before running Playwright.
+
+## Layout
+
+- `src/server/` is server-only; `src/server/graphql/` (coming) stays framework-free (no `next/*`).
+- `src/lib/` is shared by client and server (constants such as `teams.ts`, pure helpers).
+- `src/brand.ts` and the `--color-brand*` tokens in `src/app/globals.css` hold the brand colors.
+- `next.config.ts` has `cacheComponents` off on purpose (matches Maple Flow).
+
+## Pokémon data
+
+pokemon-go-api (`https://pokemon-go-api.onrender.com`, Rails, REST only) needs an `X-API-Key`,
+has no search or pagination, sends no cache headers and sleeps on Render's free tier (up to a
+minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the browser), caches the
+list for a day and serves search through our GraphQL. Medals come from a curated list in
+`src/lib/medals.ts`, since the API doesn't serve them.
+
+## UI conventions
+
+- Title Case for buttons, menu items, headings, dialog titles, form labels and tooltips; sentences,
+  placeholders and small toggles stay in sentence case. Ask the owner about short words (a, the,
+  and, to, by, of…).
+- No "…" at the end of buttons or menu items.
+- Dialog buttons: save/create solid blue, cancel/exit blue outlined, destructive confirm red and
+  labelled just "Delete". Dialogs that save as you go have only an Exit button.
+- Text on colored backgrounds keeps ≥4.5:1 contrast (`src/lib/contrast.ts`, tested). Every page
+  works at phone width (the e2e suite runs a phone project).
+
+## Repository workflow
+
+- Commit on a short-lived branch and **always open a PR before merging into `main`**. No Claude or
+  AI attribution in commits or PR descriptions.
+- CI (`.github/workflows/ci.yml`): Lint & types, Unit & API tests, Build, E2E, and **CI passed**,
+  which sums them up. Run the same commands locally before pushing.
+- `.gitattributes` forces LF line endings.
