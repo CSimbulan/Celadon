@@ -12,6 +12,7 @@ import {
   type SessionState,
   type SignInMethod,
 } from "./accounts";
+import { logAuthError } from "./log";
 import { oauthEmailVerified } from "./oauth";
 
 declare module "next-auth" {
@@ -80,6 +81,7 @@ const RECHECK_MS = 5 * 60 * 1000;
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers,
+  logger: { error: logAuthError },
   session: { strategy: "jwt" },
   pages: { signIn: "/signin", error: "/signin" },
   callbacks: {

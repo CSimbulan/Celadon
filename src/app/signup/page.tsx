@@ -5,12 +5,13 @@ import { AuthCard, AuthLink, AuthLinks } from "@/client/components/AuthCard";
 import { SignUpForm } from "@/client/components/AuthForms";
 import { GoogleButton } from "@/client/components/GoogleButton";
 import { HOME_PATH } from "@/lib/return-path";
-import { auth, googleEnabled } from "@/server/auth/config";
+import { googleEnabled } from "@/server/auth/config";
+import { signedInUserId } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Create Account" };
 
 export default async function SignUpPage() {
-  if ((await auth())?.user?.id) redirect(HOME_PATH);
+  if (await signedInUserId()) redirect(HOME_PATH);
   return (
     <AuthCard
       title="Create Account"

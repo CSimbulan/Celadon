@@ -23,7 +23,16 @@ async function settle(page: Page, quietMs = 2500, maxMs = 90_000) {
 
 async function visit(page: Page, path: string) {
   // Only wait for the response: while the server compiles, the page may reload before "load".
-  await page.goto(path, { waitUntil: "commit", timeout: 90_000 });
+  // A late reload of the previous page can also interrupt the move: then try again.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await page.goto(path, { waitUntil: "commit", timeout: 90_000 });
+      break;
+    } catch (err) {
+      if (attempt >= 5 || !String(err).includes("interrupted by another navigation")) throw err;
+      await settle(page);
+    }
+  }
   await settle(page);
 }
 

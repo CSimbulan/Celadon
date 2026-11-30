@@ -7,7 +7,8 @@ import { GoogleButton } from "@/client/components/GoogleButton";
 import { TextField } from "@/client/components/TextField";
 import { Alert, button, Divider } from "@/client/components/ui";
 import { HOME_PATH, safeReturnPath } from "@/lib/return-path";
-import { auth, devLoginEnabled } from "@/server/auth/config";
+import { devLoginEnabled } from "@/server/auth/config";
+import { signedInUserId } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Sign In" };
 
@@ -26,7 +27,7 @@ export default async function SignInPage({
   const { error, next: nextParam } = await searchParams;
   // The page they opened while signed out, to go back to afterwards.
   const next = safeReturnPath(nextParam);
-  if ((await auth())?.user?.id) redirect(next ?? HOME_PATH);
+  if (await signedInUserId()) redirect(next ?? HOME_PATH);
 
   return (
     <AuthCard title="Sign In" subtitle="Welcome back to Celadon.">

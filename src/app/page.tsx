@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { button } from "@/client/components/ui";
 import { HOME_PATH } from "@/lib/return-path";
 import { TEAM_INFO, TEAMS } from "@/lib/teams";
-import { auth } from "@/server/auth/config";
+import { signedInUserId } from "@/server/auth/session";
 
 // The landing page for signed-out visitors; signed-in people go straight to the dashboard.
 
@@ -17,7 +17,7 @@ const FEATURES = [
 ];
 
 export default async function Home() {
-  if ((await auth())?.user?.id) redirect(HOME_PATH);
+  if (await signedInUserId()) redirect(HOME_PATH);
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-4 py-12 sm:px-6 sm:py-20">
       <section className="flex flex-col gap-6">

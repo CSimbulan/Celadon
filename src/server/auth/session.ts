@@ -1,3 +1,4 @@
+import { isValidObjectId } from "mongoose";
 import { redirect } from "next/navigation";
 import { signInPath } from "../../lib/return-path";
 import { connectDb } from "../db/connect";
@@ -13,6 +14,24 @@ export type SignedInUser = {
   verified: boolean;
 };
 
+/** The user a session id belongs to, or null if there's no such user in this database. */
+async function findUser(id: string | undefined): Promise<UserDoc | null> {
+  if (!id || !isValidObjectId(id)) return null;
+  await connectDb();
+  return UserModel.findById(id).lean<UserDoc>();
+}
+
+/**
+ * The signed-in user's id, but only if that user exists in this database. A session cookie can
+ * outlive its user (a different database locally, or a deleted account) for up to five minutes;
+ * pages that send signed-in people away (Sign In, Create Account, the landing page) must use this,
+ * or they'd bounce back and forth with `requireUser` in a loop.
+ */
+export async function signedInUserId(): Promise<string | null> {
+  const id = (await auth())?.user?.id;
+  return (await findUser(id)) ? id! : null;
+}
+
 /**
  * For server components: the signed-in user, or a redirect to /signin. The name comes from the
  * database, so every page shows what they saved. `from` is the page's own path: Sign In comes
@@ -21,8 +40,7 @@ export type SignedInUser = {
 export async function requireUser(from?: string): Promise<SignedInUser> {
   const session = await auth();
   if (!session?.user?.id) redirect(signInPath(from));
-  await connectDb();
-  const user = await UserModel.findById(session.user.id).lean<UserDoc>();
+  const user = await findUser(session.user.id);
   if (!user) redirect(signInPath(from));
   return {
     id: session.user.id,

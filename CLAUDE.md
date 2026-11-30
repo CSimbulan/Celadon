@@ -68,6 +68,11 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - Limits: 10 wrong passwords per email per 15 minutes (`SignInFailure`); 5 sign-ups and 5
   password emails per hour per IP (`hitLimit`, `RateLimit`; no limit locally without an IP).
 - `[auth][error] CredentialsSignin` in the log after a wrong password is harmless noise.
+- A session cookie can outlive its user (another database locally, a deleted account) for up to
+  five minutes. Pages that send signed-in people away (`/`, Sign In, Create Account) use
+  `signedInUserId()`, which checks the user exists; plain `auth()` there bounced back and forth
+  with `requireUser`. A cookie made with a different `AUTH_SECRET` (dev:memory makes its own) is
+  ignored with one short log line (`src/server/auth/log.ts`).
 - The account menu's Sign Out calls the server action directly: a `<form>` inside a Headless UI
   menu item is unmounted before it submits.
 - `/privacy` and `/terms` describe what's really stored; update them (and `UPDATED`) when that
