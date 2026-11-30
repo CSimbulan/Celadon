@@ -28,12 +28,18 @@ npm run test:e2e       # Playwright (desktop + phone); starts dev:memory on :310
 npm run lint           # ESLint (next + prettier config)
 npm run typecheck      # tsc --noEmit
 npm run format         # Prettier (printWidth 100)
+npm run stop           # stop every dev server / test run still running from this folder
 ```
 
 Use `npm run dev:memory` (never the real database) for experiments and browser checks. Only one
-`next dev` can run per project folder, so stop the dev server before running Playwright. On
-Windows, stopping the npm/tsx wrapper can leave the `next` process running (check ports 3000 and
-3100); two dev servers sharing `.next` made pages reload in a loop.
+`next dev` can run per project folder, so stop the dev server before running Playwright.
+
+On Windows, stopping a parent process doesn't stop its children: an interrupted test run left
+`next-server` (3 GB), MongoDB and helpers running, and two dev servers sharing `.next` made pages
+reload in a loop. So `scripts/dev-memory.mts` stops its whole tree (`killTree`) when stopped, and
+also when any of its launchers (tsx, npm's shell, npm, the Playwright run or terminal) disappears.
+`npm run stop` stops anything still running from this folder (`--dry-run` lists it first).
+Helpers are in `scripts/processes.mts`.
 
 Playwright's `e2e/global-setup.ts` opens every page once before the tests: on a cold dev server,
 first-time compiles told open pages to reload over and over, so sign-in never got clicked. Add new

@@ -26,3 +26,6 @@ npm run typecheck
 npm test            # unit and API tests (in-memory MongoDB)
 npm run test:e2e    # Playwright; run `npx playwright install chromium` once first
 ```
+
+If the computer slows down after a stopped run, `npm run stop` stops every dev server and test
+run still running from this folder.
