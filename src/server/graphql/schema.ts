@@ -10,6 +10,8 @@ import {
   noteTextSchema,
   type NotePriority,
 } from "../../lib/notes";
+import { searchPokemon, type PokemonEntry } from "../../lib/pokemon";
+import { POKEMON_TYPES } from "../../lib/pokemon-types";
 import { insertIndex, planInsert, positionsAfter } from "../../lib/position";
 import { TEAMS } from "../../lib/teams";
 import {
@@ -20,8 +22,9 @@ import {
   type NoteDoc,
   type UserDoc,
 } from "../db/models";
+import { pokemonIndex, PokemonDataUnavailable } from "../pokemon";
 import type { Context } from "./context";
-import { badInput, notFound, objectId, parse, unauthenticated } from "./errors";
+import { badInput, notFound, objectId, parse, pokemonUnavailable, unauthenticated } from "./errors";
 
 // The whole GraphQL API. Everything belongs to one user: every resolver starts from the caller's
 // id, and anything that isn't theirs is reported as NOT_FOUND (never FORBIDDEN), so ids don't
@@ -66,6 +69,17 @@ function forget(ctx: Context, accountId: Types.ObjectId) {
   ctx.loaders.notesByAccount.clear(accountId.toString());
 }
 
+/** The Pokémon list, as a GraphQL error the client can explain when it can't be loaded. */
+async function pokemonList(ctx: Context): Promise<PokemonEntry[]> {
+  requireUserId(ctx);
+  try {
+    return await pokemonIndex();
+  } catch (err) {
+    if (err instanceof PokemonDataUnavailable) throw pokemonUnavailable();
+    throw err;
+  }
+}
+
 function buildSchema() {
   const builder = new SchemaBuilder<{
     Context: Context;
@@ -90,7 +104,35 @@ function buildSchema() {
     "NoteChangePayload",
   );
 
+  const PokemonTypeEnum = builder.enumType("PokemonType", { values: POKEMON_TYPES });
+  const PokemonRef = builder.objectRef<PokemonEntry>("Pokemon");
+
   const iso = (d: Date) => d.toISOString();
+
+  PokemonRef.implement({
+    description: "A Pokémon species or one of its forms, from pokemon-go-api.",
+    fields: (t) => ({
+      id: t.exposeID("id", { description: 'The form ("RATTATA_ALOLA") or species ("RATTATA").' }),
+      dex: t.exposeInt("dex"),
+      species: t.exposeString("species"),
+      name: t.exposeString("name", { description: '"Rattata"' }),
+      form: t.string({
+        nullable: true,
+        description: '"Alola", "Fall 2019", "A"; null for the base form.',
+        resolve: (p) => p.form,
+      }),
+      types: t.field({ type: [PokemonTypeEnum], resolve: (p) => p.types }),
+      legendary: t.boolean({ resolve: (p) => p.pokemonClass === "LEGENDARY" }),
+      mythical: t.boolean({ resolve: (p) => p.pokemonClass === "MYTHIC" }),
+      ultraBeast: t.boolean({ resolve: (p) => p.pokemonClass === "ULTRA_BEAST" }),
+      costume: t.exposeBoolean("costume"),
+      imageUrl: t.string({
+        nullable: true,
+        description: "Not available yet (pokemon-go-api will add image URLs).",
+        resolve: () => null,
+      }),
+    }),
+  });
 
   UserRef.implement({
     description: "The signed-in person.",
@@ -192,6 +234,35 @@ function buildSchema() {
         type: AccountRef,
         args: { id: t.arg.id({ required: true }) },
         resolve: (_root, { id }, ctx) => ownedAccount(ctx, id),
+      }),
+      pokemonSearch: t.field({
+        type: [PokemonRef],
+        description:
+          "Pokémon whose name, form or dex number matches `query`, best first. POKEMON_DATA_UNAVAILABLE when the list can't be loaded.",
+        args: {
+          query: t.arg.string({ required: true }),
+          type: t.arg({ type: PokemonTypeEnum }),
+          limit: t.arg.int({ defaultValue: 20 }),
+        },
+        resolve: async (_root, { query, type, limit }, ctx) => {
+          const max = parse(z.number().int().min(1).max(50), limit ?? 20);
+          const q = parse(z.string().max(60, "Search for at most 60 characters"), query);
+          return searchPokemon(await pokemonList(ctx), q, { type, limit: max });
+        },
+      }),
+      pokemon: t.field({
+        type: PokemonRef,
+        nullable: true,
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) =>
+          (await pokemonList(ctx)).find((p) => p.id === id) ?? null,
+      }),
+      pokemonForms: t.field({
+        type: [PokemonRef],
+        description: 'Every form of a species, base form first (e.g. "UNOWN" for the letters).',
+        args: { species: t.arg.string({ required: true }) },
+        resolve: async (_root, { species }, ctx) =>
+          (await pokemonList(ctx)).filter((p) => p.species === species.toUpperCase()),
       }),
     }),
   });

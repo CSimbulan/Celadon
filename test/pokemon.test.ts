@@ -1,0 +1,300 @@
+import { graphql, type ExecutionResult } from "graphql";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import mongoose from "mongoose";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { connectDb } from "../src/server/db/connect";
+import { PokemonCacheModel, UserModel } from "../src/server/db/models";
+import { createContext } from "../src/server/graphql/context";
+import { schema } from "../src/server/graphql/schema";
+import {
+  MEMORY_TTL_MS,
+  pokemonIndex,
+  resetPokemonMemory,
+  SAVED_TTL_MS,
+} from "../src/server/pokemon";
+import { parsePokemonList } from "../src/server/pokemon/parse";
+
+// The Pokémon list: parsing pokemon-go-api's data, the memory → MongoDB → API cache, and the
+// GraphQL fields. The API itself is never called: fetch is replaced in each test.
+
+let mongo: MongoMemoryServer;
+let userId: string;
+
+beforeAll(async () => {
+  mongo = await MongoMemoryServer.create();
+  // The Pokémon cache connects with MONGODB_URI itself.
+  process.env.MONGODB_URI = mongo.getUri("celadon-pokemon-test");
+  await connectDb(process.env.MONGODB_URI);
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+  await mongo.stop();
+});
+
+beforeEach(async () => {
+  await mongoose.connection.db!.dropDatabase();
+  userId = (await UserModel.create({ email: "ann@example.com", name: "Ann" }))._id.toString();
+  resetPokemonMemory();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  resetPokemonMemory();
+});
+
+/** A trimmed-down `GET /pokemon?full=true` answer, shaped like the real one. */
+const API_LIST = [
+  {
+    templateId: "V0019_POKEMON_RATTATA",
+    pokemonId: "RATTATA",
+    dexNumber: 19,
+    data: {
+      pokemonSettings: { pokemonId: "RATTATA", type: "POKEMON_TYPE_NORMAL" },
+      formSettings: { forms: [{ form: "RATTATA_NORMAL" }, { form: "RATTATA_ALOLA" }] },
+      assetData: { fileNames: ["pm19.icon.png", "pm19.s.icon.png"] },
+    },
+    forms: [
+      {
+        templateId: "V0019_POKEMON_RATTATA_NORMAL",
+        form: "RATTATA_NORMAL",
+        data: { pokemonSettings: { type: "POKEMON_TYPE_NORMAL", form: "RATTATA_NORMAL" } },
+      },
+      {
+        templateId: "V0019_POKEMON_RATTATA_ALOLA",
+        form: "RATTATA_ALOLA",
+        data: {
+          pokemonSettings: {
+            type: "POKEMON_TYPE_DARK",
+            type2: "POKEMON_TYPE_NORMAL",
+            form: "RATTATA_ALOLA",
+          },
+          assetData: { fileNames: ["pm19.fALOLA.icon.png", "pm19.fALOLA.s.icon.png"] },
+        },
+      },
+    ],
+  },
+  {
+    templateId: "V0025_POKEMON_PIKACHU",
+    pokemonId: "PIKACHU",
+    dexNumber: 25,
+    data: {
+      pokemonSettings: { type: "POKEMON_TYPE_ELECTRIC" },
+      formSettings: { forms: [{ form: "PIKACHU_FALL_2019", isCostume: true }] },
+    },
+    forms: [{ form: "PIKACHU_FALL_2019", data: { pokemonSettings: {} } }],
+  },
+  {
+    templateId: "V0150_POKEMON_MEWTWO",
+    pokemonId: "MEWTWO",
+    dexNumber: 150,
+    data: {
+      pokemonSettings: { type: "POKEMON_TYPE_PSYCHIC", pokemonClass: "POKEMON_CLASS_LEGENDARY" },
+    },
+    forms: [],
+  },
+  // Not usable: skipped, not thrown.
+  { pokemonId: "MISSINGNO" },
+  null,
+];
+
+describe("parsePokemonList", () => {
+  it("makes one entry per species and form, with names, types and flags", () => {
+    expect(parsePokemonList(API_LIST)).toEqual([
+      {
+        id: "RATTATA",
+        dex: 19,
+        species: "RATTATA",
+        name: "Rattata",
+        form: null,
+        types: ["NORMAL"],
+        pokemonClass: null,
+        costume: false,
+        icon: "pm19.icon.png",
+        shinyIcon: "pm19.s.icon.png",
+      },
+      {
+        id: "RATTATA_ALOLA",
+        dex: 19,
+        species: "RATTATA",
+        name: "Rattata",
+        form: "Alola",
+        types: ["DARK", "NORMAL"],
+        pokemonClass: null,
+        costume: false,
+        icon: "pm19.fALOLA.icon.png",
+        shinyIcon: "pm19.fALOLA.s.icon.png",
+      },
+      expect.objectContaining({ id: "PIKACHU", form: null }),
+      // A form without its own types uses the species' types.
+      expect.objectContaining({
+        id: "PIKACHU_FALL_2019",
+        form: "Fall 2019",
+        types: ["ELECTRIC"],
+        costume: true,
+      }),
+      expect.objectContaining({ id: "MEWTWO", pokemonClass: "LEGENDARY" }),
+    ]);
+  });
+
+  it("refuses something that isn't a list", () => {
+    expect(() => parsePokemonList({ error: "Missing or invalid API key" })).toThrow();
+  });
+});
+
+describe("pokemonIndex", () => {
+  function fakeApi(answer: () => Response) {
+    const fetchMock = vi.fn(async () => answer());
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  beforeEach(() => {
+    vi.stubEnv("POKEMON_API_KEY", "test-key");
+    vi.stubEnv("POKEMON_API_URL", "https://pokemon.example");
+  });
+
+  it("fetches once with the key, then serves from memory", async () => {
+    const api = fakeApi(() => Response.json(API_LIST));
+    const [a, b] = await Promise.all([pokemonIndex(), pokemonIndex()]);
+    expect(a.map((p) => p.id)).toEqual([
+      "RATTATA",
+      "RATTATA_ALOLA",
+      "PIKACHU",
+      "PIKACHU_FALL_2019",
+      "MEWTWO",
+    ]);
+    expect(b).toBe(a);
+    expect(api).toHaveBeenCalledTimes(1);
+    const [url, init] = api.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://pokemon.example/pokemon?full=true");
+    expect((init.headers as Record<string, string>)["X-API-Key"]).toBe("test-key");
+    expect(await PokemonCacheModel.countDocuments()).toBe(1);
+  });
+
+  it("uses the saved copy for a day, without calling the API", async () => {
+    await PokemonCacheModel.create({
+      _id: "index",
+      fetchedAt: new Date(Date.now() - SAVED_TTL_MS + 60_000),
+      entries: parsePokemonList(API_LIST).slice(0, 1),
+    });
+    const api = fakeApi(() => Response.json(API_LIST));
+    expect((await pokemonIndex()).map((p) => p.id)).toEqual(["RATTATA"]);
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it("refreshes an old copy, and keeps using it if the API is down", async () => {
+    await PokemonCacheModel.create({
+      _id: "index",
+      fetchedAt: new Date(Date.now() - SAVED_TTL_MS - 1),
+      entries: parsePokemonList(API_LIST).slice(0, 1),
+    });
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    fakeApi(() => new Response("asleep", { status: 503 }));
+    expect((await pokemonIndex()).map((p) => p.id)).toEqual(["RATTATA"]);
+    expect(quiet).toHaveBeenCalled();
+
+    // The memory copy lasts an hour; after that the API is asked again.
+    vi.useFakeTimers({ now: Date.now() + MEMORY_TTL_MS + 1, toFake: ["Date"] });
+    fakeApi(() => Response.json(API_LIST));
+    expect(await pokemonIndex()).toHaveLength(5);
+    const saved = await PokemonCacheModel.findById("index").lean();
+    expect(saved!.entries).toHaveLength(5);
+  });
+
+  it("says the data is unavailable when there's nothing saved and the API fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fakeApi(() => Response.json({ error: "Missing or invalid API key" }, { status: 401 }));
+    await expect(pokemonIndex()).rejects.toThrow("couldn't be reached");
+    // A later call tries again instead of remembering the failure.
+    fakeApi(() => Response.json(API_LIST));
+    expect(await pokemonIndex()).toHaveLength(5);
+  });
+
+  it("uses the built-in sample without a key, but never in production", async () => {
+    vi.stubEnv("POKEMON_API_KEY", "");
+    const api = fakeApi(() => Response.json(API_LIST));
+    expect((await pokemonIndex()).some((p) => p.id === "UNOWN_QUESTION_MARK")).toBe(true);
+    expect(api).not.toHaveBeenCalled();
+
+    resetPokemonMemory();
+    vi.stubEnv("NODE_ENV", "production");
+    await expect(pokemonIndex()).rejects.toThrow("POKEMON_API_KEY");
+  });
+});
+
+describe("GraphQL", () => {
+  const run = async (
+    source: string,
+    variableValues?: Record<string, unknown>,
+    as: string | null = userId,
+  ) =>
+    (await graphql({
+      schema,
+      source,
+      variableValues,
+      contextValue: createContext(as),
+    })) as ExecutionResult<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  beforeEach(() => vi.stubEnv("POKEMON_API_KEY", ""));
+
+  it("searches, looks up one Pokémon and lists a species' forms", async () => {
+    const search = await run(
+      `query ($q: String!, $type: PokemonType) { pokemonSearch(query: $q, type: $type, limit: 3) { id name form types legendary mythical ultraBeast costume imageUrl } }`,
+      { q: "mew" },
+    );
+    expect(search.data!.pokemonSearch).toEqual([
+      {
+        id: "MEW",
+        name: "Mew",
+        form: null,
+        types: ["PSYCHIC"],
+        legendary: false,
+        mythical: true,
+        ultraBeast: false,
+        costume: false,
+        imageUrl: null,
+      },
+      expect.objectContaining({ id: "MEWTWO", legendary: true }),
+    ]);
+    const fire = await run(`{ pokemonSearch(query: "", type: FIRE) { id } }`);
+    expect(fire.data!.pokemonSearch.map((p: { id: string }) => p.id)).toEqual([
+      "CHARMANDER",
+      "CHARIZARD",
+      "HO_OH",
+      "CHANDELURE",
+    ]);
+
+    const one = await run(
+      `{ pokemon(id: "RAICHU_ALOLA") { name form types } missing: pokemon(id: "NOPE") { id } }`,
+    );
+    expect(one.data).toEqual({
+      pokemon: { name: "Raichu", form: "Alola", types: ["ELECTRIC", "PSYCHIC"] },
+      missing: null,
+    });
+
+    const unown = await run(`{ pokemonForms(species: "unown") { form } }`);
+    expect(unown.data!.pokemonForms).toHaveLength(29);
+    expect(unown.data!.pokemonForms.at(-1)).toEqual({ form: "?" });
+  });
+
+  it("needs a signed-in user, and checks the search", async () => {
+    const anon = await run(`{ pokemonSearch(query: "mew") { id } }`, undefined, null);
+    expect(anon.errors![0].extensions?.code).toBe("UNAUTHENTICATED");
+    const tooMany = await run(`{ pokemonSearch(query: "mew", limit: 500) { id } }`);
+    expect(tooMany.errors![0].extensions?.code).toBe("BAD_USER_INPUT");
+  });
+
+  it("explains when the Pokémon data can't be loaded", async () => {
+    vi.stubEnv("POKEMON_API_KEY", "test-key");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", async () => new Response("asleep", { status: 503 }));
+    const result = await run(`{ pokemonSearch(query: "mew") { id } }`);
+    expect(result.errors![0].extensions?.code).toBe("POKEMON_DATA_UNAVAILABLE");
+    expect(result.errors![0].message).toBe(
+      "Pokémon data isn't available right now. Try again in a minute.",
+    );
+  });
+});

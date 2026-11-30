@@ -96,9 +96,22 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 
 pokemon-go-api (`https://pokemon-go-api.onrender.com`, Rails, REST only) needs an `X-API-Key`,
 has no search or pagination, sends no cache headers and sleeps on Render's free tier (up to a
-minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the browser), caches the
-list for a day and serves search through our GraphQL. Medals come from a curated list in
-`src/lib/medals.ts`, since the API doesn't serve them.
+minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the browser).
+
+- `src/server/pokemon/index.ts` loads `GET /pokemon?full=true` (~5 MB, the only way to get each
+  form's own types) at most once a day: memory (1 hour) → MongoDB `PokemonCache` (1 day, shared
+  by every instance) → the API. If the API is down, an older saved copy is used; with nothing
+  saved, GraphQL returns `POKEMON_DATA_UNAVAILABLE`.
+- Without `POKEMON_API_KEY` outside production, a built-in sample list is used
+  (`src/server/pokemon/sample.ts`): dev:memory, tests and CI never call the API.
+- `parse.ts` turns the API's objects into `PokemonEntry` (`src/lib/pokemon.ts`: names like
+  "Mr. Mime", form labels like "Alola" or Unown "?", search). Type colors are in
+  `src/lib/pokemon-types.ts` (contrast tested).
+- GraphQL: `pokemonSearch(query, type, limit)`, `pokemon(id)`, `pokemonForms(species)`.
+  `imageUrl` is null until pokemon-go-api returns image URLs.
+- `PokemonPicker` is the shared search box; `/dev/pokemon` tries it (development only, 404 in
+  production).
+- Medals come from a curated list in `src/lib/medals.ts`, since the API doesn't serve them.
 
 ## UI conventions
 

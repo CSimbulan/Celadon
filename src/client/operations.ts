@@ -135,3 +135,27 @@ export const DeleteNoteMutation = graphql(`
     }
   }
 `);
+
+export const PokemonFields = graphql(`
+  fragment PokemonFields on Pokemon {
+    id
+    dex
+    species
+    name
+    form
+    types
+    legendary
+    mythical
+    ultraBeast
+    costume
+    imageUrl
+  }
+`);
+
+export const PokemonSearchQuery = graphql(`
+  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {
+    pokemonSearch(query: $query, type: $type, limit: $limit) {
+      ...PokemonFields
+    }
+  }
+`);

@@ -90,11 +90,68 @@ enum NoteTab {
   UNOWN
 }
 
+"""A Pokémon species or one of its forms, from pokemon-go-api."""
+type Pokemon {
+  costume: Boolean!
+  dex: Int!
+
+  """"Alola", "Fall 2019", "A"; null for the base form."""
+  form: String
+
+  """The form ("RATTATA_ALOLA") or species ("RATTATA")."""
+  id: ID!
+
+  """Not available yet (pokemon-go-api will add image URLs)."""
+  imageUrl: String
+  legendary: Boolean!
+  mythical: Boolean!
+
+  """
+  "Rattata"
+  """
+  name: String!
+  species: String!
+  types: [PokemonType!]!
+  ultraBeast: Boolean!
+}
+
+enum PokemonType {
+  BUG
+  DARK
+  DRAGON
+  ELECTRIC
+  FAIRY
+  FIGHTING
+  FIRE
+  FLYING
+  GHOST
+  GRASS
+  GROUND
+  ICE
+  NORMAL
+  POISON
+  PSYCHIC
+  ROCK
+  STEEL
+  WATER
+}
+
 type Query {
   account(id: ID!): GoAccount!
 
   """The signed-in person (UNAUTHENTICATED when signed out)."""
   me: User!
+  pokemon(id: ID!): Pokemon
+
+  """
+  Every form of a species, base form first (e.g. "UNOWN" for the letters).
+  """
+  pokemonForms(species: String!): [Pokemon!]!
+
+  """
+  Pokémon whose name, form or dex number matches `query`, best first. POKEMON_DATA_UNAVAILABLE when the list can't be loaded.
+  """
+  pokemonSearch(limit: Int = 20, query: String!, type: PokemonType): [Pokemon!]!
 }
 
 """A Pokémon GO team, or NONE before one is picked."""

@@ -1,4 +1,5 @@
 import mongoose, { Schema, type Model, type Types } from "mongoose";
+import type { PokemonEntry } from "../../lib/pokemon";
 import { NOTE_PRIORITIES, NOTE_TABS, type NotePriority, type NoteTab } from "../../lib/notes";
 import { TEAMS, type Team } from "../../lib/teams";
 
@@ -90,6 +91,16 @@ export interface NoteDoc extends Timestamps {
   done: boolean;
 }
 
+/**
+ * The Pokémon list fetched from pokemon-go-api, saved so every server instance can use it without
+ * waking the API (see src/server/pokemon/index.ts). One document, `_id: "index"`.
+ */
+export interface PokemonCacheDoc {
+  _id: string;
+  fetchedAt: Date;
+  entries: PokemonEntry[];
+}
+
 const userSchema = new Schema<UserDoc>(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -158,6 +169,13 @@ const noteSchema = new Schema<NoteDoc>(
 );
 noteSchema.index({ ownerId: 1, createdAt: -1 });
 
+const pokemonCacheSchema = new Schema<PokemonCacheDoc>({
+  _id: { type: String, required: true },
+  fetchedAt: { type: Date, required: true },
+  // Stored as plain data: a few thousand small objects, read and written whole.
+  entries: { type: Schema.Types.Mixed, required: true },
+});
+
 function model<T>(name: string, schema: Schema<T>): Model<T> {
   // This file runs more than once in one server: Next.js dev reloads it, and the page code and the
   // API code each load their own copy. Replace an existing model rather than reuse it (a reused
@@ -173,3 +191,4 @@ export const SignInFailureModel = model("SignInFailure", signInFailureSchema);
 export const RateLimitModel = model("RateLimit", rateLimitSchema);
 export const GoAccountModel = model("GoAccount", goAccountSchema);
 export const NoteModel = model("Note", noteSchema);
+export const PokemonCacheModel = model("PokemonCache", pokemonCacheSchema);

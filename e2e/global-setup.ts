@@ -45,6 +45,7 @@ export default async function globalSetup(config: FullConfig) {
     await settle(page);
     await visit(page, "/settings");
     await visit(page, "/verify-email");
+    await visit(page, "/dev/pokemon");
   } finally {
     await browser.close();
   }

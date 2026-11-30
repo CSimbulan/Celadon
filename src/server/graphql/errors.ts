@@ -11,6 +11,11 @@ export const forbidden = (message = "Not allowed") =>
 export const notFound = (what: string) =>
   new GraphQLError(`${what} not found`, { extensions: { code: "NOT_FOUND" } });
 
+export const pokemonUnavailable = () =>
+  new GraphQLError("Pokémon data isn't available right now. Try again in a minute.", {
+    extensions: { code: "POKEMON_DATA_UNAVAILABLE" },
+  });
+
 export const badInput = (message: string) =>
   new GraphQLError(message, { extensions: { code: "BAD_USER_INPUT" } });
 

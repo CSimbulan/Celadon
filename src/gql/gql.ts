@@ -25,6 +25,8 @@ type Documents = {
     "\n  mutation CreateNote($accountId: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {\n    createNote(accountId: $accountId, tab: $tab, text: $text, priority: $priority) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.CreateNoteDocument,
     "\n  mutation UpdateNote($id: ID!, $text: String, $priority: NotePriority, $done: Boolean) {\n    updateNote(id: $id, text: $text, priority: $priority, done: $done) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.UpdateNoteDocument,
     "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.DeleteNoteDocument,
+    "\n  fragment PokemonFields on Pokemon {\n    id\n    dex\n    species\n    name\n    form\n    types\n    legendary\n    mythical\n    ultraBeast\n    costume\n    imageUrl\n  }\n": typeof types.PokemonFieldsFragmentDoc,
+    "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n": typeof types.PokemonSearchDocument,
 };
 const documents: Documents = {
     "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    position\n  }\n": types.AccountFieldsFragmentDoc,
@@ -38,6 +40,8 @@ const documents: Documents = {
     "\n  mutation CreateNote($accountId: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {\n    createNote(accountId: $accountId, tab: $tab, text: $text, priority: $priority) {\n      ...NoteChangeFields\n    }\n  }\n": types.CreateNoteDocument,
     "\n  mutation UpdateNote($id: ID!, $text: String, $priority: NotePriority, $done: Boolean) {\n    updateNote(id: $id, text: $text, priority: $priority, done: $done) {\n      ...NoteChangeFields\n    }\n  }\n": types.UpdateNoteDocument,
     "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n": types.DeleteNoteDocument,
+    "\n  fragment PokemonFields on Pokemon {\n    id\n    dex\n    species\n    name\n    form\n    types\n    legendary\n    mythical\n    ultraBeast\n    costume\n    imageUrl\n  }\n": types.PokemonFieldsFragmentDoc,
+    "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n": types.PokemonSearchDocument,
 };
 
 /**
@@ -98,6 +102,14 @@ export function graphql(source: "\n  mutation UpdateNote($id: ID!, $text: String
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment PokemonFields on Pokemon {\n    id\n    dex\n    species\n    name\n    form\n    types\n    legendary\n    mythical\n    ultraBeast\n    costume\n    imageUrl\n  }\n"): (typeof documents)["\n  fragment PokemonFields on Pokemon {\n    id\n    dex\n    species\n    name\n    form\n    types\n    legendary\n    mythical\n    ultraBeast\n    costume\n    imageUrl\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n"): (typeof documents)["\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};
