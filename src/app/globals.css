@@ -15,6 +15,8 @@
   --surface: #ffffff;
   --muted: #52615a;
   --border: #d6e2da;
+  /* Brand-colored text: deep green on light, pale green on dark (both ≥4.5:1). */
+  --brand-text: #1f6b4f;
   color-scheme: light;
 }
 
@@ -25,6 +27,7 @@
     --surface: #15211c;
     --muted: #9db0a6;
     --border: #26362f;
+    --brand-text: #7fd1a0;
     color-scheme: dark;
   }
 }
@@ -35,6 +38,7 @@
   --color-surface: var(--surface);
   --color-muted: var(--muted);
   --color-border: var(--border);
+  --color-brand-text: var(--brand-text);
 }
 
 body {

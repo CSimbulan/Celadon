@@ -1,6 +1,11 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { button } from "@/client/components/ui";
+import { HOME_PATH } from "@/lib/return-path";
 import { TEAM_INFO, TEAMS } from "@/lib/teams";
+import { auth } from "@/server/auth/config";
 
-// The landing page. Sign In and Create Account arrive with authentication (Phase 2).
+// The landing page for signed-out visitors; signed-in people go straight to the dashboard.
 
 const FEATURES = [
   { title: "General", text: "Every account at a glance: team, level, raid passes, Max Particles." },
@@ -11,7 +16,8 @@ const FEATURES = [
   { title: "Medals", text: "Medal tiers and progress for every account." },
 ];
 
-export default function Home() {
+export default async function Home() {
+  if ((await auth())?.user?.id) redirect(HOME_PATH);
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-4 py-12 sm:px-6 sm:py-20">
       <section className="flex flex-col gap-6">
@@ -27,6 +33,14 @@ export default function Home() {
           Track teams, levels, friend codes, lucky friends, battle parties, trades, Unown and medals
           across every account you play, with notes that keep your priorities in view.
         </p>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/signup" className={button.brand}>
+            Create Account
+          </Link>
+          <Link href="/signin" className={button.neutral}>
+            Sign In
+          </Link>
+        </div>
         <ul className="flex flex-wrap gap-2" aria-label="Teams">
           {TEAMS.map((team) => (
             <li

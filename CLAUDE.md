@@ -39,6 +39,33 @@ Use `npm run dev:memory` (never the real database) for experiments and browser c
 - `src/brand.ts` and the `--color-brand*` tokens in `src/app/globals.css` hold the brand colors.
 - `next.config.ts` has `cacheComponents` off on purpose (matches Maple Flow).
 
+## Sign-in (`src/server/auth/`, `src/app/auth-actions.ts`)
+
+Ported from Maple Flow without GitHub, account linking or avatar choice. Auth.js 5 with JWT
+sessions and no database adapter: the `jwt` callback calls `recordSignIn` (`accounts.ts`), which
+upserts the user by email and stores `uid`, `sv` (session version) and `verified` in the token.
+Pages call `requireUser(ownPath)` (`session.ts`), which redirects to `/signin?next=…`; only
+same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` (`/accounts`).
+
+- Google (when `AUTH_GOOGLE_ID`/`SECRET` are set), email + password (Credentials id `password`),
+  and a dev login (`AUTH_DEV_LOGIN`, never in production).
+- **An email only joins accounts once it's proven**: Google emails count only if Google verified
+  them; password sign-ups start unconfirmed (`emailVerifiedAt: null`) and get an emailed link; a
+  verified Google sign-in on an unconfirmed account takes it over (password removed,
+  `sessionVersion` bumped). Sign-up for an email that already uses Google emails a set-password
+  link instead of setting one.
+- Emailed links store only a SHA-256 of the token (`EmailToken`, TTL, one per user and kind, at
+  most one email a minute). `email.ts` sends through Brevo; without `BREVO_API_KEY` it logs the
+  email and keeps it in an in-memory outbox that tests and the dev-only `/api/dev/last-email`
+  read.
+- Limits: 10 wrong passwords per email per 15 minutes (`SignInFailure`); 5 sign-ups and 5
+  password emails per hour per IP (`hitLimit`, `RateLimit`; no limit locally without an IP).
+- `[auth][error] CredentialsSignin` in the log after a wrong password is harmless noise.
+- The account menu's Sign Out calls the server action directly: a `<form>` inside a Headless UI
+  menu item is unmounted before it submits.
+- `/privacy` and `/terms` describe what's really stored; update them (and `UPDATED`) when that
+  changes.
+
 ## Pokémon data
 
 pokemon-go-api (`https://pokemon-go-api.onrender.com`, Rails, REST only) needs an `X-API-Key`,

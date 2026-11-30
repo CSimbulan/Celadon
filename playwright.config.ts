@@ -16,7 +16,7 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "phone", use: { ...devices["Pixel 7"] } },
   ],
-  // Starts Next.js against a throwaway in-memory MongoDB.
+  // Starts Next.js against a throwaway in-memory MongoDB with dev login enabled.
   webServer: {
     command: "npm run dev:memory",
     env: { PORT: String(PORT) },

@@ -3,7 +3,10 @@ import mongoose from "mongoose";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET as health } from "../src/app/api/health/route";
 import { connectDb } from "../src/server/db/connect";
+import { RateLimitModel } from "../src/server/db/models";
+import { sendEmail } from "../src/server/email";
 import { configuredSiteUrl, contactEmail, missingProductionEnv } from "../src/server/env";
+import { clientIp, hitLimit } from "../src/server/rate-limit";
 
 let mongo: MongoMemoryServer;
 
@@ -13,8 +16,9 @@ beforeAll(async () => {
   await connectDb(process.env.MONGODB_URI);
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllEnvs();
+  await RateLimitModel.deleteMany({});
 });
 
 afterAll(async () => {
@@ -62,6 +66,50 @@ describe("production settings", () => {
     );
     expect(configuredSiteUrl({ AUTH_URL: "not a url" })).toBeNull();
     expect(configuredSiteUrl({})).toBeNull();
+  });
+});
+
+describe("email", () => {
+  it("refuses to send without a key in production instead of logging it", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("BREVO_API_KEY", "");
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    await expect(
+      sendEmail({ to: "a@example.com", subject: "Reset", text: "secret link", html: "" }),
+    ).rejects.toThrow("BREVO_API_KEY");
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+});
+
+describe("rate limits", () => {
+  it("allows `max` uses per window, then refuses, per key", async () => {
+    const results = [];
+    for (let i = 0; i < 4; i++) results.push(await hitLimit("signUp:1.2.3.4", 3, 60_000));
+    expect(results).toEqual([false, false, false, true]);
+    expect(await hitLimit("signUp:5.6.7.8", 3, 60_000)).toBe(false);
+  });
+
+  it("starts over when the window ends", async () => {
+    for (let i = 0; i < 4; i++) await hitLimit("k", 3, 60_000);
+    await RateLimitModel.updateOne({ key: "k" }, { expiresAt: new Date(Date.now() - 1000) });
+    expect(await hitLimit("k", 3, 60_000)).toBe(false);
+    expect((await RateLimitModel.findOne({ key: "k" }).lean())!.count).toBe(1);
+  });
+
+  it("counts uses that arrive at the same time", async () => {
+    const results = await Promise.all(
+      Array.from({ length: 6 }, () => hitLimit("burst", 3, 60_000)),
+    );
+    expect(results.filter((over) => over)).toHaveLength(3);
+    expect((await RateLimitModel.findOne({ key: "burst" }).lean())!.count).toBe(6);
+  });
+
+  it("takes the visitor's address from the host's headers", () => {
+    const headers = (h: Record<string, string>) => new Headers(h);
+    expect(clientIp(headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }))).toBe("203.0.113.7");
+    expect(clientIp(headers({ "x-real-ip": "198.51.100.2" }))).toBe("198.51.100.2");
+    expect(clientIp(headers({}))).toBeNull();
   });
 });
 
