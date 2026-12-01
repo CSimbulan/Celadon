@@ -8,6 +8,7 @@ import {
   GoAccountModel,
   LuckyPairModel,
   NoteModel,
+  TradeFodderModel,
   UserModel,
 } from "../src/server/db/models";
 import { createContext } from "../src/server/graphql/context";
@@ -368,6 +369,110 @@ describe("battle parties", () => {
     expect(await BattlePartyModel.find().lean()).toMatchObject([{ type: "ICE" }]);
     expect(await BattlePartyModel.countDocuments({ accountId: ash.id })).toBe(0);
     expect(await LuckyPairModel.countDocuments()).toBe(0);
+  });
+});
+
+describe("trade fodder", () => {
+  const ENTRY = `id accountId quantity note pokemon { pokemonId shiny lucky purified background pokemon { name } }`;
+  const ADD = `mutation ($a: ID!, $p: OwnedPokemonInput!, $q: Int, $note: String) {
+    addTradeFodder(accountId: $a, pokemon: $p, quantity: $q, note: $note) { tradeFodder { ${ENTRY} } }
+  }`;
+  const UPDATE = `mutation ($id: ID!, $p: OwnedPokemonInput, $q: Int, $note: String) {
+    updateTradeFodder(id: $id, pokemon: $p, quantity: $q, note: $note) { tradeFodder { ${ENTRY} } }
+  }`;
+  const list = async (userId: string) =>
+    (await run(userId, `{ me { tradeFodder { ${ENTRY} } } }`)).me.tradeFodder;
+
+  it("adds to the quantity of the same Pokémon with the same tags", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "MEWTWO", shiny: true }, note: "Hundo" });
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "MEWTWO", shiny: true }, q: 2, note: "x" });
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "MEWTWO" } });
+    await run(ann, ADD, { a: misty.id, p: { pokemonId: "MEWTWO", shiny: true } });
+    // Two adds at once both land.
+    await Promise.all([
+      run(ann, ADD, { a: misty.id, p: { pokemonId: "EEVEE", lucky: true } }),
+      run(ann, ADD, { a: misty.id, p: { pokemonId: "EEVEE", lucky: true } }),
+    ]);
+
+    const entries = await list(ann);
+    expect(
+      entries.map((e: Data) => [e.accountId, e.pokemon.pokemonId, e.pokemon.shiny, e.quantity]),
+    ).toEqual([
+      [ash.id, "MEWTWO", true, 3],
+      [ash.id, "MEWTWO", false, 1],
+      [misty.id, "MEWTWO", true, 1],
+      [misty.id, "EEVEE", false, 2],
+    ]);
+    // The first note is kept; the Pokémon's details come along.
+    expect(entries[0]).toMatchObject({ note: "Hundo", pokemon: { pokemon: { name: "Mewtwo" } } });
+    expect(entries[3].pokemon.lucky).toBe(true);
+  });
+
+  it("refuses shadow and mega, bad quantities and long notes", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    for (const vars of [
+      { p: { pokemonId: "MEWTWO", shadow: true } },
+      { p: { pokemonId: "MEWTWO", mega: true } },
+      { p: { pokemonId: "MEWTWO" }, q: 0 },
+      { p: { pokemonId: "MEWTWO" }, q: 10000 },
+      { p: { pokemonId: "MEWTWO" }, note: "x".repeat(501) },
+      { p: { pokemonId: "not an id" } },
+    ])
+      expect(await errorCode(ann, ADD, { a: ash.id, ...vars })).toBe("BAD_USER_INPUT");
+    expect(await TradeFodderModel.countDocuments()).toBe(0);
+  });
+
+  it("edits quantity, note and tags, merging into a matching entry", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "EEVEE", shiny: true }, q: 2 });
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "EEVEE" }, note: "Plain" });
+    const [shiny, plain] = await list(ann);
+
+    let data = await run(ann, UPDATE, { id: plain.id, q: 5, note: " Spare " });
+    expect(data.updateTradeFodder.tradeFodder[1]).toMatchObject({ quantity: 5, note: "Spare" });
+
+    // Tagging the plain one shiny folds it into the shiny entry.
+    data = await run(ann, UPDATE, { id: plain.id, p: { pokemonId: "EEVEE", shiny: true } });
+    expect(data.updateTradeFodder.tradeFodder).toMatchObject([
+      { id: shiny.id, quantity: 7, note: "Spare", pokemon: { shiny: true } },
+    ]);
+
+    // Another tag just changes it; a different Pokémon or a shadow one is refused.
+    data = await run(ann, UPDATE, {
+      id: shiny.id,
+      p: { pokemonId: "EEVEE", shiny: true, background: true },
+    });
+    expect(data.updateTradeFodder.tradeFodder[0].pokemon).toMatchObject({ background: true });
+    expect(await errorCode(ann, UPDATE, { id: shiny.id, p: { pokemonId: "MEW" } })).toBe(
+      "BAD_USER_INPUT",
+    );
+    expect(
+      await errorCode(ann, UPDATE, { id: shiny.id, p: { pokemonId: "EEVEE", shadow: true } }),
+    ).toBe("BAD_USER_INPUT");
+
+    await run(ann, `mutation ($id: ID!) { deleteTradeFodder(id: $id) { id } }`, { id: shiny.id });
+    expect(await list(ann)).toEqual([]);
+  });
+
+  it("are deleted with their account, and private to their owner", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "LAPRAS" } });
+    await run(ann, ADD, { a: misty.id, p: { pokemonId: "LAPRAS" } });
+    const [entry] = await list(ann);
+
+    for (const [source, vars] of [
+      [ADD, { a: ash.id, p: { pokemonId: "SQUIRTLE" } }],
+      [UPDATE, { id: entry.id, q: 9 }],
+      [`mutation ($id: ID!) { deleteTradeFodder(id: $id) { id } }`, { id: entry.id }],
+    ] as [string, object][])
+      expect(await errorCode(bob, source, vars)).toBe("NOT_FOUND");
+    expect(await list(bob)).toEqual([]);
+
+    await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
+    expect((await list(ann)).map((e: Data) => [e.accountId, e.quantity])).toEqual([[misty.id, 1]]);
   });
 });
 

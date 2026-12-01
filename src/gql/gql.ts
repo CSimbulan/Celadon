@@ -20,7 +20,7 @@ type Documents = {
     "\n  mutation CreateAccount($input: AccountInput!) {\n    createAccount(input: $input) {\n      id\n      accounts {\n        ...AccountFields\n        notes {\n          ...NoteFields\n        }\n      }\n    }\n  }\n": typeof types.CreateAccountDocument,
     "\n  mutation UpdateAccount($id: ID!, $input: AccountInput!) {\n    updateAccount(id: $id, input: $input) {\n      ...AccountFields\n    }\n  }\n": typeof types.UpdateAccountDocument,
     "\n  mutation MoveAccount($id: ID!, $beforeId: ID, $afterId: ID) {\n    moveAccount(id: $id, beforeId: $beforeId, afterId: $afterId) {\n      id\n      accounts {\n        ...AccountFields\n      }\n    }\n  }\n": typeof types.MoveAccountDocument,
-    "\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": typeof types.DeleteAccountDocument,
+    "\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n      tradeFodder {\n        id\n      }\n    }\n  }\n": typeof types.DeleteAccountDocument,
     "\n  fragment NoteChangeFields on NoteChangePayload {\n    account {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n    me {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": typeof types.NoteChangeFieldsFragmentDoc,
     "\n  mutation CreateNote($accountId: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {\n    createNote(accountId: $accountId, tab: $tab, text: $text, priority: $priority) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.CreateNoteDocument,
     "\n  mutation UpdateNote($id: ID!, $text: String, $priority: NotePriority, $done: Boolean) {\n    updateNote(id: $id, text: $text, priority: $priority, done: $done) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.UpdateNoteDocument,
@@ -29,10 +29,15 @@ type Documents = {
     "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n": typeof types.PokemonSearchDocument,
     "\n  query LuckyChart {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": typeof types.LuckyChartDocument,
     "\n  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {\n    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {\n      id\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": typeof types.SetLuckyDocument,
-    "\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    pokemon {\n      ...PokemonFields\n    }\n  }\n": typeof types.OwnedPokemonFieldsFragmentDoc,
+    "\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shiny\n    lucky\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    background\n    pokemon {\n      ...PokemonFields\n    }\n  }\n": typeof types.OwnedPokemonFieldsFragmentDoc,
     "\n  fragment BattlePartyFields on BattleParty {\n    id\n    type\n    rating\n    members {\n      ...OwnedPokemonFields\n    }\n  }\n": typeof types.BattlePartyFieldsFragmentDoc,
     "\n  query BattleParties {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        battleParties {\n          ...BattlePartyFields\n        }\n      }\n    }\n  }\n": typeof types.BattlePartiesDocument,
     "\n  mutation SetBattleParty(\n    $accountId: ID!\n    $type: PokemonType!\n    $members: [OwnedPokemonInput!]!\n    $rating: BattleRating\n  ) {\n    setBattleParty(accountId: $accountId, type: $type, members: $members, rating: $rating) {\n      id\n      battleParties {\n        ...BattlePartyFields\n      }\n    }\n  }\n": typeof types.SetBattlePartyDocument,
+    "\n  fragment TradeFodderFields on TradeFodder {\n    id\n    accountId\n    quantity\n    note\n    createdAt\n    pokemon {\n      ...OwnedPokemonFields\n    }\n  }\n": typeof types.TradeFodderFieldsFragmentDoc,
+    "\n  query TradeFodder {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": typeof types.TradeFodderDocument,
+    "\n  mutation AddTradeFodder(\n    $accountId: ID!\n    $pokemon: OwnedPokemonInput!\n    $quantity: Int\n    $note: String\n  ) {\n    addTradeFodder(accountId: $accountId, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": typeof types.AddTradeFodderDocument,
+    "\n  mutation UpdateTradeFodder($id: ID!, $pokemon: OwnedPokemonInput, $quantity: Int, $note: String) {\n    updateTradeFodder(id: $id, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": typeof types.UpdateTradeFodderDocument,
+    "\n  mutation DeleteTradeFodder($id: ID!) {\n    deleteTradeFodder(id: $id) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": typeof types.DeleteTradeFodderDocument,
 };
 const documents: Documents = {
     "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    position\n  }\n": types.AccountFieldsFragmentDoc,
@@ -41,7 +46,7 @@ const documents: Documents = {
     "\n  mutation CreateAccount($input: AccountInput!) {\n    createAccount(input: $input) {\n      id\n      accounts {\n        ...AccountFields\n        notes {\n          ...NoteFields\n        }\n      }\n    }\n  }\n": types.CreateAccountDocument,
     "\n  mutation UpdateAccount($id: ID!, $input: AccountInput!) {\n    updateAccount(id: $id, input: $input) {\n      ...AccountFields\n    }\n  }\n": types.UpdateAccountDocument,
     "\n  mutation MoveAccount($id: ID!, $beforeId: ID, $afterId: ID) {\n    moveAccount(id: $id, beforeId: $beforeId, afterId: $afterId) {\n      id\n      accounts {\n        ...AccountFields\n      }\n    }\n  }\n": types.MoveAccountDocument,
-    "\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": types.DeleteAccountDocument,
+    "\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n      tradeFodder {\n        id\n      }\n    }\n  }\n": types.DeleteAccountDocument,
     "\n  fragment NoteChangeFields on NoteChangePayload {\n    account {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n    me {\n      id\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": types.NoteChangeFieldsFragmentDoc,
     "\n  mutation CreateNote($accountId: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {\n    createNote(accountId: $accountId, tab: $tab, text: $text, priority: $priority) {\n      ...NoteChangeFields\n    }\n  }\n": types.CreateNoteDocument,
     "\n  mutation UpdateNote($id: ID!, $text: String, $priority: NotePriority, $done: Boolean) {\n    updateNote(id: $id, text: $text, priority: $priority, done: $done) {\n      ...NoteChangeFields\n    }\n  }\n": types.UpdateNoteDocument,
@@ -50,10 +55,15 @@ const documents: Documents = {
     "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n": types.PokemonSearchDocument,
     "\n  query LuckyChart {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": types.LuckyChartDocument,
     "\n  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {\n    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {\n      id\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": types.SetLuckyDocument,
-    "\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    pokemon {\n      ...PokemonFields\n    }\n  }\n": types.OwnedPokemonFieldsFragmentDoc,
+    "\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shiny\n    lucky\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    background\n    pokemon {\n      ...PokemonFields\n    }\n  }\n": types.OwnedPokemonFieldsFragmentDoc,
     "\n  fragment BattlePartyFields on BattleParty {\n    id\n    type\n    rating\n    members {\n      ...OwnedPokemonFields\n    }\n  }\n": types.BattlePartyFieldsFragmentDoc,
     "\n  query BattleParties {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        battleParties {\n          ...BattlePartyFields\n        }\n      }\n    }\n  }\n": types.BattlePartiesDocument,
     "\n  mutation SetBattleParty(\n    $accountId: ID!\n    $type: PokemonType!\n    $members: [OwnedPokemonInput!]!\n    $rating: BattleRating\n  ) {\n    setBattleParty(accountId: $accountId, type: $type, members: $members, rating: $rating) {\n      id\n      battleParties {\n        ...BattlePartyFields\n      }\n    }\n  }\n": types.SetBattlePartyDocument,
+    "\n  fragment TradeFodderFields on TradeFodder {\n    id\n    accountId\n    quantity\n    note\n    createdAt\n    pokemon {\n      ...OwnedPokemonFields\n    }\n  }\n": types.TradeFodderFieldsFragmentDoc,
+    "\n  query TradeFodder {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": types.TradeFodderDocument,
+    "\n  mutation AddTradeFodder(\n    $accountId: ID!\n    $pokemon: OwnedPokemonInput!\n    $quantity: Int\n    $note: String\n  ) {\n    addTradeFodder(accountId: $accountId, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": types.AddTradeFodderDocument,
+    "\n  mutation UpdateTradeFodder($id: ID!, $pokemon: OwnedPokemonInput, $quantity: Int, $note: String) {\n    updateTradeFodder(id: $id, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": types.UpdateTradeFodderDocument,
+    "\n  mutation DeleteTradeFodder($id: ID!) {\n    deleteTradeFodder(id: $id) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": types.DeleteTradeFodderDocument,
 };
 
 /**
@@ -97,7 +107,7 @@ export function graphql(source: "\n  mutation MoveAccount($id: ID!, $beforeId: I
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"];
+export function graphql(source: "\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n      tradeFodder {\n        id\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteAccount($id: ID!) {\n    deleteAccount(id: $id) {\n      id\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n      tradeFodder {\n        id\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -133,7 +143,7 @@ export function graphql(source: "\n  mutation SetLucky($accountId: ID!, $otherAc
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    pokemon {\n      ...PokemonFields\n    }\n  }\n"): (typeof documents)["\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    pokemon {\n      ...PokemonFields\n    }\n  }\n"];
+export function graphql(source: "\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shiny\n    lucky\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    background\n    pokemon {\n      ...PokemonFields\n    }\n  }\n"): (typeof documents)["\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shiny\n    lucky\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    background\n    pokemon {\n      ...PokemonFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -146,6 +156,26 @@ export function graphql(source: "\n  query BattleParties {\n    me {\n      id\n
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation SetBattleParty(\n    $accountId: ID!\n    $type: PokemonType!\n    $members: [OwnedPokemonInput!]!\n    $rating: BattleRating\n  ) {\n    setBattleParty(accountId: $accountId, type: $type, members: $members, rating: $rating) {\n      id\n      battleParties {\n        ...BattlePartyFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SetBattleParty(\n    $accountId: ID!\n    $type: PokemonType!\n    $members: [OwnedPokemonInput!]!\n    $rating: BattleRating\n  ) {\n    setBattleParty(accountId: $accountId, type: $type, members: $members, rating: $rating) {\n      id\n      battleParties {\n        ...BattlePartyFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment TradeFodderFields on TradeFodder {\n    id\n    accountId\n    quantity\n    note\n    createdAt\n    pokemon {\n      ...OwnedPokemonFields\n    }\n  }\n"): (typeof documents)["\n  fragment TradeFodderFields on TradeFodder {\n    id\n    accountId\n    quantity\n    note\n    createdAt\n    pokemon {\n      ...OwnedPokemonFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query TradeFodder {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n"): (typeof documents)["\n  query TradeFodder {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation AddTradeFodder(\n    $accountId: ID!\n    $pokemon: OwnedPokemonInput!\n    $quantity: Int\n    $note: String\n  ) {\n    addTradeFodder(accountId: $accountId, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation AddTradeFodder(\n    $accountId: ID!\n    $pokemon: OwnedPokemonInput!\n    $quantity: Int\n    $note: String\n  ) {\n    addTradeFodder(accountId: $accountId, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateTradeFodder($id: ID!, $pokemon: OwnedPokemonInput, $quantity: Int, $note: String) {\n    updateTradeFodder(id: $id, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateTradeFodder($id: ID!, $pokemon: OwnedPokemonInput, $quantity: Int, $note: String) {\n    updateTradeFodder(id: $id, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteTradeFodder($id: ID!) {\n    deleteTradeFodder(id: $id) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteTradeFodder($id: ID!) {\n    deleteTradeFodder(id: $id) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

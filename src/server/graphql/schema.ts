@@ -11,21 +11,29 @@ import {
   noteTextSchema,
   type NotePriority,
 } from "../../lib/notes";
-import { OWNED_POKEMON_FLAGS, type OwnedPokemon } from "../../lib/owned-pokemon";
+import {
+  OWNED_POKEMON_FLAGS,
+  ownedKey,
+  ownedPokemonSchema,
+  type OwnedPokemon,
+} from "../../lib/owned-pokemon";
 import { searchPokemon, type PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES } from "../../lib/pokemon-types";
 import { insertIndex, planInsert, positionsAfter } from "../../lib/position";
 import { TEAMS } from "../../lib/teams";
+import { isTradeFlag, QUANTITY_MAX, quantitySchema, tradeNoteSchema } from "../../lib/trade";
 import {
   BattlePartyModel,
   GoAccountModel,
   LuckyPairModel,
   NoteModel,
+  TradeFodderModel,
   UserModel,
   type BattlePartyDoc,
   type GoAccountDoc,
   type LuckyPairDoc,
   type NoteDoc,
+  type TradeFodderDoc,
   type UserDoc,
 } from "../db/models";
 import { pokemonIndex, PokemonDataUnavailable } from "../pokemon";
@@ -87,6 +95,29 @@ async function pokemonList(ctx: Context): Promise<PokemonEntry[]> {
   }
 }
 
+async function ownedFodder(ctx: Context, id: string): Promise<TradeFodderDoc> {
+  const ownerId = requireUserId(ctx);
+  const entry = await TradeFodderModel.findOne({
+    _id: objectId(id, "Trade entry"),
+    ownerId,
+  }).lean<TradeFodderDoc>();
+  if (!entry) throw notFound("Trade entry");
+  return entry;
+}
+
+/** GraphQL input → plain object without the fields that were left out (or sent as null). */
+const given = (input: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(input).filter(([, v]) => v != null));
+
+/** A Pokémon for Trade Fodder: valid, and only with tags a tradeable Pokémon can have. */
+function tradePokemon(input: Record<string, unknown>): OwnedPokemon {
+  const pokemon = parse(ownedPokemonSchema, given(input));
+  const wrong = OWNED_POKEMON_FLAGS.filter((f) => pokemon[f] && !isTradeFlag(f));
+  if (wrong.includes("shadow")) throw badInput("Shadow Pokémon can't be traded");
+  if (wrong.length) throw badInput("Mega isn't a tag for trades");
+  return pokemon;
+}
+
 const byIdCache = new WeakMap<PokemonEntry[], Map<string, PokemonEntry>>();
 
 /**
@@ -138,6 +169,7 @@ function buildSchema() {
   });
   const OwnedPokemonRef = builder.objectRef<OwnedPokemon>("OwnedPokemon");
   const BattlePartyRef = builder.objectRef<BattlePartyDoc>("BattleParty");
+  const TradeFodderRef = builder.objectRef<TradeFodderDoc>("TradeFodder");
 
   const iso = (d: Date) => d.toISOString();
 
@@ -194,6 +226,18 @@ function buildSchema() {
     }),
   });
 
+  TradeFodderRef.implement({
+    description: "A Pokémon one account has to trade, with how many.",
+    fields: (t) => ({
+      id: t.id({ resolve: (e) => e._id.toString() }),
+      accountId: t.id({ resolve: (e) => e.accountId.toString() }),
+      pokemon: t.field({ type: OwnedPokemonRef, resolve: (e) => e.pokemon }),
+      quantity: t.exposeInt("quantity"),
+      note: t.string({ resolve: (e) => e.note ?? "" }),
+      createdAt: t.string({ resolve: (e) => iso(e.createdAt) }),
+    }),
+  });
+
   UserRef.implement({
     description: "The signed-in person.",
     fields: (t) => ({
@@ -210,6 +254,12 @@ function buildSchema() {
         description: "Every note on every account: open first, High first, newest first.",
         resolve: async (u) =>
           (await NoteModel.find({ ownerId: u._id }).lean<NoteDoc[]>()).sort(compareNotes),
+      }),
+      tradeFodder: t.field({
+        type: [TradeFodderRef],
+        description: "Every account's Pokémon to trade, oldest first.",
+        resolve: (u) =>
+          TradeFodderModel.find({ ownerId: u._id }).sort({ createdAt: 1 }).lean<TradeFodderDoc[]>(),
       }),
       luckyPairs: t.field({
         type: [LuckyPairRef],
@@ -311,10 +361,6 @@ function buildSchema() {
       >),
     }),
   });
-
-  /** GraphQL input → plain object without the fields that were left out (or sent as null). */
-  const given = (input: Record<string, unknown>) =>
-    Object.fromEntries(Object.entries(input).filter(([, v]) => v != null));
 
   builder.queryType({
     fields: (t) => ({
@@ -443,6 +489,7 @@ function buildSchema() {
           await NoteModel.deleteMany({ accountId: account._id });
           await LuckyPairModel.deleteMany({ accountIds: account._id });
           await BattlePartyModel.deleteMany({ accountId: account._id });
+          await TradeFodderModel.deleteMany({ accountId: account._id });
           await GoAccountModel.deleteOne({ _id: account._id });
           forget(ctx, account._id);
           return me(ctx);
@@ -513,6 +560,109 @@ function buildSchema() {
           }
           forget(ctx, account._id);
           return account;
+        },
+      }),
+
+      addTradeFodder: t.field({
+        type: UserRef,
+        description:
+          "Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to " +
+          "that entry's quantity (its note is kept). Returns the owner.",
+        args: {
+          accountId: t.arg.id({ required: true }),
+          pokemon: t.arg({ type: OwnedPokemonInput, required: true }),
+          quantity: t.arg.int({ defaultValue: 1 }),
+          note: t.arg.string(),
+        },
+        resolve: async (_root, args, ctx) => {
+          const account = await ownedAccount(ctx, args.accountId);
+          const pokemon = tradePokemon(args.pokemon);
+          const quantity = parse(quantitySchema, args.quantity ?? 1);
+          const note = parse(tradeNoteSchema, args.note ?? "");
+          const key = ownedKey(pokemon);
+          // One update that creates or adds to the entry, capped at the maximum. A pipeline, so
+          // it goes through the driver (Mongoose doesn't add timestamps to pipelines).
+          const upsert = () =>
+            TradeFodderModel.collection.updateOne(
+              { accountId: account._id, key },
+              [
+                {
+                  $set: {
+                    ownerId: { $ifNull: ["$ownerId", account.ownerId] },
+                    pokemon: { $ifNull: ["$pokemon", { $literal: pokemon }] },
+                    note: { $ifNull: ["$note", note] },
+                    quantity: {
+                      $min: [{ $add: [{ $ifNull: ["$quantity", 0] }, quantity] }, QUANTITY_MAX],
+                    },
+                    createdAt: { $ifNull: ["$createdAt", "$$NOW"] },
+                    updatedAt: "$$NOW",
+                  },
+                },
+              ],
+              { upsert: true },
+            );
+          await upsert().catch((err: { code?: number }) => {
+            // Two adds at once both tried to create it: the second adds to the first.
+            if (err.code !== 11000) throw err;
+            return upsert();
+          });
+          return me(ctx);
+        },
+      }),
+
+      updateTradeFodder: t.field({
+        type: UserRef,
+        description:
+          "Change an entry's tags, quantity or note (leave out what stays). Changing the tags to " +
+          "match another entry of the same account merges the two. Returns the owner.",
+        args: {
+          id: t.arg.id({ required: true }),
+          pokemon: t.arg({ type: OwnedPokemonInput }),
+          quantity: t.arg.int(),
+          note: t.arg.string(),
+        },
+        resolve: async (_root, args, ctx) => {
+          const entry = await ownedFodder(ctx, args.id);
+          const $set: Partial<TradeFodderDoc> = {};
+          if (args.quantity != null) $set.quantity = parse(quantitySchema, args.quantity);
+          if (args.note != null) $set.note = parse(tradeNoteSchema, args.note);
+          if (args.pokemon) {
+            const pokemon = tradePokemon(args.pokemon);
+            if (pokemon.pokemonId !== entry.pokemon.pokemonId)
+              throw badInput("Add a different Pokémon as a new entry");
+            $set.pokemon = pokemon;
+            $set.key = ownedKey(pokemon);
+          }
+          const other =
+            $set.key && $set.key !== entry.key
+              ? await TradeFodderModel.findOne({
+                  accountId: entry.accountId,
+                  key: $set.key,
+                }).lean<TradeFodderDoc>()
+              : null;
+          if (other) {
+            // Same Pokémon and tags as another entry now: fold this one into it.
+            const quantity = Math.min(
+              other.quantity + ($set.quantity ?? entry.quantity),
+              QUANTITY_MAX,
+            );
+            const note = other.note || ($set.note ?? entry.note);
+            await TradeFodderModel.updateOne({ _id: other._id }, { $set: { quantity, note } });
+            await TradeFodderModel.deleteOne({ _id: entry._id });
+          } else {
+            await TradeFodderModel.updateOne({ _id: entry._id }, { $set });
+          }
+          return me(ctx);
+        },
+      }),
+
+      deleteTradeFodder: t.field({
+        type: UserRef,
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) => {
+          const entry = await ownedFodder(ctx, id);
+          await TradeFodderModel.deleteOne({ _id: entry._id });
+          return me(ctx);
         },
       }),
 

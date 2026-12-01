@@ -129,6 +129,20 @@ export interface BattlePartyDoc extends Timestamps {
   rating: BattleRating | null;
 }
 
+/**
+ * A Pokémon one account has to trade. One per account and Pokémon-with-tags (`key`, see
+ * ownedKey): adding the same one again adds to `quantity`.
+ */
+export interface TradeFodderDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  accountId: Types.ObjectId;
+  pokemon: OwnedPokemon;
+  key: string;
+  quantity: number;
+  note: string;
+}
+
 const userSchema = new Schema<UserDoc>(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -241,6 +255,20 @@ const battlePartySchema = new Schema<BattlePartyDoc>(
 battlePartySchema.index({ accountId: 1, type: 1 }, { unique: true });
 battlePartySchema.index({ ownerId: 1 });
 
+const tradeFodderSchema = new Schema<TradeFodderDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    accountId: { type: ObjectId, ref: "GoAccount", required: true },
+    pokemon: { type: ownedPokemonSchema, required: true },
+    key: { type: String, required: true },
+    quantity: { type: Number, required: true, default: 1 },
+    note: { type: String, default: "" },
+  },
+  { timestamps: true },
+);
+tradeFodderSchema.index({ accountId: 1, key: 1 }, { unique: true });
+tradeFodderSchema.index({ ownerId: 1, createdAt: 1 });
+
 function model<T>(name: string, schema: Schema<T>): Model<T> {
   // This file runs more than once in one server: Next.js dev reloads it, and the page code and the
   // API code each load their own copy. Replace an existing model rather than reuse it (a reused
@@ -259,3 +287,4 @@ export const NoteModel = model("Note", noteSchema);
 export const PokemonCacheModel = model("PokemonCache", pokemonCacheSchema);
 export const LuckyPairModel = model("LuckyPair", luckyPairSchema);
 export const BattlePartyModel = model("BattleParty", battlePartySchema);
+export const TradeFodderModel = model("TradeFodder", tradeFodderSchema);

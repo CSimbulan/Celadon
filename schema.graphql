@@ -62,6 +62,11 @@ type LuckyPair {
 }
 
 type Mutation {
+  """
+  Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to that entry's quantity (its note is kept). Returns the owner.
+  """
+  addTradeFodder(accountId: ID!, note: String, pokemon: OwnedPokemonInput!, quantity: Int = 1): User!
+
   """Add an account at the end of the owner's order. Returns the owner."""
   createAccount(input: AccountInput!): User!
   createNote(accountId: ID!, priority: NotePriority, tab: NoteTab!, text: String!): NoteChangePayload!
@@ -69,6 +74,7 @@ type Mutation {
   """Delete an account and everything tracked for it. Returns the owner."""
   deleteAccount(id: ID!): User!
   deleteNote(id: ID!): NoteChangePayload!
+  deleteTradeFodder(id: ID!): User!
 
   """
   Put an account between two others in the owner's order: `beforeId` is the one directly above it, `afterId` the one directly below (neither: the end). Returns the owner.
@@ -90,6 +96,11 @@ type Mutation {
 
   """Change a note's text, priority or done state (leave out what stays)."""
   updateNote(done: Boolean, id: ID!, priority: NotePriority, text: String): NoteChangePayload!
+
+  """
+  Change an entry's tags, quantity or note (leave out what stays). Changing the tags to match another entry of the same account merges the two. Returns the owner.
+  """
+  updateTradeFodder(id: ID!, note: String, pokemon: OwnedPokemonInput, quantity: Int): User!
 }
 
 type Note {
@@ -130,8 +141,10 @@ enum NoteTab {
 A Pokémon an account owns, with its tags. Shared by the trackers (battle parties first).
 """
 type OwnedPokemon {
+  background: Boolean!
   dynamax: Boolean!
   gigantamax: Boolean!
+  lucky: Boolean!
   mega: Boolean!
 
   """
@@ -143,15 +156,19 @@ type OwnedPokemon {
   pokemonId: ID!
   purified: Boolean!
   shadow: Boolean!
+  shiny: Boolean!
 }
 
 input OwnedPokemonInput {
+  background: Boolean
   dynamax: Boolean
   gigantamax: Boolean
+  lucky: Boolean
   mega: Boolean
   pokemonId: ID!
   purified: Boolean
   shadow: Boolean
+  shiny: Boolean
 }
 
 """A Pokémon species or one of its forms, from pokemon-go-api."""
@@ -226,6 +243,16 @@ enum Team {
   VALOR
 }
 
+"""A Pokémon one account has to trade, with how many."""
+type TradeFodder {
+  accountId: ID!
+  createdAt: String!
+  id: ID!
+  note: String!
+  pokemon: OwnedPokemon!
+  quantity: Int!
+}
+
 """The signed-in person."""
 type User {
   """Their Pokémon GO accounts, in their own order."""
@@ -239,4 +266,7 @@ type User {
 
   """Every note on every account: open first, High first, newest first."""
   notes: [Note!]!
+
+  """Every account's Pokémon to trade, oldest first."""
+  tradeFodder: [TradeFodder!]!
 }

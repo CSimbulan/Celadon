@@ -19,55 +19,83 @@ import { PokemonAvatar } from "./PokemonBadges";
 /** An owned Pokémon with the details the screen needs (`pokemon` is null if unknown). */
 export type OwnedPokemonView = OwnedPokemon & { pokemon: PickedPokemon | null };
 
+const tagsOf = (p: OwnedPokemon) =>
+  Object.fromEntries(OWNED_POKEMON_FLAGS.map((f) => [f, !!p[f]])) as Record<
+    OwnedPokemonFlag,
+    boolean
+  >;
+
 /** Strip GraphQL's extra fields, keeping what the screen and the mutation need. */
-export function toView(p: OwnedPokemonFieldsFragment): OwnedPokemonView {
-  return {
-    pokemonId: p.pokemonId,
-    shadow: p.shadow,
-    purified: p.purified,
-    mega: p.mega,
-    dynamax: p.dynamax,
-    gigantamax: p.gigantamax,
-    pokemon: p.pokemon ?? null,
-  };
-}
+export const toView = (p: OwnedPokemonFieldsFragment): OwnedPokemonView => ({
+  pokemonId: p.pokemonId,
+  ...tagsOf(p),
+  pokemon: p.pokemon ?? null,
+});
 
 /** The mutation's input: just the id and the tags. */
-export const toInput = (p: OwnedPokemonView): OwnedPokemon => ({
+export const toInput = (p: OwnedPokemon): OwnedPokemon => ({
   pokemonId: p.pokemonId,
-  shadow: p.shadow,
-  purified: p.purified,
-  mega: p.mega,
-  dynamax: p.dynamax,
-  gigantamax: p.gigantamax,
+  ...tagsOf(p),
 });
 
 /** "Raichu (Alola)", or the id as words when the Pokémon isn't known ("SOME_FORM" → "Some Form"). */
 export const baseName = (p: OwnedPokemonView): string =>
   p.pokemon ? displayName(p.pokemon) : (formLabel("", p.pokemonId) ?? p.pokemonId);
 
-/** "Mega Charizard", "Shadow Ho-Oh", "Lapras (Gigantamax)": the name with its tags. */
-export function ownedName(p: OwnedPokemonView): string {
-  const name = baseName(p);
-  const prefix = flagsOf(p)
-    .filter((f) => f !== "dynamax" && f !== "gigantamax")
-    .map((f) => FLAG_LABELS[f]);
-  const suffix = p.gigantamax ? " (Gigantamax)" : p.dynamax ? " (Dynamax)" : "";
-  return [...prefix, name].join(" ") + suffix;
+const SUFFIX_FLAGS: OwnedPokemonFlag[] = ["dynamax", "gigantamax", "background"];
+
+/**
+ * "Mega Charizard", "Shiny Lucky Ho-Oh", "Lapras (Gigantamax, Background)": the name with its
+ * tags, out of `flags` (default: all of them).
+ */
+export function ownedName(
+  p: OwnedPokemonView,
+  flags: readonly OwnedPokemonFlag[] = OWNED_POKEMON_FLAGS,
+): string {
+  const on = flagsOf(p).filter((f) => flags.includes(f));
+  const prefix = on.filter((f) => !SUFFIX_FLAGS.includes(f)).map((f) => FLAG_LABELS[f]);
+  const suffix = on.filter((f) => SUFFIX_FLAGS.includes(f)).map((f) => FLAG_LABELS[f]);
+  return [...prefix, baseName(p)].join(" ") + (suffix.length ? ` (${suffix.join(", ")})` : "");
 }
 
-/** One toggle per tag; turning one on turns off the ones it can't go with. */
+/** The tags that are on (out of `flags`) as small chips. */
+export function FlagBadges({
+  pokemon,
+  flags = OWNED_POKEMON_FLAGS,
+}: {
+  pokemon: OwnedPokemon;
+  flags?: readonly OwnedPokemonFlag[];
+}) {
+  return (
+    <>
+      {flagsOf(pokemon)
+        .filter((f) => flags.includes(f))
+        .map((f) => (
+          <span
+            key={f}
+            className="border-blue-text/40 text-blue-text rounded border px-1 text-[11px] font-medium"
+          >
+            {FLAG_LABELS[f]}
+          </span>
+        ))}
+    </>
+  );
+}
+
+/** One toggle per tag in `flags`; turning one on turns off the ones it can't go with. */
 export function FlagToggles<T extends OwnedPokemon>({
   pokemon,
   onChange,
+  flags,
 }: {
   pokemon: T;
   onChange: (next: T) => void;
+  flags: readonly OwnedPokemonFlag[];
 }) {
   const toggle = (f: OwnedPokemonFlag) => onChange(setFlag(pokemon, f, !pokemon[f]) as T);
   return (
     <div className="flex flex-wrap gap-1" role="group" aria-label="Tags">
-      {OWNED_POKEMON_FLAGS.map((f) => (
+      {flags.map((f) => (
         <button
           key={f}
           type="button"

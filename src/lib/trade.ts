@@ -1,0 +1,36 @@
+// Trade Fodder: the Pokémon each account has to trade. One entry per account and Pokémon-with-
+// tags (ownedKey): adding the same one again adds to its quantity.
+
+import { z } from "zod";
+import { TRADE_FLAGS, type OwnedPokemonFlag } from "./owned-pokemon";
+
+export const QUANTITY_MAX = 9999;
+export const TRADE_NOTE_MAX = 500;
+
+export const quantitySchema = z
+  .number({ error: "Enter a number" })
+  .int("Use a whole number")
+  .min(1, "At least 1")
+  .max(QUANTITY_MAX, `At most ${QUANTITY_MAX.toLocaleString("en")}`);
+
+export const tradeNoteSchema = z
+  .string()
+  .trim()
+  .max(TRADE_NOTE_MAX, `Use at most ${TRADE_NOTE_MAX} characters`);
+
+/** Flags the data gives a Pokémon, filterable beside the tags. */
+export const DATA_FILTERS = ["legendary", "mythical", "ultraBeast", "costume"] as const;
+export type DataFilter = (typeof DATA_FILTERS)[number];
+
+export const DATA_FILTER_LABELS: Record<DataFilter, string> = {
+  legendary: "Legendary",
+  mythical: "Mythical",
+  ultraBeast: "Ultra Beast",
+  costume: "Costume",
+};
+
+/** What the tag filter can be set to: a tag, a flag from the data, or nothing. */
+export type TradeFilter = (typeof TRADE_FLAGS)[number] | DataFilter | null;
+
+/** Whether a tag is one Trade Fodder offers (shadow and mega aren't). */
+export const isTradeFlag = (f: OwnedPokemonFlag) => (TRADE_FLAGS as readonly string[]).includes(f);

@@ -4,7 +4,7 @@ import { useMutation } from "@apollo/client/react";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { BATTLE_RATINGS, PARTY_MAX, RATING_INFO, type BattleRating } from "@/lib/battle";
-import { ownedPokemon } from "@/lib/owned-pokemon";
+import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
 import { TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
 import { SetBattlePartyMutation } from "../operations";
 import { Dialog } from "./Dialog";
@@ -165,7 +165,11 @@ function PartyEditor({
                   <OwnedPokemonLabel pokemon={m} />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <FlagToggles pokemon={m} onChange={(next) => replace(i, next)} />
+                  <FlagToggles
+                    pokemon={m}
+                    flags={BATTLE_FLAGS}
+                    onChange={(next) => replace(i, next)}
+                  />
                   <div className="flex shrink-0">
                     <IconButton
                       label={`Move ${baseName(m)} Up`}
@@ -255,4 +259,5 @@ function IconButton({
 }
 
 /** A one-line summary of a party for lists: "Mega Charizard, Ho-Oh". */
-export const partySummary = (members: OwnedPokemonView[]) => members.map(ownedName).join(", ");
+export const partySummary = (members: OwnedPokemonView[]) =>
+  members.map((m) => ownedName(m, BATTLE_FLAGS)).join(", ");

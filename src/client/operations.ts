@@ -90,6 +90,9 @@ export const DeleteAccountMutation = graphql(`
       notes {
         ...NoteFields
       }
+      tradeFodder {
+        id
+      }
     }
   }
 `);
@@ -196,11 +199,14 @@ export const SetLuckyMutation = graphql(`
 export const OwnedPokemonFields = graphql(`
   fragment OwnedPokemonFields on OwnedPokemon {
     pokemonId
+    shiny
+    lucky
     shadow
     purified
     mega
     dynamax
     gigantamax
+    background
     pokemon {
       ...PokemonFields
     }
@@ -249,6 +255,77 @@ export const SetBattlePartyMutation = graphql(`
       id
       battleParties {
         ...BattlePartyFields
+      }
+    }
+  }
+`);
+
+export const TradeFodderFields = graphql(`
+  fragment TradeFodderFields on TradeFodder {
+    id
+    accountId
+    quantity
+    note
+    createdAt
+    pokemon {
+      ...OwnedPokemonFields
+    }
+  }
+`);
+
+/** Trade Fodder: every account (with notes, for the Trade notes) and every entry. */
+export const TradeFodderQuery = graphql(`
+  query TradeFodder {
+    me {
+      id
+      accounts {
+        id
+        name
+        team
+        notes {
+          ...NoteFields
+        }
+      }
+      tradeFodder {
+        ...TradeFodderFields
+      }
+    }
+  }
+`);
+
+export const AddTradeFodderMutation = graphql(`
+  mutation AddTradeFodder(
+    $accountId: ID!
+    $pokemon: OwnedPokemonInput!
+    $quantity: Int
+    $note: String
+  ) {
+    addTradeFodder(accountId: $accountId, pokemon: $pokemon, quantity: $quantity, note: $note) {
+      id
+      tradeFodder {
+        ...TradeFodderFields
+      }
+    }
+  }
+`);
+
+export const UpdateTradeFodderMutation = graphql(`
+  mutation UpdateTradeFodder($id: ID!, $pokemon: OwnedPokemonInput, $quantity: Int, $note: String) {
+    updateTradeFodder(id: $id, pokemon: $pokemon, quantity: $quantity, note: $note) {
+      id
+      tradeFodder {
+        ...TradeFodderFields
+      }
+    }
+  }
+`);
+
+export const DeleteTradeFodderMutation = graphql(`
+  mutation DeleteTradeFodder($id: ID!) {
+    deleteTradeFodder(id: $id) {
+      id
+      tradeFodder {
+        ...TradeFodderFields
       }
     }
   }

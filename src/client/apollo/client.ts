@@ -10,6 +10,7 @@ function makeCache() {
           accounts: { merge: false },
           notes: { merge: false },
           luckyPairs: { merge: false },
+          tradeFodder: { merge: false },
         },
       },
       GoAccount: { fields: { notes: { merge: false }, battleParties: { merge: false } } },

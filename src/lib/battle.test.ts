@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { battlePartySchema, BATTLE_RATINGS, needsWork, RATING_INFO } from "./battle";
 import { contrastRatio } from "./contrast";
-import { flagsOf, ownedPokemon, ownedPokemonSchema, setFlag } from "./owned-pokemon";
+import { flagsOf, ownedKey, ownedPokemon, ownedPokemonSchema, setFlag } from "./owned-pokemon";
 
 describe("owned Pokémon", () => {
   it("starts with no tags", () => {
@@ -21,6 +21,18 @@ describe("owned Pokémon", () => {
     expect(flagsOf(p)).toEqual(["purified", "dynamax"]);
     p = setFlag(p, "dynamax", false);
     expect(flagsOf(p)).toEqual(["purified"]);
+  });
+
+  it("keeps shadow Pokémon from being lucky, and gives matching Pokémon the same key", () => {
+    let p = setFlag(ownedPokemon("EEVEE"), "lucky", true);
+    p = setFlag(p, "shadow", true);
+    expect(flagsOf(p)).toEqual(["shadow"]);
+    p = setFlag(setFlag(p, "lucky", true), "shiny", true);
+    expect(flagsOf(p)).toEqual(["shiny", "lucky"]);
+    expect(ownedKey(p)).toBe("EEVEE|shiny,lucky");
+    expect(ownedKey(setFlag(setFlag(ownedPokemon("EEVEE"), "shiny", true), "lucky", true))).toBe(
+      ownedKey(p),
+    );
   });
 
   it("validates ids and refuses clashing tags", () => {
