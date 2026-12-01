@@ -30,7 +30,7 @@ function partyOf(account: Account, type: PokemonType): PartyTarget {
   };
 }
 
-const ratingLabel = (rating: BattleRating | null) =>
+export const ratingLabel = (rating: BattleRating | null) =>
   rating ? RATING_INFO[rating].label : "Not rated";
 
 /** "Fire party for Ash", the name tests and screen readers use for a party's button. */
@@ -41,7 +41,7 @@ const partyDetails = (p: PartyTarget) =>
   `${p.members.length} of ${PARTY_MAX} Pokémon, ${ratingLabel(p.rating)}`;
 
 /** Colors for a party's rating; unrated parties use the surface with a dashed border. */
-function ratingStyle(rating: BattleRating | null) {
+export function ratingStyle(rating: BattleRating | null) {
   if (!rating) return { className: "border-dashed border-border text-muted", style: {} };
   const info = RATING_INFO[rating];
   return {

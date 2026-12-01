@@ -15,9 +15,11 @@ test("search by name or dex number, filter by type and pick with the keyboard", 
   const options = page.getByRole("option");
 
   await box.fill("chu");
+  // The dex number only shows up when the game icon isn't uploaded or fails to load, so it may
+  // or may not be there for the base forms.
   await expect(options).toHaveText([
-    /^#25PikachuElectric$/i,
-    /^#26RaichuElectric$/i,
+    /^(#25)?PikachuElectric$/i,
+    /^(#26)?RaichuElectric$/i,
     /Pikachu \(Fall 2019\).*Costume/i,
     /Raichu \(Alola\).*Psychic/i,
   ]);

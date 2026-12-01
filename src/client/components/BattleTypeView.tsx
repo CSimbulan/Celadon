@@ -29,6 +29,7 @@ import { POKEMON_TYPES, TYPE_INFO, typeSlug, type PokemonType } from "@/lib/poke
 import { sortByPosition } from "@/lib/position";
 import { BattlePartiesQuery, MoveAccountMutation, SetBattlePartyMutation } from "../operations";
 import { BattlePartyDialog, type PartyTarget } from "./BattlePartyDialog";
+import { ratingLabel, ratingStyle } from "./BattleParties";
 import {
   baseName,
   detailsSummary,
@@ -341,6 +342,14 @@ function AccountCard({
       </div>
       <CeladonGradient />
       <div className="p-3">
+        <div className="mb-2 flex items-center">
+          <span
+            className={`rounded-full border px-2 py-0.5 text-xs font-medium ${ratingStyle(party.rating).className}`}
+            style={ratingStyle(party.rating).style}
+          >
+            {ratingLabel(party.rating)}
+          </span>
+        </div>
         {slotProblem && <p className="text-danger-text mb-2 text-xs">{slotProblem}</p>}
         <DndContext
           sensors={slotSensors}
@@ -358,7 +367,7 @@ function AccountCard({
                     onView={() => onViewSlot(i)}
                   />
                 ) : (
-                  <li key={`empty-${i}`}>
+                  <li key={`empty-${i}`} aria-label="Empty slot">
                     <button
                       type="button"
                       onClick={() => onViewSlot(i)}
