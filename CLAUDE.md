@@ -155,7 +155,8 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   so a 1920px screen fits 4): a line each for name and types, level and CP, IV percent and IVs,
   and each move with its type icon ("–" when missing). From the `desktop` breakpoint (924px,
   defined in `globals.css`) a 64px picture sits on top and the text is centred; below it a 48px
-  picture sits to the left and the text is left-aligned. The game's shiny badge and the shadow
+  picture (32px below `sm`, on phones) sits to the left and the text is left-aligned. CP shows the
+  saved value, or one worked out from level, IVs and base stats (`workedOutCp`). The game's shiny badge and the shadow
   or purified badge sit (20px) in the card's top-left corner, stacked from `desktop` and side by
   side below it
   (`STATUS_ICONS` in `src/lib/game-images.ts`).

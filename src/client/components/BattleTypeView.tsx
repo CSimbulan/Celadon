@@ -46,6 +46,7 @@ import {
   type OwnedPokemonView,
 } from "./OwnedPokemon";
 import { PartyTypeBadge, PokemonAvatar, TypeBadge } from "./PokemonBadges";
+import { workedOutCp } from "./OwnedPokemonDetails";
 import { PokemonDetailsDialog } from "./PokemonDetailsDialog";
 import { RatingLetter } from "./RatingLetter";
 import { BANNER_INK, TeamBanner } from "./TeamBanner";
@@ -428,6 +429,8 @@ function PartySlotItem({
   });
 
   const ivs = [member.ivAttack, member.ivDefense, member.ivStamina];
+  // A saved CP, or one worked out from the level, IVs and base stats when none was saved.
+  const cp = member.cp ?? workedOutCp(member);
   const percent = ivPercent(member.ivAttack, member.ivDefense, member.ivStamina);
 
   return (
@@ -439,7 +442,7 @@ function PartySlotItem({
         onClick={onView}
         aria-label={`${baseName(member)}'s details for ${accountName}${openNotes ? ` (${openNotes} open notes)` : ""}`}
         title={baseName(member)}
-        className={`bg-background/40 hover:bg-highlight desktop:flex-col desktop:gap-0 flex w-full min-w-0 cursor-grab touch-none desktop:text-center items-center justify-center gap-1.5 rounded-lg border-[3px] px-1.5 py-1 text-left text-xs leading-4 transition-colors active:cursor-grabbing ${SLOT_HEIGHT} ${
+        className={`bg-background/40 hover:bg-highlight desktop:flex-col desktop:gap-0 flex w-full min-w-0 cursor-grab touch-none desktop:text-center items-center justify-center gap-1 rounded-lg border-[3px] px-1 py-1 text-left text-[11px] leading-4 sm:gap-1.5 sm:px-1.5 sm:text-xs transition-colors active:cursor-grabbing ${SLOT_HEIGHT} ${
           RANK_BORDER[levelRank(member.level)]
         } relative ${isDragging ? "z-10 shadow-lg" : ""}`}
       >
@@ -464,14 +467,15 @@ function PartySlotItem({
             )}
           </span>
         )}
-        {/* Below `desktop` a 48px picture sits left of left-aligned text, vertically centred; from
+        {/* Below `desktop` a 48px picture (32px on phones) sits left of left-aligned text, vertically
+            centred; from
             `desktop` a 64px one sits on top and the text is centred. PokemonAvatar fixes its size
             inline, so each size is its own element (same image file). The picture's area reaches
             the card's edges (negative margins undo the card's padding), so a background fills
             everything behind the picture up to the name: the left column below `desktop`, the
             top band from `desktop`. */}
         <span
-          className={`desktop:-mx-1.5 desktop:-mt-1 desktop:mb-0 desktop:justify-center desktop:pt-1 desktop:pb-0.5 desktop:pl-0 desktop:pr-0 desktop:rounded-l-none desktop:rounded-t-[5px] -my-1 -ml-1.5 flex shrink-0 items-center self-stretch rounded-l-[5px] bg-[length:auto_100%] bg-center bg-no-repeat pr-1 pl-1.5 desktop:bg-cover ${
+          className={`desktop:-mx-1.5 desktop:-mt-1 desktop:mb-0 desktop:justify-center desktop:pt-1 desktop:pb-0.5 desktop:pl-0 desktop:pr-0 desktop:rounded-l-none desktop:rounded-t-[5px] -my-1 -ml-1 sm:-ml-1.5 flex shrink-0 items-center self-stretch rounded-l-[5px] bg-[length:auto_100%] bg-center bg-no-repeat pr-1 pl-1 sm:pl-1.5 desktop:bg-cover ${
             // On a background, a soft white glow around the Pokémon keeps it clear of the scene.
             member.locationCard
               ? "[&_img]:[filter:drop-shadow(0_0_3px_rgb(255_255_255/0.9))_drop-shadow(0_0_6px_rgb(255_255_255/0.6))]"
@@ -486,13 +490,15 @@ function PartySlotItem({
           }
           title={member.locationCard ? locationCardLabel(member.locationCard) : undefined}
         >
-          {[48, 64].map((size) => (
-            <span
-              key={size}
-              className={
-                size === 48 ? "desktop:hidden flex shrink-0" : "desktop:flex hidden shrink-0"
-              }
-            >
+          {(
+            [
+              // Phones (narrow cards): smaller, so the name and IVs beside it fit.
+              [32, "flex shrink-0 sm:hidden"],
+              [48, "hidden shrink-0 sm:flex desktop:hidden"],
+              [64, "hidden shrink-0 desktop:flex"],
+            ] as const
+          ).map(([size, className]) => (
+            <span key={size} className={className}>
               {member.pokemon ? (
                 <PokemonAvatar pokemon={member.pokemon} size={size} shiny={member.shiny} />
               ) : (
@@ -507,7 +513,9 @@ function PartySlotItem({
         </span>
         <span className="desktop:w-full desktop:flex-none desktop:items-center flex min-w-0 flex-1 flex-col items-start">
           <span className="flex max-w-full min-w-0 items-center gap-1">
-            <span className="truncate text-sm leading-5 font-medium">{baseName(member)}</span>
+            <span className="truncate text-[13px] leading-5 font-medium sm:text-sm">
+              {baseName(member)}
+            </span>
             <TypeIcons pokemon={member} size={14} />
           </span>
           <span className="max-w-full truncate">
@@ -517,7 +525,7 @@ function PartySlotItem({
             ) : (
               <RankText rank={levelRank(member.level)}>{member.level}</RankText>
             )}{" "}
-            · CP {member.cp == null ? <Missing /> : member.cp}
+            · CP {cp == null ? <Missing /> : cp}
           </span>
           <span className="max-w-full truncate">
             {percent == null ? (

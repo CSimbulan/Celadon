@@ -18,9 +18,14 @@ import {
   ListboxOptions,
 } from "@headlessui/react";
 import { ChevronDown, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { combatPower, isLevel, levelsForCp, type IVs } from "@/lib/cp";
-import { isSpecialBackground, LOCATION_CARDS, locationCardLabel } from "@/lib/location-cards";
+import {
+  isSpecialBackground,
+  LOCATION_CARDS,
+  locationCardLabel,
+  locationCardMatches,
+} from "@/lib/location-cards";
 import { MOVE_TYPES } from "@/lib/move-types";
 import { detailsShape, type PokemonDetails } from "@/lib/owned-pokemon";
 import type { PokemonStats } from "@/lib/pokemon";
@@ -111,16 +116,6 @@ const BACKGROUND_GROUPS = [
     .sort((a, b) => a.label.localeCompare(b.label)),
 }));
 
-/** Whether every word typed appears in `label` ("gofest 2024" finds "GO Fest 2024 Madrid"). */
-const matches = (label: string, query: string) => {
-  const haystack = label.toLowerCase();
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => haystack.includes(word));
-};
-
 /**
  * The Background field: a search box over every background, grouped like BACKGROUND_GROUPS, with
  * "No background" first. Typing filters by name; the ✕ (or picking "No background") clears it.
@@ -135,7 +130,9 @@ function BackgroundPicker({
   const [query, setQuery] = useState("");
   const groups = BACKGROUND_GROUPS.map((group) => ({
     ...group,
-    cards: query ? group.cards.filter((card) => matches(card.label, query)) : group.cards,
+    cards: query
+      ? group.cards.filter((card) => locationCardMatches(card.name, query))
+      : group.cards,
   })).filter((group) => group.cards.length > 0);
 
   return (
@@ -282,15 +279,23 @@ export function OwnedPokemonDetails({
 }) {
   const id = useId();
   // What's typed, so "40." or "" can sit in a box while the number is being written.
+  // A CP that wasn't saved but can be worked out is filled in from the start (and saved with the
+  // rest), as if the level had just been typed.
+  const [startCp] = useState(() => (pokemon.cp == null ? workedOutCp(pokemon) : null));
   const [text, setText] = useState<Record<NumberField, string>>(() => ({
     level: pokemon.level?.toString() ?? "",
-    cp: pokemon.cp?.toString() ?? "",
+    cp: (pokemon.cp ?? startCp)?.toString() ?? "",
     ivAttack: pokemon.ivAttack?.toString() ?? "",
     ivDefense: pokemon.ivDefense?.toString() ?? "",
     ivStamina: pokemon.ivStamina?.toString() ?? "",
   }));
   // Which of level and CP the editor filled in itself (rather than you typing it).
-  const [filled, setFilled] = useState({ level: false, cp: false });
+  const [filled, setFilled] = useState({ level: false, cp: startCp != null });
+  useEffect(() => {
+    if (startCp != null) onChange({ ...pokemon, cp: startCp });
+    // Once, when the editor opens: later changes go through setNumber.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const mismatch = cpMismatch(pokemon);
   const otherLevels = pokemon.level != null ? (workedOutLevels(pokemon) ?? []) : [];
 

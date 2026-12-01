@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { LOCATION_CARDS, locationCardLabel, locationCardUrl } from "./location-cards";
+import {
+  LOCATION_CARDS,
+  locationCardLabel,
+  locationCardMatches,
+  locationCardUrl,
+} from "./location-cards";
+
+describe("location card search", () => {
+  it("finds a background by its name, with or without spaces", () => {
+    const madrid = "lc_GoFest2024_madrid";
+    expect(locationCardMatches(madrid, "go fest 2024")).toBe(true);
+    expect(locationCardMatches(madrid, "gofest 2024")).toBe(true);
+    expect(locationCardMatches(madrid, "GOFEST madrid")).toBe(true);
+    expect(locationCardMatches(madrid, "safari")).toBe(false);
+    expect(locationCardMatches("lc_CitySafari2024_saopaulo", "são paulo")).toBe(true);
+    expect(locationCardMatches("lc_CitySafari2024_saopaulo", "sao paulo")).toBe(true);
+  });
+});
 
 describe("location card images", () => {
   it("cuts off the empty strip under a scene that stops short", () => {

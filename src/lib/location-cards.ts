@@ -367,6 +367,21 @@ export function locationCardLabel(name: string): string {
   return out.join(" ") + (sequence ? ` #${sequence}` : "");
 }
 
+/**
+ * Whether every word typed appears in a background's name, its name without spaces, or its file
+ * name, ignoring case and accents: "gofest 2024" and "go fest 2024" both find "GO Fest 2024
+ * Madrid", "sao paulo" finds "São Paulo".
+ */
+export function locationCardMatches(name: string, query: string): boolean {
+  const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const label = fold(locationCardLabel(name));
+  const haystack = `${label} ${label.replace(/\s+/g, "")} ${fold(name)}`;
+  return fold(query)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => haystack.includes(word));
+}
+
 /** "lc_…" files are location cards; "sb_…" files are special backgrounds. */
 export const isSpecialBackground = (name: string) => name.startsWith("sb_");
 
