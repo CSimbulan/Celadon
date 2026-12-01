@@ -21,12 +21,23 @@ import { searchPokemon, type PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES } from "../../lib/pokemon-types";
 import { insertIndex, planInsert, positionsAfter } from "../../lib/position";
 import { TEAMS } from "../../lib/teams";
+import {
+  BUILT_IN_KEYS,
+  BUILT_IN_MEDALS,
+  customMedalSchema,
+  MEDAL_CATEGORIES,
+  progressSchema,
+  targetsSchema,
+  type Medal,
+} from "../../lib/medals";
 import { sortLetters, unownLetterSchema, UNOWN_VARIANTS } from "../../lib/unown";
 import { isTradeFlag, QUANTITY_MAX, quantitySchema, tradeNoteSchema } from "../../lib/trade";
 import {
   BattlePartyModel,
   GoAccountModel,
   LuckyPairModel,
+  MedalDefinitionModel,
+  MedalProgressModel,
   NoteModel,
   TradeFodderModel,
   UnownModel,
@@ -34,6 +45,8 @@ import {
   type BattlePartyDoc,
   type GoAccountDoc,
   type LuckyPairDoc,
+  type MedalDefinitionDoc,
+  type MedalProgressDoc,
   type NoteDoc,
   type TradeFodderDoc,
   type UnownDoc,
@@ -86,6 +99,47 @@ function forget(ctx: Context, accountId: Types.ObjectId) {
   ctx.loaders.notesByAccount.clear(accountId.toString());
   ctx.loaders.battlePartiesByAccount.clear(accountId.toString());
   ctx.loaders.unownByAccount.clear(accountId.toString());
+  ctx.loaders.medalProgressByAccount.clear(accountId.toString());
+}
+
+/** A medal as the owner sees it: built-in (maybe with their targets) or their own. */
+type OwnerMedal = Medal & { builtIn: boolean; defaultTargets: number[] | null };
+
+/** The most medals of their own one person can add. */
+const CUSTOM_MEDAL_LIMIT = 100;
+
+/** Every medal for this owner: the built-in ones with their changes, then their own, oldest first. */
+async function medalsOf(ownerId: Types.ObjectId): Promise<OwnerMedal[]> {
+  const defs = await MedalDefinitionModel.find({ ownerId })
+    .sort({ createdAt: 1 })
+    .lean<MedalDefinitionDoc[]>();
+  const changed = new Map(defs.filter((d) => !d.custom).map((d) => [d.key, d]));
+  return [
+    ...BUILT_IN_MEDALS.map((m) => ({
+      ...m,
+      targets: changed.get(m.key)?.targets ?? m.targets,
+      builtIn: true,
+      defaultTargets: changed.has(m.key) ? [...m.targets] : null,
+    })),
+    ...defs
+      .filter((d) => d.custom)
+      .map((d) => ({
+        key: d.key,
+        name: d.name,
+        description: d.description,
+        category: "CUSTOM" as const,
+        targets: d.targets,
+        builtIn: false,
+        defaultTargets: null,
+      })),
+  ];
+}
+
+/** The owner's medal with this key, or NOT_FOUND. */
+async function ownedMedal(ownerId: Types.ObjectId, key: string): Promise<OwnerMedal> {
+  const medal = (await medalsOf(ownerId)).find((m) => m.key === key);
+  if (!medal) throw notFound("Medal");
+  return medal;
 }
 
 /** The Pokémon list, as a GraphQL error the client can explain when it can't be loaded. */
@@ -174,6 +228,9 @@ function buildSchema() {
   const OwnedPokemonRef = builder.objectRef<OwnedPokemon>("OwnedPokemon");
   const BattlePartyRef = builder.objectRef<BattlePartyDoc>("BattleParty");
   const TradeFodderRef = builder.objectRef<TradeFodderDoc>("TradeFodder");
+  const MedalCategoryEnum = builder.enumType("MedalCategory", { values: MEDAL_CATEGORIES });
+  const MedalRef = builder.objectRef<OwnerMedal>("Medal");
+  const MedalProgressRef = builder.objectRef<MedalProgressDoc>("MedalProgress");
   const UnownVariantEnum = builder.enumType("UnownVariant", {
     description: "A kind of Unown, tracked separately: normal, shiny, lucky, XXL or XXS.",
     values: UNOWN_VARIANTS.map((v) => v.toUpperCase()) as Uppercase<
@@ -239,6 +296,34 @@ function buildSchema() {
     }),
   });
 
+  MedalRef.implement({
+    description:
+      "A medal with its bronze, silver, gold and platinum targets: built in (maybe with the " +
+      "owner's own targets) or one of the owner's own.",
+    fields: (t) => ({
+      id: t.id({ resolve: (m) => m.key }),
+      name: t.exposeString("name"),
+      description: t.exposeString("description"),
+      category: t.field({ type: MedalCategoryEnum, resolve: (m) => m.category }),
+      targets: t.intList({ resolve: (m) => m.targets }),
+      builtIn: t.exposeBoolean("builtIn"),
+      defaultTargets: t.intList({
+        nullable: true,
+        description: "A built-in medal's own targets, when the owner has changed them.",
+        resolve: (m) => m.defaultTargets,
+      }),
+    }),
+  });
+
+  MedalProgressRef.implement({
+    description: "How far one account is on one medal (medals at 0 are left out).",
+    fields: (t) => ({
+      id: t.id({ resolve: (p) => `${p.accountId.toString()}:${p.medalKey}` }),
+      medalKey: t.exposeID("medalKey"),
+      progress: t.exposeInt("progress"),
+    }),
+  });
+
   UnownRef.implement({
     description:
       "Which Unown letters an account has, per kind. Letters are A–Z, ! and ?, in that order.",
@@ -281,6 +366,11 @@ function buildSchema() {
         description: "Every note on every account: open first, High first, newest first.",
         resolve: async (u) =>
           (await NoteModel.find({ ownerId: u._id }).lean<NoteDoc[]>()).sort(compareNotes),
+      }),
+      medals: t.field({
+        type: [MedalRef],
+        description: "Every medal: the built-in ones (with their changes), then their own.",
+        resolve: (u) => medalsOf(u._id),
       }),
       tradeFodder: t.field({
         type: [TradeFodderRef],
@@ -330,6 +420,11 @@ function buildSchema() {
         type: [NoteRef],
         description: "This account's notes on every tab: open first, High first, newest first.",
         resolve: (a, _args, ctx) => ctx.loaders.notesByAccount.load(a._id.toString()),
+      }),
+      medalProgress: t.field({
+        type: [MedalProgressRef],
+        description: "Its progress on each medal above 0.",
+        resolve: (a, _args, ctx) => ctx.loaders.medalProgressByAccount.load(a._id.toString()),
       }),
       unown: t.field({
         type: UnownRef,
@@ -384,6 +479,15 @@ function buildSchema() {
       raidPasses: t.int(),
       remoteRaidPasses: t.int(),
       maxParticles: t.int(),
+    }),
+  });
+
+  const MedalInput = builder.inputType("MedalInput", {
+    description: "A medal's name, description and targets (only the targets for a built-in one).",
+    fields: (t) => ({
+      name: t.string(),
+      description: t.string(),
+      targets: t.intList({ required: true }),
     }),
   });
 
@@ -526,6 +630,7 @@ function buildSchema() {
           await BattlePartyModel.deleteMany({ accountId: account._id });
           await TradeFodderModel.deleteMany({ accountId: account._id });
           await UnownModel.deleteMany({ accountId: account._id });
+          await MedalProgressModel.deleteMany({ accountId: account._id });
           await GoAccountModel.deleteOne({ _id: account._id });
           forget(ctx, account._id);
           return me(ctx);
@@ -596,6 +701,104 @@ function buildSchema() {
           }
           forget(ctx, account._id);
           return account;
+        },
+      }),
+
+      setMedalProgress: t.field({
+        type: AccountRef,
+        description: "Set how far an account is on a medal (0 clears it). Returns the account.",
+        args: {
+          accountId: t.arg.id({ required: true }),
+          medalKey: t.arg.id({ required: true }),
+          progress: t.arg.int({ required: true }),
+        },
+        resolve: async (_root, { accountId, medalKey, progress }, ctx) => {
+          const account = await ownedAccount(ctx, accountId);
+          const value = parse(progressSchema, progress);
+          await ownedMedal(account.ownerId, medalKey);
+          const filter = { accountId: account._id, medalKey };
+          if (value === 0) await MedalProgressModel.deleteOne(filter);
+          else
+            await MedalProgressModel.updateOne(
+              filter,
+              { $set: { progress: value }, $setOnInsert: { ownerId: account.ownerId } },
+              { upsert: true },
+            ).catch(async (err: { code?: number }) => {
+              // Two first saves at once both tried to create it: write over the one that won.
+              if (err.code !== 11000) throw err;
+              await MedalProgressModel.updateOne(filter, { $set: { progress: value } });
+            });
+          forget(ctx, account._id);
+          return account;
+        },
+      }),
+
+      saveMedal: t.field({
+        type: UserRef,
+        description:
+          "Without a key, add a medal of the owner's own. With a built-in key, change its " +
+          "targets (the built-in name stays). With the key of their own medal, change it. " +
+          "Returns the owner.",
+        args: {
+          key: t.arg.id(),
+          input: t.arg({ type: MedalInput, required: true }),
+        },
+        resolve: async (_root, { key, input }, ctx) => {
+          const ownerId = requireUserId(ctx);
+          if (key && BUILT_IN_KEYS.has(key)) {
+            const targets = parse(targetsSchema, input.targets);
+            const builtIn = BUILT_IN_MEDALS.find((m) => m.key === key)!;
+            if (targets.every((v, i) => v === builtIn.targets[i]))
+              await MedalDefinitionModel.deleteOne({ ownerId, key });
+            else
+              await MedalDefinitionModel.updateOne(
+                { ownerId, key },
+                { $set: { targets }, $setOnInsert: { custom: false } },
+                { upsert: true },
+              );
+            return me(ctx);
+          }
+          const fields = parse(customMedalSchema, {
+            name: input.name ?? "",
+            description: input.description ?? "",
+            targets: input.targets,
+          });
+          if (key) {
+            const updated = await MedalDefinitionModel.updateOne(
+              { ownerId, key, custom: true },
+              { $set: fields },
+            );
+            if (updated.matchedCount === 0) throw notFound("Medal");
+          } else {
+            const count = await MedalDefinitionModel.countDocuments({ ownerId, custom: true });
+            if (count >= CUSTOM_MEDAL_LIMIT)
+              throw badInput(`You can have up to ${CUSTOM_MEDAL_LIMIT} medals of your own`);
+            await MedalDefinitionModel.create({
+              ...fields,
+              ownerId,
+              custom: true,
+              key: `MY_${new Types.ObjectId().toString()}`,
+            });
+          }
+          return me(ctx);
+        },
+      }),
+
+      deleteMedal: t.field({
+        type: UserRef,
+        description:
+          "Delete one of the owner's own medals and every account's progress on it, or put a " +
+          "built-in medal's targets back. Returns the owner.",
+        args: { key: t.arg.id({ required: true }) },
+        resolve: async (_root, { key }, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const medal = await ownedMedal(ownerId, key);
+          await MedalDefinitionModel.deleteOne({ ownerId, key });
+          if (!medal.builtIn) {
+            await MedalProgressModel.deleteMany({ ownerId, medalKey: key });
+            ctx.loaders.medalProgressByAccount.clearAll();
+          }
+          return me(ctx);
         },
       }),
 

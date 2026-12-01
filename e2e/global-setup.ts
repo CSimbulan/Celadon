@@ -56,6 +56,7 @@ export default async function globalSetup(config: FullConfig) {
     await visit(page, "/battle");
     await visit(page, "/trade");
     await visit(page, "/unown");
+    await visit(page, "/medals");
     await visit(page, "/settings");
     await visit(page, "/verify-email");
     await visit(page, "/dev/pokemon");

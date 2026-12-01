@@ -41,6 +41,11 @@ type Documents = {
     "\n  fragment UnownFields on UnownCollection {\n    id\n    normal\n    shiny\n    lucky\n    xxl\n    xxs\n  }\n": typeof types.UnownFieldsFragmentDoc,
     "\n  query Unown {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        unown {\n          ...UnownFields\n        }\n      }\n    }\n  }\n": typeof types.UnownDocument,
     "\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n": typeof types.SetUnownDocument,
+    "\n  fragment MedalFields on Medal {\n    id\n    name\n    description\n    category\n    targets\n    builtIn\n    defaultTargets\n  }\n": typeof types.MedalFieldsFragmentDoc,
+    "\n  query Medals {\n    me {\n      id\n      medals {\n        ...MedalFields\n      }\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        medalProgress {\n          id\n          medalKey\n          progress\n        }\n      }\n    }\n  }\n": typeof types.MedalsDocument,
+    "\n  mutation SetMedalProgress($accountId: ID!, $medalKey: ID!, $progress: Int!) {\n    setMedalProgress(accountId: $accountId, medalKey: $medalKey, progress: $progress) {\n      id\n      medalProgress {\n        id\n        medalKey\n        progress\n      }\n    }\n  }\n": typeof types.SetMedalProgressDocument,
+    "\n  mutation SaveMedal($key: ID, $input: MedalInput!) {\n    saveMedal(key: $key, input: $input) {\n      id\n      medals {\n        ...MedalFields\n      }\n    }\n  }\n": typeof types.SaveMedalDocument,
+    "\n  mutation DeleteMedal($key: ID!) {\n    deleteMedal(key: $key) {\n      id\n      medals {\n        ...MedalFields\n      }\n      accounts {\n        id\n        medalProgress {\n          id\n          medalKey\n          progress\n        }\n      }\n    }\n  }\n": typeof types.DeleteMedalDocument,
 };
 const documents: Documents = {
     "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    position\n  }\n": types.AccountFieldsFragmentDoc,
@@ -70,6 +75,11 @@ const documents: Documents = {
     "\n  fragment UnownFields on UnownCollection {\n    id\n    normal\n    shiny\n    lucky\n    xxl\n    xxs\n  }\n": types.UnownFieldsFragmentDoc,
     "\n  query Unown {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        unown {\n          ...UnownFields\n        }\n      }\n    }\n  }\n": types.UnownDocument,
     "\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n": types.SetUnownDocument,
+    "\n  fragment MedalFields on Medal {\n    id\n    name\n    description\n    category\n    targets\n    builtIn\n    defaultTargets\n  }\n": types.MedalFieldsFragmentDoc,
+    "\n  query Medals {\n    me {\n      id\n      medals {\n        ...MedalFields\n      }\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        medalProgress {\n          id\n          medalKey\n          progress\n        }\n      }\n    }\n  }\n": types.MedalsDocument,
+    "\n  mutation SetMedalProgress($accountId: ID!, $medalKey: ID!, $progress: Int!) {\n    setMedalProgress(accountId: $accountId, medalKey: $medalKey, progress: $progress) {\n      id\n      medalProgress {\n        id\n        medalKey\n        progress\n      }\n    }\n  }\n": types.SetMedalProgressDocument,
+    "\n  mutation SaveMedal($key: ID, $input: MedalInput!) {\n    saveMedal(key: $key, input: $input) {\n      id\n      medals {\n        ...MedalFields\n      }\n    }\n  }\n": types.SaveMedalDocument,
+    "\n  mutation DeleteMedal($key: ID!) {\n    deleteMedal(key: $key) {\n      id\n      medals {\n        ...MedalFields\n      }\n      accounts {\n        id\n        medalProgress {\n          id\n          medalKey\n          progress\n        }\n      }\n    }\n  }\n": types.DeleteMedalDocument,
 };
 
 /**
@@ -194,6 +204,26 @@ export function graphql(source: "\n  query Unown {\n    me {\n      id\n      ac
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment MedalFields on Medal {\n    id\n    name\n    description\n    category\n    targets\n    builtIn\n    defaultTargets\n  }\n"): (typeof documents)["\n  fragment MedalFields on Medal {\n    id\n    name\n    description\n    category\n    targets\n    builtIn\n    defaultTargets\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Medals {\n    me {\n      id\n      medals {\n        ...MedalFields\n      }\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        medalProgress {\n          id\n          medalKey\n          progress\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query Medals {\n    me {\n      id\n      medals {\n        ...MedalFields\n      }\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        medalProgress {\n          id\n          medalKey\n          progress\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SetMedalProgress($accountId: ID!, $medalKey: ID!, $progress: Int!) {\n    setMedalProgress(accountId: $accountId, medalKey: $medalKey, progress: $progress) {\n      id\n      medalProgress {\n        id\n        medalKey\n        progress\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SetMedalProgress($accountId: ID!, $medalKey: ID!, $progress: Int!) {\n    setMedalProgress(accountId: $accountId, medalKey: $medalKey, progress: $progress) {\n      id\n      medalProgress {\n        id\n        medalKey\n        progress\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SaveMedal($key: ID, $input: MedalInput!) {\n    saveMedal(key: $key, input: $input) {\n      id\n      medals {\n        ...MedalFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SaveMedal($key: ID, $input: MedalInput!) {\n    saveMedal(key: $key, input: $input) {\n      id\n      medals {\n        ...MedalFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteMedal($key: ID!) {\n    deleteMedal(key: $key) {\n      id\n      medals {\n        ...MedalFields\n      }\n      accounts {\n        id\n        medalProgress {\n          id\n          medalKey\n          progress\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteMedal($key: ID!) {\n    deleteMedal(key: $key) {\n      id\n      medals {\n        ...MedalFields\n      }\n      accounts {\n        id\n        medalProgress {\n          id\n          medalKey\n          progress\n        }\n      }\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

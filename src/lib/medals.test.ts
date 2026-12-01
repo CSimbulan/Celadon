@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { contrastRatio } from "./contrast";
+import {
+  BUILT_IN_MEDALS,
+  customMedalSchema,
+  MEDAL_TIERS,
+  nextTier,
+  targetsSchema,
+  TIER_INFO,
+  tierOf,
+} from "./medals";
+
+describe("medals", () => {
+  it("has unique keys and rising targets for every built-in medal", () => {
+    expect(new Set(BUILT_IN_MEDALS.map((m) => m.key)).size).toBe(BUILT_IN_MEDALS.length);
+    for (const m of BUILT_IN_MEDALS) expect(targetsSchema.safeParse(m.targets).success).toBe(true);
+    expect(BUILT_IN_MEDALS.filter((m) => m.category === "TYPE")).toHaveLength(18);
+  });
+
+  it.each(MEDAL_TIERS)("%s keeps its text at 4.5:1 or more", (tier) => {
+    expect(contrastRatio(TIER_INFO[tier].background, TIER_INFO[tier].text)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
+  it("works out the tier and the way to the next one", () => {
+    const targets = [10, 100, 1000, 10000];
+    expect(tierOf(targets, 0)).toBeNull();
+    expect(tierOf(targets, 10)).toBe("BRONZE");
+    expect(tierOf(targets, 999)).toBe("SILVER");
+    expect(tierOf(targets, 10000)).toBe("PLATINUM");
+    expect(nextTier(targets, 5)).toEqual({ tier: "BRONZE", target: 10, fraction: 0.5 });
+    expect(nextTier(targets, 550)).toEqual({ tier: "GOLD", target: 1000, fraction: 0.5 });
+    expect(nextTier(targets, 20000)).toBeNull();
+  });
+
+  it("checks a medal of one's own", () => {
+    const ok = { name: " Shiny Hunter ", description: "", targets: [1, 10, 100, 500] };
+    expect(customMedalSchema.parse(ok).name).toBe("Shiny Hunter");
+    for (const targets of [
+      [1, 10, 100],
+      [1, 10, 10, 500],
+      [0, 10, 100, 500],
+      [1, 10, 100, 1.5],
+    ])
+      expect(customMedalSchema.safeParse({ ...ok, targets }).success).toBe(false);
+    expect(customMedalSchema.safeParse({ ...ok, name: "  " }).success).toBe(false);
+  });
+});

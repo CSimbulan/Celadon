@@ -7,6 +7,8 @@ import {
   BattlePartyModel,
   GoAccountModel,
   LuckyPairModel,
+  MedalDefinitionModel,
+  MedalProgressModel,
   NoteModel,
   TradeFodderModel,
   UnownModel,
@@ -530,6 +532,130 @@ describe("unown", () => {
     await run(ann, SET, { a: ash.id, l: "A", v: "XXL", has: true });
     await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
     expect(await UnownModel.countDocuments()).toBe(0);
+  });
+});
+
+describe("medals", () => {
+  const PROGRESS = `mutation ($a: ID!, $k: ID!, $p: Int!) {
+    setMedalProgress(accountId: $a, medalKey: $k, progress: $p) { medalProgress { medalKey progress } }
+  }`;
+  const SAVE = `mutation ($key: ID, $input: MedalInput!) {
+    saveMedal(key: $key, input: $input) { medals { id name description category targets builtIn defaultTargets } }
+  }`;
+  const DELETE = `mutation ($key: ID!) { deleteMedal(key: $key) { medals { id } } }`;
+  const medals = async (userId: string) =>
+    (await run(userId, `{ me { medals { id name category targets builtIn defaultTargets } } }`)).me
+      .medals;
+
+  it("lists the built-in medals and keeps each account's progress", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const list = await medals(ann);
+    expect(list[0]).toEqual({
+      id: "JOGGER",
+      name: "Jogger",
+      category: "ACTIVITY",
+      targets: [10, 100, 1000, 10000],
+      builtIn: true,
+      defaultTargets: null,
+    });
+
+    await run(ann, PROGRESS, { a: ash.id, k: "JOGGER", p: 1234 });
+    await Promise.all([
+      run(ann, PROGRESS, { a: ash.id, k: "TYPE_FIRE", p: 5 }),
+      run(ann, PROGRESS, { a: ash.id, k: "TYPE_FIRE", p: 7 }),
+    ]);
+    let data = await run(ann, PROGRESS, { a: ash.id, k: "JOGGER", p: 2000 });
+    expect(data.setMedalProgress.medalProgress).toHaveLength(2);
+    expect(data.setMedalProgress.medalProgress).toContainEqual({
+      medalKey: "JOGGER",
+      progress: 2000,
+    });
+    // 0 clears it.
+    data = await run(ann, PROGRESS, { a: ash.id, k: "JOGGER", p: 0 });
+    expect(data.setMedalProgress.medalProgress.map((p: Data) => p.medalKey)).toEqual(["TYPE_FIRE"]);
+
+    for (const vars of [
+      { k: "JOGGER", p: -1 },
+      { k: "JOGGER", p: 1_000_000_001 },
+    ])
+      expect(await errorCode(ann, PROGRESS, { a: ash.id, ...vars })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, PROGRESS, { a: ash.id, k: "NO_SUCH_MEDAL", p: 1 })).toBe(
+      "NOT_FOUND",
+    );
+  });
+
+  it("changes a built-in medal's targets and puts them back", async () => {
+    let data = await run(ann, SAVE, {
+      key: "ALOLA",
+      input: { name: "Ignored", targets: [5, 20, 50, 88] },
+    });
+    expect(data.saveMedal.medals.find((m: Data) => m.id === "ALOLA")).toMatchObject({
+      name: "Alola",
+      targets: [5, 20, 50, 88],
+      defaultTargets: [5, 20, 50, 86],
+    });
+    // Only Ann's.
+    expect((await medals(bob)).find((m: Data) => m.id === "ALOLA").targets).toEqual([
+      5, 20, 50, 86,
+    ]);
+    expect(await errorCode(ann, SAVE, { key: "ALOLA", input: { targets: [5, 20, 20, 88] } })).toBe(
+      "BAD_USER_INPUT",
+    );
+
+    // Saving the built-in targets again, or deleting, puts them back.
+    await run(ann, SAVE, { key: "ALOLA", input: { targets: [5, 20, 50, 86] } });
+    expect(await MedalDefinitionModel.countDocuments()).toBe(0);
+    await run(ann, SAVE, { key: "ALOLA", input: { targets: [5, 20, 50, 88] } });
+    data = await run(ann, DELETE, { key: "ALOLA" });
+    expect(await MedalDefinitionModel.countDocuments()).toBe(0);
+    expect(data.deleteMedal.medals.some((m: Data) => m.id === "ALOLA")).toBe(true);
+  });
+
+  it("adds, changes and deletes medals of one's own, with their progress", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const data = await run(ann, SAVE, {
+      input: { name: " Shiny Hunter ", description: "Shinies caught", targets: [1, 10, 100, 500] },
+    });
+    const mine = data.saveMedal.medals.at(-1);
+    expect(mine).toMatchObject({
+      name: "Shiny Hunter",
+      description: "Shinies caught",
+      category: "CUSTOM",
+      builtIn: false,
+      defaultTargets: null,
+    });
+    expect(mine.id).toMatch(/^MY_[0-9a-f]{24}$/);
+
+    await run(ann, SAVE, {
+      key: mine.id,
+      input: { name: "Shiny Hunter", description: "", targets: [1, 20, 200, 1000] },
+    });
+    expect((await medals(ann)).at(-1).targets).toEqual([1, 20, 200, 1000]);
+    await run(ann, PROGRESS, { a: ash.id, k: mine.id, p: 25 });
+
+    // Bob can't see, use, change or delete it.
+    expect((await medals(bob)).some((m: Data) => m.id === mine.id)).toBe(false);
+    const brock = await addAccount(bob, { name: "Brock" });
+    expect(await errorCode(bob, PROGRESS, { a: brock.id, k: mine.id, p: 1 })).toBe("NOT_FOUND");
+    expect(
+      await errorCode(bob, SAVE, { key: mine.id, input: { name: "X", targets: [1, 2, 3, 4] } }),
+    ).toBe("NOT_FOUND");
+    expect(await errorCode(bob, DELETE, { key: mine.id })).toBe("NOT_FOUND");
+    expect(await errorCode(ann, SAVE, { input: { name: "", targets: [1, 2, 3, 4] } })).toBe(
+      "BAD_USER_INPUT",
+    );
+
+    await run(ann, DELETE, { key: mine.id });
+    expect(await MedalProgressModel.countDocuments()).toBe(0);
+    expect((await medals(ann)).at(-1).builtIn).toBe(true);
+  });
+
+  it("goes with its account", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    await run(ann, PROGRESS, { a: ash.id, k: "KANTO", p: 151 });
+    expect(await errorCode(bob, PROGRESS, { a: ash.id, k: "KANTO", p: 1 })).toBe("NOT_FOUND");
+    await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
+    expect(await MedalProgressModel.countDocuments()).toBe(0);
   });
 });
 

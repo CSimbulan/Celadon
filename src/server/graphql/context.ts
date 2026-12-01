@@ -5,10 +5,12 @@ import { POKEMON_TYPES } from "../../lib/pokemon-types";
 import {
   BattlePartyModel,
   GoAccountModel,
+  MedalProgressModel,
   NoteModel,
   UnownModel,
   type BattlePartyDoc,
   type GoAccountDoc,
+  type MedalProgressDoc,
   type NoteDoc,
   type UnownDoc,
 } from "../db/models";
@@ -37,6 +39,15 @@ export function createLoaders() {
       const map = new Map<string, NoteDoc[]>(keys.map((k) => [k, []]));
       for (const d of docs) map.get(d.accountId.toString())?.push(d);
       return keys.map((k) => (map.get(k) ?? []).sort(compareNotes));
+    }),
+    /** Each account's medal progress (only medals above 0). */
+    medalProgressByAccount: new DataLoader<string, MedalProgressDoc[]>(async (keys) => {
+      const docs = await MedalProgressModel.find({ accountId: { $in: ids(keys) } }).lean<
+        MedalProgressDoc[]
+      >();
+      const map = new Map<string, MedalProgressDoc[]>(keys.map((k) => [k, []]));
+      for (const d of docs) map.get(d.accountId.toString())?.push(d);
+      return keys.map((k) => map.get(k) ?? []);
     }),
     /** Each account's Unown marks (null before the first one). */
     unownByAccount: new DataLoader<string, UnownDoc | null>(async (keys) => {

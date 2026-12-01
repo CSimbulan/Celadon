@@ -6,6 +6,7 @@ import { POKEMON_TYPES, type PokemonType } from "../../lib/pokemon-types";
 import { NOTE_PRIORITIES, NOTE_TABS, type NotePriority, type NoteTab } from "../../lib/notes";
 import { TEAMS, type Team } from "../../lib/teams";
 import { UNOWN_VARIANTS, type UnownVariant } from "../../lib/unown";
+import type { MedalTargets } from "../../lib/medals";
 
 // Explicit interfaces: Mongoose's InferSchemaType is slow enough to exhaust tsc's memory.
 type Timestamps = { createdAt: Date; updatedAt: Date };
@@ -154,6 +155,29 @@ export interface UnownDoc extends Timestamps, Record<UnownVariant, string[]> {
   accountId: Types.ObjectId;
 }
 
+/**
+ * The owner's own version of a medal: new targets for a built-in one (`custom` false, keyed by
+ * the built-in key), or a medal of their own (`custom` true, key "MY_<id>").
+ */
+export interface MedalDefinitionDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  key: string;
+  custom: boolean;
+  name: string;
+  description: string;
+  targets: MedalTargets;
+}
+
+/** How far one account is on one medal. Removed at 0. */
+export interface MedalProgressDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  accountId: Types.ObjectId;
+  medalKey: string;
+  progress: number;
+}
+
 const userSchema = new Schema<UserDoc>(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -289,6 +313,31 @@ const unownSchema = new Schema<UnownDoc>(
   { timestamps: true },
 );
 
+const medalDefinitionSchema = new Schema<MedalDefinitionDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    key: { type: String, required: true },
+    custom: { type: Boolean, required: true, default: false },
+    name: { type: String, default: "" },
+    description: { type: String, default: "" },
+    targets: { type: [Number], required: true },
+  },
+  { timestamps: true },
+);
+medalDefinitionSchema.index({ ownerId: 1, key: 1 }, { unique: true });
+
+const medalProgressSchema = new Schema<MedalProgressDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    accountId: { type: ObjectId, ref: "GoAccount", required: true },
+    medalKey: { type: String, required: true },
+    progress: { type: Number, required: true },
+  },
+  { timestamps: true },
+);
+medalProgressSchema.index({ accountId: 1, medalKey: 1 }, { unique: true });
+medalProgressSchema.index({ ownerId: 1, medalKey: 1 });
+
 function model<T>(name: string, schema: Schema<T>): Model<T> {
   // This file runs more than once in one server: Next.js dev reloads it, and the page code and the
   // API code each load their own copy. Replace an existing model rather than reuse it (a reused
@@ -309,3 +358,5 @@ export const LuckyPairModel = model("LuckyPair", luckyPairSchema);
 export const BattlePartyModel = model("BattleParty", battlePartySchema);
 export const TradeFodderModel = model("TradeFodder", tradeFodderSchema);
 export const UnownModel = model("Unown", unownSchema);
+export const MedalDefinitionModel = model("MedalDefinition", medalDefinitionSchema);
+export const MedalProgressModel = model("MedalProgress", medalProgressSchema);

@@ -6,5 +6,5 @@ export const DASHBOARD_TABS = [
   { href: "/battle", label: "Battle Parties", ready: true },
   { href: "/trade", label: "Trade Fodder", ready: true },
   { href: "/unown", label: "Unown", ready: true },
-  { href: "/medals", label: "Medals", ready: false },
+  { href: "/medals", label: "Medals", ready: true },
 ] as const;

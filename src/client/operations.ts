@@ -372,3 +372,83 @@ export const SetUnownMutation = graphql(`
     }
   }
 `);
+
+export const MedalFields = graphql(`
+  fragment MedalFields on Medal {
+    id
+    name
+    description
+    category
+    targets
+    builtIn
+    defaultTargets
+  }
+`);
+
+/** Medals: every medal, and every account (with notes, for the Medal notes) and its progress. */
+export const MedalsQuery = graphql(`
+  query Medals {
+    me {
+      id
+      medals {
+        ...MedalFields
+      }
+      accounts {
+        id
+        name
+        team
+        notes {
+          ...NoteFields
+        }
+        medalProgress {
+          id
+          medalKey
+          progress
+        }
+      }
+    }
+  }
+`);
+
+export const SetMedalProgressMutation = graphql(`
+  mutation SetMedalProgress($accountId: ID!, $medalKey: ID!, $progress: Int!) {
+    setMedalProgress(accountId: $accountId, medalKey: $medalKey, progress: $progress) {
+      id
+      medalProgress {
+        id
+        medalKey
+        progress
+      }
+    }
+  }
+`);
+
+export const SaveMedalMutation = graphql(`
+  mutation SaveMedal($key: ID, $input: MedalInput!) {
+    saveMedal(key: $key, input: $input) {
+      id
+      medals {
+        ...MedalFields
+      }
+    }
+  }
+`);
+
+export const DeleteMedalMutation = graphql(`
+  mutation DeleteMedal($key: ID!) {
+    deleteMedal(key: $key) {
+      id
+      medals {
+        ...MedalFields
+      }
+      accounts {
+        id
+        medalProgress {
+          id
+          medalKey
+          progress
+        }
+      }
+    }
+  }
+`);
