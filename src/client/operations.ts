@@ -330,3 +330,45 @@ export const DeleteTradeFodderMutation = graphql(`
     }
   }
 `);
+
+export const UnownFields = graphql(`
+  fragment UnownFields on UnownCollection {
+    id
+    normal
+    shiny
+    lucky
+    xxl
+    xxs
+  }
+`);
+
+/** Unown: every account (with notes, for the Unown notes) and its letters. */
+export const UnownQuery = graphql(`
+  query Unown {
+    me {
+      id
+      accounts {
+        id
+        name
+        team
+        notes {
+          ...NoteFields
+        }
+        unown {
+          ...UnownFields
+        }
+      }
+    }
+  }
+`);
+
+export const SetUnownMutation = graphql(`
+  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {
+    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {
+      id
+      unown {
+        ...UnownFields
+      }
+    }
+  }
+`);

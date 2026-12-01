@@ -5,6 +5,7 @@ import type { PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES, type PokemonType } from "../../lib/pokemon-types";
 import { NOTE_PRIORITIES, NOTE_TABS, type NotePriority, type NoteTab } from "../../lib/notes";
 import { TEAMS, type Team } from "../../lib/teams";
+import { UNOWN_VARIANTS, type UnownVariant } from "../../lib/unown";
 
 // Explicit interfaces: Mongoose's InferSchemaType is slow enough to exhaust tsc's memory.
 type Timestamps = { createdAt: Date; updatedAt: Date };
@@ -143,6 +144,16 @@ export interface TradeFodderDoc extends Timestamps {
   note: string;
 }
 
+/**
+ * Which Unown letters one account has, a list per kind (normal, shiny, lucky, XXL, XXS). At most
+ * one per account, created on the first mark.
+ */
+export interface UnownDoc extends Timestamps, Record<UnownVariant, string[]> {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  accountId: Types.ObjectId;
+}
+
 const userSchema = new Schema<UserDoc>(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -269,6 +280,15 @@ const tradeFodderSchema = new Schema<TradeFodderDoc>(
 tradeFodderSchema.index({ accountId: 1, key: 1 }, { unique: true });
 tradeFodderSchema.index({ ownerId: 1, createdAt: 1 });
 
+const unownSchema = new Schema<UnownDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    accountId: { type: ObjectId, ref: "GoAccount", required: true, unique: true },
+    ...Object.fromEntries(UNOWN_VARIANTS.map((v) => [v, { type: [String], default: [] }])),
+  },
+  { timestamps: true },
+);
+
 function model<T>(name: string, schema: Schema<T>): Model<T> {
   // This file runs more than once in one server: Next.js dev reloads it, and the page code and the
   // API code each load their own copy. Replace an existing model rather than reuse it (a reused
@@ -288,3 +308,4 @@ export const PokemonCacheModel = model("PokemonCache", pokemonCacheSchema);
 export const LuckyPairModel = model("LuckyPair", luckyPairSchema);
 export const BattlePartyModel = model("BattleParty", battlePartySchema);
 export const TradeFodderModel = model("TradeFodder", tradeFodderSchema);
+export const UnownModel = model("Unown", unownSchema);

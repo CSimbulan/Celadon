@@ -51,6 +51,9 @@ type GoAccount {
   referralCode: String!
   remoteRaidPasses: Int!
   team: Team!
+
+  """Which Unown letters it has, per kind."""
+  unown: UnownCollection!
 }
 
 """Two of the owner's accounts that are lucky friends."""
@@ -90,6 +93,18 @@ type Mutation {
   Mark two of the owner's accounts as lucky friends, or not. Returns the owner.
   """
   setLucky(accountId: ID!, lucky: Boolean!, otherAccountId: ID!): User!
+
+  """
+  Mark whether an account has one Unown letter of one kind. Returns the account.
+  """
+  setUnown(
+    accountId: ID!
+    has: Boolean!
+
+    """A–Z, ! or ?"""
+    letter: String!
+    variant: UnownVariant!
+  ): GoAccount!
 
   """Change some of an account's fields (one cell at a time, or several)."""
   updateAccount(id: ID!, input: AccountInput!): GoAccount!
@@ -251,6 +266,27 @@ type TradeFodder {
   note: String!
   pokemon: OwnedPokemon!
   quantity: Int!
+}
+
+"""
+Which Unown letters an account has, per kind. Letters are A–Z, ! and ?, in that order.
+"""
+type UnownCollection {
+  id: ID!
+  lucky: [String!]!
+  normal: [String!]!
+  shiny: [String!]!
+  xxl: [String!]!
+  xxs: [String!]!
+}
+
+"""A kind of Unown, tracked separately: normal, shiny, lucky, XXL or XXS."""
+enum UnownVariant {
+  LUCKY
+  NORMAL
+  SHINY
+  XXL
+  XXS
 }
 
 """The signed-in person."""

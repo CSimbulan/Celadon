@@ -15,6 +15,11 @@ function makeCache() {
       },
       GoAccount: { fields: { notes: { merge: false }, battleParties: { merge: false } } },
       BattleParty: { fields: { members: { merge: false } } },
+      UnownCollection: {
+        fields: Object.fromEntries(
+          ["normal", "shiny", "lucky", "xxl", "xxs"].map((v) => [v, { merge: false }]),
+        ),
+      },
     },
   });
 }

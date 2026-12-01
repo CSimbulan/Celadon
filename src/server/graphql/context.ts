@@ -6,9 +6,11 @@ import {
   BattlePartyModel,
   GoAccountModel,
   NoteModel,
+  UnownModel,
   type BattlePartyDoc,
   type GoAccountDoc,
   type NoteDoc,
+  type UnownDoc,
 } from "../db/models";
 
 export type Loaders = ReturnType<typeof createLoaders>;
@@ -35,6 +37,12 @@ export function createLoaders() {
       const map = new Map<string, NoteDoc[]>(keys.map((k) => [k, []]));
       for (const d of docs) map.get(d.accountId.toString())?.push(d);
       return keys.map((k) => (map.get(k) ?? []).sort(compareNotes));
+    }),
+    /** Each account's Unown marks (null before the first one). */
+    unownByAccount: new DataLoader<string, UnownDoc | null>(async (keys) => {
+      const docs = await UnownModel.find({ accountId: { $in: ids(keys) } }).lean<UnownDoc[]>();
+      const map = new Map(docs.map((d) => [d.accountId.toString(), d]));
+      return keys.map((k) => map.get(k) ?? null);
     }),
     /** Each account's battle parties, in type order. */
     battlePartiesByAccount: new DataLoader<string, BattlePartyDoc[]>(async (keys) => {

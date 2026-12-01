@@ -9,6 +9,7 @@ import {
   LuckyPairModel,
   NoteModel,
   TradeFodderModel,
+  UnownModel,
   UserModel,
 } from "../src/server/db/models";
 import { createContext } from "../src/server/graphql/context";
@@ -473,6 +474,62 @@ describe("trade fodder", () => {
 
     await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
     expect((await list(ann)).map((e: Data) => [e.accountId, e.quantity])).toEqual([[misty.id, 1]]);
+  });
+});
+
+describe("unown", () => {
+  const SET = `mutation ($a: ID!, $l: String!, $v: UnownVariant!, $has: Boolean!) {
+    setUnown(accountId: $a, letter: $l, variant: $v, has: $has) { unown { id normal shiny lucky xxl xxs } }
+  }`;
+  const unownOf = async (userId: string) =>
+    (await run(userId, `{ me { accounts { name unown { normal shiny xxs } } } }`)).me.accounts;
+
+  it("keeps each kind apart, in letter order, and starts empty", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    expect(await unownOf(ann)).toEqual([
+      { name: "Ash", unown: { normal: [], shiny: [], xxs: [] } },
+      { name: "Misty", unown: { normal: [], shiny: [], xxs: [] } },
+    ]);
+
+    for (const l of ["?", "B", "A", "!"])
+      await run(ann, SET, { a: ash.id, l, v: "NORMAL", has: true });
+    // Two first marks at once both land.
+    await Promise.all([
+      run(ann, SET, { a: misty.id, l: "Z", v: "SHINY", has: true }),
+      run(ann, SET, { a: misty.id, l: "Q", v: "XXS", has: true }),
+    ]);
+    // Marking twice is fine; un-marking takes it off that kind only.
+    await run(ann, SET, { a: ash.id, l: "B", v: "NORMAL", has: true });
+    await run(ann, SET, { a: ash.id, l: "B", v: "SHINY", has: true });
+    const data = await run(ann, SET, { a: ash.id, l: "A", v: "NORMAL", has: false });
+    expect(data.setUnown.unown).toEqual({
+      id: ash.id,
+      normal: ["B", "!", "?"],
+      shiny: ["B"],
+      lucky: [],
+      xxl: [],
+      xxs: [],
+    });
+    expect((await unownOf(ann))[1].unown).toEqual({ normal: [], shiny: ["Z"], xxs: ["Q"] });
+    // Un-marking on an account with no marks yet creates nothing.
+    const brock = await addAccount(ann, { name: "Brock" });
+    await run(ann, SET, { a: brock.id, l: "A", v: "LUCKY", has: false });
+    expect(await UnownModel.countDocuments()).toBe(2);
+  });
+
+  it("refuses other letters, is private, and goes with its account", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    for (const l of ["a", "AA", "", "1"])
+      expect(await errorCode(ann, SET, { a: ash.id, l, v: "NORMAL", has: true })).toBe(
+        "BAD_USER_INPUT",
+      );
+    expect(await errorCode(bob, SET, { a: ash.id, l: "A", v: "NORMAL", has: true })).toBe(
+      "NOT_FOUND",
+    );
+    await run(ann, SET, { a: ash.id, l: "A", v: "XXL", has: true });
+    await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
+    expect(await UnownModel.countDocuments()).toBe(0);
   });
 });
 

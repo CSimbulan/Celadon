@@ -38,6 +38,9 @@ type Documents = {
     "\n  mutation AddTradeFodder(\n    $accountId: ID!\n    $pokemon: OwnedPokemonInput!\n    $quantity: Int\n    $note: String\n  ) {\n    addTradeFodder(accountId: $accountId, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": typeof types.AddTradeFodderDocument,
     "\n  mutation UpdateTradeFodder($id: ID!, $pokemon: OwnedPokemonInput, $quantity: Int, $note: String) {\n    updateTradeFodder(id: $id, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": typeof types.UpdateTradeFodderDocument,
     "\n  mutation DeleteTradeFodder($id: ID!) {\n    deleteTradeFodder(id: $id) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": typeof types.DeleteTradeFodderDocument,
+    "\n  fragment UnownFields on UnownCollection {\n    id\n    normal\n    shiny\n    lucky\n    xxl\n    xxs\n  }\n": typeof types.UnownFieldsFragmentDoc,
+    "\n  query Unown {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        unown {\n          ...UnownFields\n        }\n      }\n    }\n  }\n": typeof types.UnownDocument,
+    "\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n": typeof types.SetUnownDocument,
 };
 const documents: Documents = {
     "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    position\n  }\n": types.AccountFieldsFragmentDoc,
@@ -64,6 +67,9 @@ const documents: Documents = {
     "\n  mutation AddTradeFodder(\n    $accountId: ID!\n    $pokemon: OwnedPokemonInput!\n    $quantity: Int\n    $note: String\n  ) {\n    addTradeFodder(accountId: $accountId, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": types.AddTradeFodderDocument,
     "\n  mutation UpdateTradeFodder($id: ID!, $pokemon: OwnedPokemonInput, $quantity: Int, $note: String) {\n    updateTradeFodder(id: $id, pokemon: $pokemon, quantity: $quantity, note: $note) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": types.UpdateTradeFodderDocument,
     "\n  mutation DeleteTradeFodder($id: ID!) {\n    deleteTradeFodder(id: $id) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n": types.DeleteTradeFodderDocument,
+    "\n  fragment UnownFields on UnownCollection {\n    id\n    normal\n    shiny\n    lucky\n    xxl\n    xxs\n  }\n": types.UnownFieldsFragmentDoc,
+    "\n  query Unown {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        unown {\n          ...UnownFields\n        }\n      }\n    }\n  }\n": types.UnownDocument,
+    "\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n": types.SetUnownDocument,
 };
 
 /**
@@ -176,6 +182,18 @@ export function graphql(source: "\n  mutation UpdateTradeFodder($id: ID!, $pokem
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation DeleteTradeFodder($id: ID!) {\n    deleteTradeFodder(id: $id) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteTradeFodder($id: ID!) {\n    deleteTradeFodder(id: $id) {\n      id\n      tradeFodder {\n        ...TradeFodderFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment UnownFields on UnownCollection {\n    id\n    normal\n    shiny\n    lucky\n    xxl\n    xxs\n  }\n"): (typeof documents)["\n  fragment UnownFields on UnownCollection {\n    id\n    normal\n    shiny\n    lucky\n    xxl\n    xxs\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Unown {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        unown {\n          ...UnownFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query Unown {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        unown {\n          ...UnownFields\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

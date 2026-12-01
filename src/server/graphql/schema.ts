@@ -21,6 +21,7 @@ import { searchPokemon, type PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES } from "../../lib/pokemon-types";
 import { insertIndex, planInsert, positionsAfter } from "../../lib/position";
 import { TEAMS } from "../../lib/teams";
+import { sortLetters, unownLetterSchema, UNOWN_VARIANTS } from "../../lib/unown";
 import { isTradeFlag, QUANTITY_MAX, quantitySchema, tradeNoteSchema } from "../../lib/trade";
 import {
   BattlePartyModel,
@@ -28,12 +29,14 @@ import {
   LuckyPairModel,
   NoteModel,
   TradeFodderModel,
+  UnownModel,
   UserModel,
   type BattlePartyDoc,
   type GoAccountDoc,
   type LuckyPairDoc,
   type NoteDoc,
   type TradeFodderDoc,
+  type UnownDoc,
   type UserDoc,
 } from "../db/models";
 import { pokemonIndex, PokemonDataUnavailable } from "../pokemon";
@@ -82,6 +85,7 @@ function forget(ctx: Context, accountId: Types.ObjectId) {
   ctx.loaders.accountById.clear(accountId.toString());
   ctx.loaders.notesByAccount.clear(accountId.toString());
   ctx.loaders.battlePartiesByAccount.clear(accountId.toString());
+  ctx.loaders.unownByAccount.clear(accountId.toString());
 }
 
 /** The Pokémon list, as a GraphQL error the client can explain when it can't be loaded. */
@@ -170,6 +174,15 @@ function buildSchema() {
   const OwnedPokemonRef = builder.objectRef<OwnedPokemon>("OwnedPokemon");
   const BattlePartyRef = builder.objectRef<BattlePartyDoc>("BattleParty");
   const TradeFodderRef = builder.objectRef<TradeFodderDoc>("TradeFodder");
+  const UnownVariantEnum = builder.enumType("UnownVariant", {
+    description: "A kind of Unown, tracked separately: normal, shiny, lucky, XXL or XXS.",
+    values: UNOWN_VARIANTS.map((v) => v.toUpperCase()) as Uppercase<
+      (typeof UNOWN_VARIANTS)[number]
+    >[],
+  });
+  const UnownRef = builder.objectRef<{ accountId: string; doc: UnownDoc | null }>(
+    "UnownCollection",
+  );
 
   const iso = (d: Date) => d.toISOString();
 
@@ -223,6 +236,20 @@ function buildSchema() {
       rating: t.field({ type: BattleRatingEnum, nullable: true, resolve: (p) => p.rating }),
       members: t.field({ type: [OwnedPokemonRef], resolve: (p) => p.members }),
       updatedAt: t.string({ resolve: (p) => iso(p.updatedAt) }),
+    }),
+  });
+
+  UnownRef.implement({
+    description:
+      "Which Unown letters an account has, per kind. Letters are A–Z, ! and ?, in that order.",
+    fields: (t) => ({
+      id: t.id({ resolve: (u) => u.accountId }),
+      ...(Object.fromEntries(
+        UNOWN_VARIANTS.map((v) => [
+          v,
+          t.stringList({ resolve: (u) => sortLetters(u.doc?.[v] ?? []) }),
+        ]),
+      ) as Record<(typeof UNOWN_VARIANTS)[number], ReturnType<typeof t.stringList>>),
     }),
   });
 
@@ -303,6 +330,14 @@ function buildSchema() {
         type: [NoteRef],
         description: "This account's notes on every tab: open first, High first, newest first.",
         resolve: (a, _args, ctx) => ctx.loaders.notesByAccount.load(a._id.toString()),
+      }),
+      unown: t.field({
+        type: UnownRef,
+        description: "Which Unown letters it has, per kind.",
+        resolve: async (a, _args, ctx) => ({
+          accountId: a._id.toString(),
+          doc: await ctx.loaders.unownByAccount.load(a._id.toString()),
+        }),
       }),
       battleParties: t.field({
         type: [BattlePartyRef],
@@ -490,6 +525,7 @@ function buildSchema() {
           await LuckyPairModel.deleteMany({ accountIds: account._id });
           await BattlePartyModel.deleteMany({ accountId: account._id });
           await TradeFodderModel.deleteMany({ accountId: account._id });
+          await UnownModel.deleteMany({ accountId: account._id });
           await GoAccountModel.deleteOne({ _id: account._id });
           forget(ctx, account._id);
           return me(ctx);
@@ -558,6 +594,35 @@ function buildSchema() {
               await BattlePartyModel.updateOne(filter, { $set: party });
             });
           }
+          forget(ctx, account._id);
+          return account;
+        },
+      }),
+
+      setUnown: t.field({
+        type: AccountRef,
+        description:
+          "Mark whether an account has one Unown letter of one kind. Returns the account.",
+        args: {
+          accountId: t.arg.id({ required: true }),
+          letter: t.arg.string({ required: true, description: "A–Z, ! or ?" }),
+          variant: t.arg({ type: UnownVariantEnum, required: true }),
+          has: t.arg.boolean({ required: true }),
+        },
+        resolve: async (_root, { accountId, letter, variant, has }, ctx) => {
+          const account = await ownedAccount(ctx, accountId);
+          const l = parse(unownLetterSchema, letter);
+          const field = variant.toLowerCase();
+          const update = has
+            ? { $addToSet: { [field]: l }, $setOnInsert: { ownerId: account.ownerId } }
+            : { $pull: { [field]: l } };
+          const write = () =>
+            UnownModel.updateOne({ accountId: account._id }, update, { upsert: has });
+          await write().catch((err: { code?: number }) => {
+            // Two first marks at once both tried to create it: mark the one that won.
+            if (err.code !== 11000) throw err;
+            return write();
+          });
           forget(ctx, account._id);
           return account;
         },
