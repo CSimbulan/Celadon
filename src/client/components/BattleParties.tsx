@@ -41,7 +41,7 @@ function partyOf(account: Account, type: PartyType): PartyTarget {
   };
 }
 
-export const ratingLabel = (rating: BattleRating | null) => rating ?? "Not rated";
+export const ratingLabel = (rating: BattleRating | null) => rating ?? "Not Rated";
 
 /** "Fire party for Ash", the name tests and screen readers use for a party's button. */
 const partyName = (p: PartyTarget) => `${partyTypeLabel(p.type)} party for ${p.account.name}`;
@@ -54,9 +54,9 @@ const partyDetails = (p: PartyTarget) =>
 export const ratingBorder = (rating: BattleRating | null) =>
   rating ? "border-border" : "border-dashed border-border text-muted";
 
-/** A rating as shown in a chip: its colored letter, or "Not rated". */
+/** A rating as shown in a chip: its colored letter, or "Not Rated". */
 const ratingContent = (rating: BattleRating | null) =>
-  rating ? <RatingLetter rating={rating} className="text-sm" /> : "Not rated";
+  rating ? <RatingLetter rating={rating} className="text-sm" /> : "Not Rated";
 
 /**
  * How the grid shows each party: Party Icons Large (the default; big pictures with rank borders
@@ -68,6 +68,11 @@ type View = (typeof VIEWS)[number];
 const VIEW_LABELS: Record<View, string> = {
   large: "Party Icons Large",
   small: "Party Icons Small",
+  compact: "Compact",
+};
+const VIEW_SHORT_LABELS: Record<View, string> = {
+  large: "Large",
+  small: "Small",
   compact: "Compact",
 };
 const VIEW_STORAGE_KEY = "celadon.battleView";
@@ -253,17 +258,17 @@ const ICON_MIN = 18;
 const ICON_MAX = 56;
 
 /**
- * A party icons cell's box for icons `icon` pixels wide: three across with 2px gaps, 4px padding and
+ * A party icons cell's box for icons `icon` pixels wide: three across with 2px gaps, 2px padding and
  * a 1px border each side; the letter (20px from 28px icons, else 16px) above two rows.
  */
 function detailedCellSize(icon: number) {
   const letter = icon >= 28 ? 20 : 16;
-  return { width: 3 * icon + 14, height: letter + 2 + 2 * icon + 2 + 10 };
+  return { width: 3 * icon + 10, height: letter + 2 + 2 * icon + 2 + 10 };
 }
 
 /**
  * The icon size that makes the Party Icons Small table fill `box`'s width: what's left beside the name
- * column, split across the party columns (each cell also has 2px padding each side). Measured
+ * column, split across the party columns (each cell also has 1px padding each side). Measured
  * again when either changes size.
  */
 function useFitIconSize(
@@ -278,7 +283,7 @@ function useFitIconSize(
     const measure = () => {
       const free = el.clientWidth - 2 - (nameCol.current?.offsetWidth ?? 0);
       const perColumn = free / PARTY_TYPES.length;
-      const fit = Math.floor((perColumn - 4 - 14) / 3);
+      const fit = Math.floor((perColumn - 2 - 10) / 3);
       setIcon(Math.max(ICON_MIN, Math.min(ICON_MAX, fit)));
     };
     measure();
@@ -288,6 +293,32 @@ function useFitIconSize(
     return () => observer.disconnect();
   }, [box, nameCol, active]);
   return icon;
+}
+
+/**
+ * The tallest the grid's scrolling box can be and still end on screen when the page is at the
+ * top: the window height less where the box starts (and a little room), at least 320px. Measured
+ * again when the window or anything above the box changes size (the controls wrap, say).
+ */
+function useFitHeight(box: RefObject<HTMLElement | null>, active: boolean): number | undefined {
+  const [height, setHeight] = useState<number>();
+  useEffect(() => {
+    const el = box.current;
+    if (!active || !el) return;
+    const measure = () => {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      setHeight(Math.max(320, Math.floor(window.innerHeight - top - 24)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer.disconnect();
+    };
+  }, [box, active]);
+  return height;
 }
 
 /**
@@ -309,6 +340,7 @@ export function BattleParties() {
   const [hovered, setHovered] = useState<{ row?: string; col?: PartyType } | null>(null);
   const fitRef = useRef<HTMLDivElement>(null);
   const nameColRef = useRef<HTMLTableCellElement>(null);
+  const gridBoxRef = useRef<HTMLDivElement>(null);
 
   const me = data?.me;
   const accounts = sortByPosition(me?.accounts ?? []);
@@ -316,6 +348,7 @@ export function BattleParties() {
   // Party Icons Large doubles the size that fills the page, so its table scrolls sideways.
   const iconSize = view === "large" ? fitted * 2 : fitted;
   const iconLook = view === "large" ? "border" : "fill";
+  const gridHeight = useFitHeight(gridBoxRef, accounts.length > 0);
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
   const editingAccount = editing && accounts.find((a) => a.id === editing.accountId);
@@ -430,6 +463,7 @@ export function BattleParties() {
                   key={v}
                   type="button"
                   aria-pressed={view === v}
+                  aria-label={VIEW_LABELS[v]}
                   onClick={() => setView(v)}
                   className={
                     "px-3 py-1.5 transition-colors " +
@@ -438,7 +472,9 @@ export function BattleParties() {
                       : "text-foreground hover:bg-highlight")
                   }
                 >
-                  {VIEW_LABELS[v]}
+                  {/* Phones show the short names, so the switch stays on one line. */}
+                  <span className="sm:hidden">{VIEW_SHORT_LABELS[v]}</span>
+                  <span className="hidden sm:inline">{VIEW_LABELS[v]}</span>
                 </button>
               ))}
             </div>
@@ -460,9 +496,13 @@ export function BattleParties() {
           {/* Wider screens: accounts against types. The outer box is the full width the table may
               fill; the party icons views size their icons from it. */}
           <div ref={fitRef} className="hidden md:block">
-            {/* Scrolls both ways inside a box about a screen tall (below the top bar), so the header row
-                and the account column can stay in place. */}
-            <div className="border-border bg-surface mx-auto max-h-[calc(100dvh-8rem)] w-fit max-w-full overflow-auto rounded-xl border">
+            {/* Scrolls both ways inside a box that ends on screen (useFitHeight), so the header row,
+                the account column and the sideways scrollbar all stay in view. */}
+            <div
+              ref={gridBoxRef}
+              className="border-border bg-surface mx-auto w-fit max-w-full overflow-auto rounded-xl border"
+              style={{ maxHeight: gridHeight }}
+            >
               <table className="border-collapse text-sm">
                 <thead>
                   <tr>
@@ -535,7 +575,7 @@ export function BattleParties() {
                         return (
                           <td
                             key={type}
-                            className={`px-0.5 py-1.5 text-center ${hovered?.row === account.id || hovered?.col === type ? "bg-highlight" : ""}`}
+                            className={`px-px py-1.5 text-center ${hovered?.row === account.id || hovered?.col === type ? "bg-highlight" : ""}`}
                           >
                             <button
                               type="button"
@@ -544,7 +584,7 @@ export function BattleParties() {
                               onClick={() => open(party)}
                               className={`hover:bg-highlight mx-auto rounded-lg border text-sm font-semibold transition-opacity ${
                                 view !== "compact"
-                                  ? "flex flex-col items-center justify-center gap-0.5 px-1 py-1"
+                                  ? "flex flex-col items-center justify-center gap-0.5 px-0.5 py-1"
                                   : "grid size-10 place-items-center"
                               } ${ratingBorder(party.rating)} ${faded ? "opacity-25 hover:opacity-100" : ""}`}
                               style={view !== "compact" ? detailedCellSize(iconSize) : undefined}

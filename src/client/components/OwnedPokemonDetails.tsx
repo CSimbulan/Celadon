@@ -290,7 +290,12 @@ export function OwnedPokemonDetails({
     ivStamina: pokemon.ivStamina?.toString() ?? "",
   }));
   // Which of level and CP the editor filled in itself (rather than you typing it).
-  const [filled, setFilled] = useState({ level: false, cp: startCp != null });
+  // A saved level and CP that agree count as worked out, so changing either updates the other;
+  // ones that disagree count as typed, and the red note shows until one is fixed.
+  const [filled, setFilled] = useState(() => {
+    const agree = pokemon.cp != null && pokemon.cp === workedOutCp(pokemon);
+    return { level: agree, cp: agree || startCp != null };
+  });
   useEffect(() => {
     if (startCp != null) onChange({ ...pokemon, cp: startCp });
     // Once, when the editor opens: later changes go through setNumber.
@@ -311,8 +316,10 @@ export function OwnedPokemonDetails({
     if (field === "level") setFilled((f) => ({ ...f, level: false }));
     if (field === "cp") setFilled((f) => ({ ...f, cp: false }));
     // Puts a worked-out number in `target`, or clears one that was only ever worked out (from a
-    // half-typed number, say) when it can't be worked out any more. A typed number stays.
+    // half-typed number, say) when it can't be worked out any more. A number you typed is never
+    // replaced: when it disagrees, the red note says so.
     const fill = (target: "level" | "cp", worked: number | null | undefined) => {
+      if (next[target] != null && !filled[target]) return;
       if (worked == null) {
         if (!filled[target]) return;
         next = { ...next, [target]: null };
@@ -326,9 +333,11 @@ export function OwnedPokemonDetails({
     };
     const fromLevel = () => fill("cp", workedOutCp(next));
     const fromCp = () => fill("level", workedOutLevels(next)?.[0]);
+    // An IV changed: work the CP out from the level when it can, else the level from the CP.
+    const cpFree = next.cp == null || filled.cp;
     if (field === "level") fromLevel();
     else if (field === "cp") fromCp();
-    else if (next.level != null && !filled.level) fromLevel();
+    else if (next.level != null && cpFree) fromLevel();
     else fromCp();
     onChange(next);
   }

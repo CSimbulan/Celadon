@@ -84,6 +84,12 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await dialog.getByLabel("CP").fill("2889");
   await expect(dialog.getByLabel("Level")).toHaveValue("40");
   await expect(dialog.getByText(/These don't add up/)).toHaveCount(0);
+  // A typed CP is kept when the level changes; the note shows until they agree again.
+  await dialog.getByLabel("Level").fill("41");
+  await expect(dialog.getByLabel("CP")).toHaveValue("2889");
+  await expect(dialog.getByText(/These don't add up: level 41/)).toBeVisible();
+  await dialog.getByLabel("Level").fill("40");
+  await expect(dialog.getByText(/These don't add up/)).toHaveCount(0);
   await dialog.getByLabel("Fast Move").click();
   await page.getByRole("option", { name: "Fire Spin" }).click();
   await dialog.getByLabel("Charged Move", { exact: true }).click();

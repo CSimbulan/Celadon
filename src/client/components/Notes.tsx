@@ -29,6 +29,8 @@ const categoryOptions = NOTE_CATEGORIES.map((c) => (
   <option
     key={c}
     value={c}
+    // The blank default shows nothing; screen readers still hear a name for it.
+    aria-label={NOTE_CATEGORY_INFO[c].label ? undefined : "No Category"}
     style={
       {
         "--option-bg": NOTE_CATEGORY_INFO[c].background,

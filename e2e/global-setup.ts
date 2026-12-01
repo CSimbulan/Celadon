@@ -41,6 +41,26 @@ async function visit(page: Page, path: string) {
   await settle(page);
 }
 
+/**
+ * Sign in with the dev login. On a cold server the sign-in page can reload while the click is
+ * being handled (signing in compiles more code), losing it, so start over a few times.
+ */
+async function signIn(page: Page) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await visit(page, "/signin?next=%2Faccounts");
+      await page.getByLabel("Dev Email").fill("warm-up@example.test", { timeout: 30_000 });
+      await page.getByRole("button", { name: "Sign In (Dev)" }).click({ timeout: 30_000 });
+      await page.waitForURL(/\/accounts$/, { timeout: 45_000 });
+      await settle(page);
+      return;
+    } catch (err) {
+      if (attempt >= 4) throw err;
+      console.log(`[warm-up] Sign-in attempt ${attempt} didn't finish, trying again`);
+    }
+  }
+}
+
 export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0]!.use.baseURL!;
   const browser = await chromium.launch();
@@ -51,11 +71,7 @@ export default async function globalSetup(config: FullConfig) {
   try {
     for (const path of pages.filter((p) => SIGNED_OUT.includes(p))) await visit(page, path);
     // Sign in with the dev login, then open the signed-in pages.
-    await visit(page, "/signin?next=%2Faccounts");
-    await page.getByLabel("Dev Email").fill("warm-up@example.test");
-    await page.getByRole("button", { name: "Sign In (Dev)" }).click();
-    await page.waitForURL(/\/accounts$/, { timeout: 90_000 });
-    await settle(page);
+    await signIn(page);
     await page.getByRole("button", { name: "Add Account" }).first().click();
     await settle(page);
     for (const path of pages.filter((p) => !SIGNED_OUT.includes(p))) await visit(page, path);
