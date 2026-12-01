@@ -13,13 +13,40 @@ input AccountInput {
   team: Team
 }
 
-"""One account's attackers of one type."""
+"""
+One account's attackers of one type, or of any type for a Generic party.
+"""
 type BattleParty {
   id: ID!
   members: [OwnedPokemon!]!
   rating: BattleRating
-  type: PokemonType!
+  type: BattlePartyType!
   updatedAt: String!
+}
+
+"""
+What a battle party is for: one of the 18 types, or GENERIC (any type).
+"""
+enum BattlePartyType {
+  BUG
+  DARK
+  DRAGON
+  ELECTRIC
+  FAIRY
+  FIGHTING
+  FIRE
+  FLYING
+  GENERIC
+  GHOST
+  GRASS
+  GROUND
+  ICE
+  NORMAL
+  POISON
+  PSYCHIC
+  ROCK
+  STEEL
+  WATER
 }
 
 """The owner's own rank for a battle party, S (best) to D."""
@@ -170,7 +197,7 @@ type Mutation {
   """
   Replace an account's party for one type (members in order, at most 6) and its rating. An empty, unrated party is removed. Returns the account with its parties.
   """
-  setBattleParty(accountId: ID!, members: [OwnedPokemonInput!]!, rating: BattleRating, type: PokemonType!): GoAccount!
+  setBattleParty(accountId: ID!, members: [OwnedPokemonInput!]!, rating: BattleRating, type: BattlePartyType!): GoAccount!
 
   """
   Mark two of the owner's accounts as lucky friends, or not. Returns the owner.

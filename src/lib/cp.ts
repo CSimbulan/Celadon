@@ -44,3 +44,12 @@ export function combatPower(stats: PokemonStats, ivs: IVs, level: number): numbe
   );
   return Math.max(cp, 10);
 }
+
+/** Every level (lowest first) at which `stats` with `ivs` have exactly `cp`; none if it can't be. */
+export function levelsForCp(stats: PokemonStats, ivs: IVs, cp: number): number[] {
+  const levels: number[] = [];
+  for (let level = LEVEL_MIN; level <= LEVEL_MAX; level += 0.5) {
+    if (combatPower(stats, ivs, level) === cp) levels.push(level);
+  }
+  return levels;
+}

@@ -25,7 +25,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
     expect(res.ok()).toBe(true);
   }
   await page.reload();
-  await expect(page.getByText("36 of 36 parties need work")).toBeVisible();
+  await expect(page.getByText("38 of 38 parties need work")).toBeVisible();
 
   await page.getByRole("button", { name: "Fire party for Ash", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Ash · Fire Party" });
@@ -73,18 +73,28 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
     dialog.getByText("Check Charizard's details. Attack IV: IVs go from 0 to 15"),
   ).toBeVisible();
   await dialog.getByLabel("Attack IV").fill("15");
-  await expect(dialog.getByLabel("CP")).toHaveValue("2,889");
+  await expect(dialog.getByLabel("CP")).toHaveValue("2889");
+  // The level is worked out from the CP too; numbers that don't add up get a red note.
+  await dialog.getByLabel("Level").fill("");
+  await expect(dialog.getByLabel("CP")).toHaveValue("");
+  await dialog.getByLabel("CP").fill("2890");
+  await expect(
+    dialog.getByText("These don't add up: no level gives CP 2890 with these IVs."),
+  ).toBeVisible();
+  await dialog.getByLabel("CP").fill("2889");
+  await expect(dialog.getByLabel("Level")).toHaveValue("40");
+  await expect(dialog.getByText(/These don't add up/)).toHaveCount(0);
   await dialog.getByLabel("Fast Move").click();
   await page.getByRole("option", { name: "Fire Spin" }).click();
   await dialog.getByLabel("Charged Move", { exact: true }).click();
   await page.getByRole("option", { name: "Blast Burn (Elite)" }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("35 of 36 parties need work")).toBeVisible();
+  await expect(page.getByText("37 of 38 parties need work")).toBeVisible();
 
   // Saved.
   await page.reload();
-  await expect(page.getByText("35 of 36 parties need work")).toBeVisible();
+  await expect(page.getByText("37 of 38 parties need work")).toBeVisible();
   await page.getByRole("button", { name: "Fire party for Ash", exact: true }).click();
   await expect(dialog.getByRole("radio", { name: "S", exact: true })).toBeChecked();
   await expect(
@@ -106,13 +116,27 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   ).toBeVisible();
   await page.getByRole("button", { name: "Needs Work Only" }).click();
 
+  // Party Icons Large (the default), Small or Compact, remembered on this device.
+  const view = page.getByRole("group", { name: "View" });
+  await expect(view.getByRole("button", { name: "Party Icons Large" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await view.getByRole("button", { name: "Compact" }).click();
+  await page.reload();
+  await expect(view.getByRole("button", { name: "Compact" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await view.getByRole("button", { name: "Party Icons Large" }).click();
+
   // Tapping a type opens its page: every account's party for it, one card each.
   await page.getByRole("link", { name: "Compare Fire parties" }).click();
   await expect(page).toHaveURL(/\/battle\/fire$/);
   await expect(page.getByRole("heading", { name: "Fire Parties" })).toBeVisible();
   const ashCard = page.getByRole("listitem", { name: "Ash", exact: true });
   await expect(ashCard.getByRole("listitem")).toHaveText([
-    /Charizard\s*Lv 40 · CP 2,889\s*100% · 15\/15\/15\s*Fire Spin\s*Blast Burn\s*–/,
+    /Charizard\s*Lv 40 · CP 2889\s*100% · 15\/15\/15\s*Fire Spin\s*Blast Burn\s*–/,
     "Empty",
     "Empty",
     "Empty",

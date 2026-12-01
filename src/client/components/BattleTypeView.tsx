@@ -23,12 +23,17 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import type { BattlePartiesQuery as BattlePartiesData } from "@/gql/graphql";
-import { PARTY_MAX } from "@/lib/battle";
+import {
+  PARTY_MAX,
+  PARTY_TYPES,
+  partyTypeLabel,
+  partyTypeSlug,
+  type PartyType,
+} from "@/lib/battle";
 import { ivPercent, ivRank, levelRank, percentRank, type Rank } from "@/lib/battle-rank";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { locationCardLabel, locationCardUrl } from "@/lib/location-cards";
 import { MOVE_TYPES } from "@/lib/move-types";
-import { POKEMON_TYPES, TYPE_INFO, typeSlug, type PokemonType } from "@/lib/pokemon-types";
 import { sortByPosition } from "@/lib/position";
 import { BattlePartiesQuery, MoveAccountMutation, SetBattlePartyMutation } from "../operations";
 import { BattlePartyDialog, type PartyTarget } from "./BattlePartyDialog";
@@ -40,7 +45,7 @@ import {
   TypeIcons,
   type OwnedPokemonView,
 } from "./OwnedPokemon";
-import { PokemonAvatar, TypeBadge } from "./PokemonBadges";
+import { PartyTypeBadge, PokemonAvatar, TypeBadge } from "./PokemonBadges";
 import { PokemonDetailsDialog } from "./PokemonDetailsDialog";
 import { RatingLetter } from "./RatingLetter";
 import { BANNER_INK, TeamBanner } from "./TeamBanner";
@@ -60,7 +65,7 @@ const SCREEN_READER_HELP = {
     "it, then Space again to drop it, or Escape to cancel.",
 };
 
-function partyOf(account: Account, type: PokemonType): PartyTarget {
+function partyOf(account: Account, type: PartyType): PartyTarget {
   const saved = account.battleParties.find((p) => p.type === type);
   return {
     account,
@@ -75,7 +80,7 @@ function partyOf(account: Account, type: PokemonType): PartyTarget {
  * One type's parties across every account (/battle/fire): a card per account with its six slots,
  * empty ones dashed. The type chips switch type; "Edit Party" opens that party's editor.
  */
-export function BattleTypeView({ type }: { type: PokemonType }) {
+export function BattleTypeView({ type }: { type: PartyType }) {
   const { data, loading, error } = useQuery(BattlePartiesQuery);
   const [editing, setEditing] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ accountId: string; index: number } | null>(null);
@@ -93,7 +98,7 @@ export function BattleTypeView({ type }: { type: PokemonType }) {
     // Accounts added meanwhile go at the end.
     return [...ordered, ...all.filter((a) => !pendingOrder.includes(a.id))];
   }, [me, pendingOrder]);
-  const label = TYPE_INFO[type].label;
+  const label = partyTypeLabel(type);
   const editingAccount = accounts.find((a) => a.id === editing);
   const viewingAccount = accounts.find((a) => a.id === viewing?.accountId);
   const viewingTarget =
@@ -152,17 +157,17 @@ export function BattleTypeView({ type }: { type: PokemonType }) {
         </Link>
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
           <span aria-hidden className="flex">
-            <TypeBadge type={type} size={28} />
+            <PartyTypeBadge type={type} size={28} />
           </span>
           {label} Parties
         </h1>
         <nav aria-label="Types" className="flex flex-wrap gap-1.5">
-          {POKEMON_TYPES.map((t) => (
+          {PARTY_TYPES.map((t) => (
             <Link
               key={t}
-              href={`/battle/${typeSlug(t)}`}
+              href={`/battle/${partyTypeSlug(t)}`}
               aria-current={t === type ? "page" : undefined}
-              aria-label={`${TYPE_INFO[t].label} parties`}
+              aria-label={`${partyTypeLabel(t)} parties`}
               className={
                 "rounded ring-offset-1 " +
                 (t === type
@@ -170,7 +175,7 @@ export function BattleTypeView({ type }: { type: PokemonType }) {
                   : "opacity-70 hover:opacity-100 hover:ring-2 hover:ring-foreground/40")
               }
             >
-              <TypeBadge type={t} size={26} />
+              <PartyTypeBadge type={t} size={26} />
             </Link>
           ))}
         </nav>
@@ -187,7 +192,7 @@ export function BattleTypeView({ type }: { type: PokemonType }) {
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">
-            Battle parties are kept per account, one for each type.
+            Battle parties are kept per account, one for each type plus a Generic one.
           </p>
           <Link href="/accounts" className={button.save}>
             Go to General
@@ -241,7 +246,7 @@ function AccountCard({
   onViewSlot,
 }: {
   account: Account;
-  type: PokemonType;
+  type: PartyType;
   label: string;
   onEdit: () => void;
   onViewSlot: (index: number) => void;
@@ -512,7 +517,7 @@ function PartySlotItem({
             ) : (
               <RankText rank={levelRank(member.level)}>{member.level}</RankText>
             )}{" "}
-            · CP {member.cp == null ? <Missing /> : member.cp.toLocaleString("en")}
+            · CP {member.cp == null ? <Missing /> : member.cp}
           </span>
           <span className="max-w-full truncate">
             {percent == null ? (

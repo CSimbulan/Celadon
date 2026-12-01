@@ -1,7 +1,7 @@
 import DataLoader from "dataloader";
 import { Types } from "mongoose";
 import { compareNotes } from "../../lib/notes";
-import { POKEMON_TYPES } from "../../lib/pokemon-types";
+import { PARTY_TYPES } from "../../lib/battle";
 import {
   BattlePartyModel,
   GoAccountModel,
@@ -62,7 +62,7 @@ export function createLoaders() {
       >();
       const map = new Map<string, BattlePartyDoc[]>(keys.map((k) => [k, []]));
       for (const d of docs) map.get(d.accountId.toString())?.push(d);
-      const order = (d: BattlePartyDoc) => POKEMON_TYPES.indexOf(d.type);
+      const order = (d: BattlePartyDoc) => PARTY_TYPES.indexOf(d.type);
       return keys.map((k) => (map.get(k) ?? []).sort((a, b) => order(a) - order(b)));
     }),
   };

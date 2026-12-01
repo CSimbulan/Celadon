@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { PokemonFieldsFragment } from "@/gql/graphql";
+import { partyTypeLabel, type PartyType } from "@/lib/battle";
 import { gameImage, TYPE_ICONS } from "@/lib/game-images";
 import { TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
 
@@ -36,6 +37,49 @@ export function TypeBadge({
     <span className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap">
       {icon}
       {name}
+    </span>
+  );
+}
+
+/** A Poké Ball drawn to sit where a type icon would, for Generic parties (any type). */
+function PokeBall({ size, title }: { size: number; title?: string }) {
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      width={size}
+      height={size}
+      role={title ? "img" : undefined}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+      className="inline-block shrink-0"
+    >
+      {title && <title>{title}</title>}
+      <circle cx="16" cy="16" r="14.5" fill="#ffffff" stroke="#1f2937" strokeWidth="2" />
+      <path d="M1.5 16a14.5 14.5 0 0 1 29 0Z" fill="#e3350d" stroke="#1f2937" strokeWidth="2" />
+      <circle cx="16" cy="16" r="4.5" fill="#ffffff" stroke="#1f2937" strokeWidth="2.5" />
+    </svg>
+  );
+}
+
+/**
+ * A battle party's badge: its type's icon, or a Poké Ball for a Generic party. With `label`, the
+ * name ("Fire", "Generic") shows beside it; without, it's the alternative text and tooltip.
+ */
+export function PartyTypeBadge({
+  type,
+  label = false,
+  size = 20,
+}: {
+  type: PartyType;
+  label?: boolean;
+  size?: number;
+}) {
+  if (type !== "GENERIC") return <TypeBadge type={type} label={label} size={size} />;
+  if (!label) return <PokeBall size={size} title={partyTypeLabel(type)} />;
+  return (
+    <span className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap">
+      <PokeBall size={size} />
+      {partyTypeLabel(type)}
     </span>
   );
 }

@@ -297,7 +297,7 @@ export const BattlePartiesQuery = graphql(`
 export const SetBattlePartyMutation = graphql(`
   mutation SetBattleParty(
     $accountId: ID!
-    $type: PokemonType!
+    $type: BattlePartyType!
     $members: [OwnedPokemonInput!]!
     $rating: BattleRating
   ) {

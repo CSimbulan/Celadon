@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combatPower, cpMultiplier, isLevel } from "./cp";
+import { combatPower, cpMultiplier, isLevel, levelsForCp } from "./cp";
 import { moveName } from "./pokemon";
 
 const CHARIZARD = { attack: 223, defense: 173, stamina: 186 };
@@ -21,6 +21,17 @@ describe("CP", () => {
     expect(half).toBeGreaterThan(cpMultiplier(40));
     expect(half).toBeLessThan(cpMultiplier(41));
     expect(combatPower(CHARIZARD, hundo, 40.5)).toBeGreaterThan(2889);
+  });
+
+  it("works back from CP to the level", () => {
+    expect(levelsForCp(CHARIZARD, hundo, 2889)).toEqual([40]);
+    expect(levelsForCp(MEWTWO, hundo, 2387)).toEqual([20]);
+    // A CP these IVs can't have at any level.
+    expect(levelsForCp(CHARIZARD, hundo, 2890)).toEqual([]);
+    // The floor of 10 CP fits several low levels, lowest first.
+    const weak = { attack: 1, defense: 1, stamina: 1 };
+    const zero = { attack: 0, defense: 0, stamina: 0 };
+    expect(levelsForCp(weak, zero, 10).slice(0, 3)).toEqual([1, 1.5, 2]);
   });
 
   it("is at least 10 and only for real levels", () => {

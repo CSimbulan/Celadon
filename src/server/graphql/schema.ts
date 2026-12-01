@@ -2,7 +2,7 @@ import SchemaBuilder from "@pothos/core";
 import { lexicographicSortSchema } from "graphql";
 import { Types } from "mongoose";
 import { z } from "zod";
-import { BATTLE_RATINGS, battlePartySchema, ratingOf } from "../../lib/battle";
+import { BATTLE_RATINGS, battlePartySchema, PARTY_TYPES, ratingOf } from "../../lib/battle";
 import { ACCOUNT_DEFAULTS, accountPatchSchema, newAccountSchema } from "../../lib/accounts";
 import {
   compareNotes,
@@ -237,6 +237,10 @@ function buildSchema() {
   );
 
   const PokemonTypeEnum = builder.enumType("PokemonType", { values: POKEMON_TYPES });
+  const BattlePartyTypeEnum = builder.enumType("BattlePartyType", {
+    description: "What a battle party is for: one of the 18 types, or GENERIC (any type).",
+    values: PARTY_TYPES,
+  });
   const PokemonRef = builder.objectRef<PokemonEntry>("Pokemon");
   const BattleRatingEnum = builder.enumType("BattleRating", {
     description: "The owner's own rank for a battle party, S (best) to D.",
@@ -359,10 +363,10 @@ function buildSchema() {
   });
 
   BattlePartyRef.implement({
-    description: "One account's attackers of one type.",
+    description: "One account's attackers of one type, or of any type for a Generic party.",
     fields: (t) => ({
       id: t.id({ resolve: (p) => `${p.accountId.toString()}:${p.type}` }),
-      type: t.field({ type: PokemonTypeEnum, resolve: (p) => p.type }),
+      type: t.field({ type: BattlePartyTypeEnum, resolve: (p) => p.type }),
       rating: t.field({
         type: BattleRatingEnum,
         nullable: true,
@@ -790,7 +794,7 @@ function buildSchema() {
           "An empty, unrated party is removed. Returns the account with its parties.",
         args: {
           accountId: t.arg.id({ required: true }),
-          type: t.arg({ type: PokemonTypeEnum, required: true }),
+          type: t.arg({ type: BattlePartyTypeEnum, required: true }),
           members: t.arg({ type: [OwnedPokemonInput], required: true }),
           rating: t.arg({ type: BattleRatingEnum }),
         },

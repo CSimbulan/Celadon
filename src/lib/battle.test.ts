@@ -1,5 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { battlePartySchema, needsWork, ratingOf } from "./battle";
+import {
+  battlePartySchema,
+  needsWork,
+  PARTY_TYPES,
+  partyTypeFromSlug,
+  partyTypeLabel,
+  pickerType,
+  ratingOf,
+} from "./battle";
+
+describe("party types", () => {
+  it("are the 18 types, then Generic", () => {
+    expect(PARTY_TYPES).toHaveLength(19);
+    expect(PARTY_TYPES.at(-1)).toBe("GENERIC");
+    expect(partyTypeLabel("GENERIC")).toBe("Generic");
+    expect(partyTypeLabel("FIRE")).toBe("Fire");
+  });
+
+  it("read from URLs", () => {
+    expect(partyTypeFromSlug("generic")).toBe("GENERIC");
+    expect(partyTypeFromSlug("fire")).toBe("FIRE");
+    expect(partyTypeFromSlug("nope")).toBeNull();
+  });
+
+  it("search their own type, or every type for Generic", () => {
+    expect(pickerType("FIRE")).toBe("FIRE");
+    expect(pickerType("GENERIC")).toBeUndefined();
+  });
+});
 import { flagsOf, ownedKey, ownedPokemon, ownedPokemonSchema, setFlag } from "./owned-pokemon";
 
 describe("owned Pokémon", () => {

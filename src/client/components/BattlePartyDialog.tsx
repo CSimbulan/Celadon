@@ -4,9 +4,15 @@ import { useMutation } from "@apollo/client/react";
 import { ArrowDown, ArrowUp, ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
-import { BATTLE_RATINGS, PARTY_MAX, type BattleRating } from "@/lib/battle";
+import {
+  BATTLE_RATINGS,
+  PARTY_MAX,
+  partyTypeLabel,
+  pickerType,
+  type BattleRating,
+  type PartyType,
+} from "@/lib/battle";
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
-import { TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
 import { SetBattlePartyMutation } from "../operations";
 import { Dialog } from "./Dialog";
 import { AddNoteForm, NoteItem } from "./Notes";
@@ -26,7 +32,7 @@ import { Alert, button } from "./ui";
 
 export type PartyTarget = {
   account: { id: string; name: string };
-  type: PokemonType;
+  type: PartyType;
   members: OwnedPokemonView[];
   rating: BattleRating | null;
   notes: NoteFieldsFragment[];
@@ -50,7 +56,7 @@ export function BattlePartyDialog({
       open={!!target}
       onClose={onClose}
       wide
-      title={target ? `${target.account.name} · ${TYPE_INFO[target.type].label} Party` : ""}
+      title={target ? `${target.account.name} · ${partyTypeLabel(target.type)} Party` : ""}
       actions={
         <>
           <button type="button" className={button.cancel} onClick={onClose}>
@@ -110,7 +116,8 @@ function PartyEditor({
   const [problem, setProblem] = useState<string | null>(null);
   const [save, { loading }] = useMutation(SetBattlePartyMutation);
   const full = members.length >= PARTY_MAX;
-  const typeLabel = TYPE_INFO[target.type].label;
+  const typeLabel = partyTypeLabel(target.type);
+  const searchType = allTypes ? undefined : pickerType(target.type);
   // Notes on one Pokémon live in that Pokémon's details, not with the account's.
   const accountNotes = target.notes.filter((n) => !n.ownedPokemonId);
 
@@ -198,7 +205,7 @@ function PartyEditor({
               <li key={m.key} className="flex flex-col gap-2 px-3 py-2">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <OwnedPokemonLabel pokemon={m} />
+                    <OwnedPokemonLabel pokemon={m} types="below" />
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <FlagToggles
@@ -278,8 +285,8 @@ function PartyEditor({
           <PokemonPicker
             label="Add Pokémon"
             value={null}
-            type={allTypes ? undefined : target.type}
-            placeholder={allTypes ? "Search every type" : `Search ${typeLabel} Pokémon`}
+            type={searchType}
+            placeholder={searchType ? `Search ${typeLabel} Pokémon` : "Search every type"}
             onChange={(picked) => {
               if (picked)
                 setMembers((ms) => [
@@ -288,14 +295,17 @@ function PartyEditor({
                 ]);
             }}
           />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={allTypes}
-              onChange={(e) => setAllTypes(e.target.checked)}
-            />
-            Show all types
-          </label>
+          {/* A Generic party already searches every type. */}
+          {pickerType(target.type) && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={allTypes}
+                onChange={(e) => setAllTypes(e.target.checked)}
+              />
+              Show all types
+            </label>
+          )}
         </div>
       )}
 

@@ -1,8 +1,7 @@
 import mongoose, { Schema, type Model, type Types } from "mongoose";
-import { BATTLE_RATINGS, type BattleRating } from "../../lib/battle";
+import { BATTLE_RATINGS, PARTY_TYPES, type BattleRating, type PartyType } from "../../lib/battle";
 import { OWNED_POKEMON_FLAGS, type OwnedPokemon } from "../../lib/owned-pokemon";
 import type { PokemonEntry } from "../../lib/pokemon";
-import { POKEMON_TYPES, type PokemonType } from "../../lib/pokemon-types";
 import {
   DEFAULT_NOTE_CATEGORY,
   NOTE_CATEGORIES,
@@ -142,7 +141,7 @@ export interface BattlePartyDoc extends Timestamps {
   _id: Types.ObjectId;
   ownerId: Types.ObjectId;
   accountId: Types.ObjectId;
-  type: PokemonType;
+  type: PartyType;
   members: OwnedPokemon[];
   rating: BattleRating | null;
 }
@@ -324,7 +323,7 @@ const battlePartySchema = new Schema<BattlePartyDoc>(
   {
     ownerId: { type: ObjectId, ref: "User", required: true },
     accountId: { type: ObjectId, ref: "GoAccount", required: true },
-    type: { type: String, enum: POKEMON_TYPES, required: true },
+    type: { type: String, enum: PARTY_TYPES, required: true },
     members: { type: [ownedPokemonSchema], default: [] },
     rating: { type: String, enum: [...BATTLE_RATINGS, null], default: null },
   },

@@ -360,7 +360,7 @@ describe("lucky friends", () => {
 });
 
 describe("battle parties", () => {
-  const SET = `mutation ($a: ID!, $type: PokemonType!, $members: [OwnedPokemonInput!]!, $rating: BattleRating) {
+  const SET = `mutation ($a: ID!, $type: BattlePartyType!, $members: [OwnedPokemonInput!]!, $rating: BattleRating) {
     setBattleParty(accountId: $a, type: $type, members: $members, rating: $rating) {
       id battleParties { id type rating members { pokemonId shadow purified mega dynamax gigantamax pokemon { name form } } }
     }
@@ -441,9 +441,28 @@ describe("battle parties", () => {
     ]);
   });
 
+  it("keeps a Generic party, of any types, after the 18 type parties", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    await run(ann, SET, {
+      a: ash.id,
+      type: "GENERIC",
+      members: [{ pokemonId: "MEWTWO" }, { pokemonId: "SQUIRTLE" }],
+      rating: "A",
+    });
+    await run(ann, SET, { a: ash.id, type: "FAIRY", members: [{ pokemonId: "CLEFAIRY" }] });
+    expect((await parties(ann))[0].battleParties).toEqual([
+      { type: "FAIRY", rating: null, members: [{ pokemonId: "CLEFAIRY" }] },
+      {
+        type: "GENERIC",
+        rating: "A",
+        members: [{ pokemonId: "MEWTWO" }, { pokemonId: "SQUIRTLE" }],
+      },
+    ]);
+  });
+
   it("keeps a member's own id across saves, for notes to attach to", async () => {
     const ash = await addAccount(ann, { name: "Ash" });
-    const WITH_ID = `mutation ($a: ID!, $type: PokemonType!, $members: [OwnedPokemonInput!]!) {
+    const WITH_ID = `mutation ($a: ID!, $type: BattlePartyType!, $members: [OwnedPokemonInput!]!) {
       setBattleParty(accountId: $a, type: $type, members: $members) {
         battleParties { members { pokemonId id } }
       }

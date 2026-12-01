@@ -152,8 +152,8 @@ export function OwnedPokemonLabel({
   types = true,
 }: {
   pokemon: OwnedPokemonView;
-  /** Type icons beside the name (off where the types are shown another way). */
-  types?: boolean;
+  /** Type icons beside the name, under it ("below"), or off where the types show another way. */
+  types?: boolean | "below";
 }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -162,8 +162,17 @@ export function OwnedPokemonLabel({
       ) : (
         <span aria-hidden className="bg-highlight size-10 shrink-0 rounded-full" />
       )}
-      <span className="truncate text-sm font-medium">{baseName(pokemon)}</span>
-      {types && <TypeIcons pokemon={pokemon} />}
+      {types === "below" ? (
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-sm font-medium">{baseName(pokemon)}</span>
+          <TypeIcons pokemon={pokemon} />
+        </span>
+      ) : (
+        <>
+          <span className="truncate text-sm font-medium">{baseName(pokemon)}</span>
+          {types && <TypeIcons pokemon={pokemon} />}
+        </>
+      )}
     </span>
   );
 }

@@ -3,10 +3,9 @@
 import { useMutation } from "@apollo/client/react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
-import type { BattleRating } from "@/lib/battle";
+import { partyTypeLabel, pickerType, type BattleRating, type PartyType } from "@/lib/battle";
 import { noteTextSchema } from "@/lib/notes";
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
-import { TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
 import { CreateNoteMutation, SetBattlePartyMutation } from "../operations";
 import { Dialog } from "./Dialog";
 import { AddNoteForm, emptyNoteDraft, NoteDraftFields, NoteItem } from "./Notes";
@@ -26,7 +25,7 @@ const DETAIL_FLAGS = ["shiny", ...BATTLE_FLAGS] as const;
 
 export type PokemonDetailsTarget = {
   account: { id: string; name: string };
-  type: PokemonType;
+  type: PartyType;
   rating: BattleRating | null;
   /** The party this Pokémon belongs to (or will, once picked), so it saves back in place. */
   members: OwnedPokemonView[];
@@ -98,6 +97,7 @@ function PokemonEditor({
   );
   const [problem, setProblem] = useState<string | null>(null);
   const [allTypes, setAllTypes] = useState(false);
+  const searchType = allTypes ? undefined : pickerType(target.type);
   // A note written while adding a new Pokémon, created once the Pokémon is saved.
   const [note, setNote] = useState(emptyNoteDraft);
   // Set once a new Pokémon is in the party, so retrying a failed note doesn't add it twice.
@@ -187,9 +187,9 @@ function PokemonEditor({
           <PokemonPicker
             label="Pokémon"
             value={draft?.pokemon ?? null}
-            type={allTypes ? undefined : target.type}
+            type={searchType}
             placeholder={
-              allTypes ? "Search every type" : `Search ${TYPE_INFO[target.type].label} Pokémon`
+              searchType ? `Search ${partyTypeLabel(target.type)} Pokémon` : "Search every type"
             }
             autoFocus
             onChange={(picked) =>
@@ -200,14 +200,17 @@ function PokemonEditor({
               )
             }
           />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={allTypes}
-              onChange={(e) => setAllTypes(e.target.checked)}
-            />
-            Show all types
-          </label>
+          {/* A Generic party already searches every type. */}
+          {pickerType(target.type) && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={allTypes}
+                onChange={(e) => setAllTypes(e.target.checked)}
+              />
+              Show all types
+            </label>
+          )}
         </div>
       )}
       {draft && (

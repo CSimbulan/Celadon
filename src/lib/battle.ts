@@ -4,8 +4,29 @@
 
 import { z } from "zod";
 import { ownedPokemonSchema } from "./owned-pokemon";
+import { POKEMON_TYPES, TYPE_INFO, type PokemonType } from "./pokemon-types";
 
 export const PARTY_MAX = 6;
+
+/** What a party is for: one of the 18 types, or GENERIC (good all-round attackers, any type). */
+export const PARTY_TYPES = [...POKEMON_TYPES, "GENERIC"] as const;
+export type PartyType = (typeof PARTY_TYPES)[number];
+
+export const partyTypeLabel = (type: PartyType) =>
+  type === "GENERIC" ? "Generic" : TYPE_INFO[type].label;
+
+/** A party type as it appears in a URL: "FIRE" → "fire", "GENERIC" → "generic". */
+export const partyTypeSlug = (type: PartyType) => type.toLowerCase();
+
+/** "fire" or "generic" (any case) → the party type, or null if it isn't one. */
+export function partyTypeFromSlug(slug: string): PartyType | null {
+  const type = slug.toUpperCase();
+  return (PARTY_TYPES as readonly string[]).includes(type) ? (type as PartyType) : null;
+}
+
+/** The Pokémon type a party's search offers by default; none (every type) for Generic. */
+export const pickerType = (type: PartyType): PokemonType | undefined =>
+  type === "GENERIC" ? undefined : type;
 
 /** Party ranks, best first, shown as letters in the rank colors (RatingLetter). */
 export const BATTLE_RATINGS = ["S", "A", "B", "C", "D"] as const;

@@ -130,6 +130,22 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   are lucky friends, unique per owner by `pairKey` ("<id>:<id>", sorted). Don't put a unique index
   on the `accountIds` array: that would allow only one lucky friend per account. Wider screens
   show a grid, phones one account's list; both use the same "Ash and Misty" toggle buttons.
+- Pokémon details (`OwnedPokemonDetails.tsx`): with the IVs and base stats, level and CP fill
+  each other in (`combatPower`, `levelsForCp` in `src/lib/cp.ts`); a number the editor filled in
+  is cleared when it can't be worked out any more, a typed one never is. When all four don't add
+  up, `cpMismatch` shows a red note (a warning only: saving still works).
+- Battle party types (`PARTY_TYPES` in `src/lib/battle.ts`): the 18 Pokémon types plus `GENERIC`
+  (any type; GraphQL enum `BattlePartyType`, page `/battle/generic`, Poké Ball badge
+  `PartyTypeBadge`). Its searches cover every type (`pickerType`), so there's no Show All Types
+  toggle. Use `PokemonType` only for Pokémon themselves (search filters, types).
+- Battle Parties page (`BattleParties.tsx`): three views, switched by the View buttons and
+  remembered per device (localStorage `celadon.battleView`): Party Icons Large (default; each
+  cell shows the party's six Pokémon at twice the fitted size, with a 3px level-rank border and
+  shiny/shadow/purified badges, so the table scrolls sideways), Party Icons Small (pictures on
+  their level-rank color, sized so the table fills the page width) and Compact (letter only).
+  Every party icon's picture has a soft black drop shadow (`ICON_SHADOW`).
+  The grid scrolls inside a box about a screen tall, so its header row and account column stay
+  in place (sticky). Hovering a type badge or account name lights its whole column or row.
 - Battle party ranks (`src/lib/battle.ts`): S, A, B, C, D, best first; C, D and unrated count as
   needing work. Shown everywhere as `RatingLetter`: the letter in its rank color (D in the text
   color), bold with the 2px black outline, on an unfilled cell or chip. Ratings

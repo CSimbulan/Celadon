@@ -1,8 +1,9 @@
 "use client";
 
-// Editing an owned Pokémon's details: level, IVs, CP and moves. CP is worked out from the level,
-// IVs and base stats when all are known (src/lib/cp.ts); otherwise it can be typed. Moves are
-// picked from the Pokémon's own lists in the game data, or typed when the data has none.
+// Editing an owned Pokémon's details: level, IVs, CP and moves. With the IVs and base stats,
+// level and CP work each other out (src/lib/cp.ts): type either and the other fills in, and a
+// red note says when all four don't add up. Moves are picked from the Pokémon's own lists in the
+// game data, or typed when the data has none.
 
 import {
   Combobox,
@@ -18,10 +19,11 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, X } from "lucide-react";
 import { useId, useState } from "react";
-import { combatPower, isLevel } from "@/lib/cp";
+import { combatPower, isLevel, levelsForCp, type IVs } from "@/lib/cp";
 import { isSpecialBackground, LOCATION_CARDS, locationCardLabel } from "@/lib/location-cards";
 import { MOVE_TYPES } from "@/lib/move-types";
 import { detailsShape, type PokemonDetails } from "@/lib/owned-pokemon";
+import type { PokemonStats } from "@/lib/pokemon";
 import type { OwnedPokemonView } from "./OwnedPokemon";
 import { moveLabel } from "./OwnedPokemon";
 import { TypeBadge } from "./PokemonBadges";
@@ -32,23 +34,45 @@ type MoveField = "fastMove" | "chargedMove" | "chargedMove2";
 const isIv = (v: number | null): v is number =>
   v != null && Number.isInteger(v) && v >= 0 && v <= 15;
 
-/** CP from the level, IVs and base stats, or null when any of them is missing or invalid. */
-export function workedOutCp(p: OwnedPokemonView): number | null {
+/** The base stats and IVs CP needs, or null when the Pokémon's stats or an IV is missing. */
+function cpInputs(p: OwnedPokemonView): { stats: PokemonStats; ivs: IVs } | null {
   const poke = p.pokemon;
   if (!poke?.baseAttack || !poke.baseDefense || !poke.baseStamina) return null;
-  if (p.level == null || !isLevel(p.level)) return null;
   if (!isIv(p.ivAttack) || !isIv(p.ivDefense) || !isIv(p.ivStamina)) return null;
-  return combatPower(
-    { attack: poke.baseAttack, defense: poke.baseDefense, stamina: poke.baseStamina },
-    { attack: p.ivAttack, defense: p.ivDefense, stamina: p.ivStamina },
-    p.level,
-  );
+  return {
+    stats: { attack: poke.baseAttack, defense: poke.baseDefense, stamina: poke.baseStamina },
+    ivs: { attack: p.ivAttack, defense: p.ivDefense, stamina: p.ivStamina },
+  };
 }
 
-/** With CP filled in from the other numbers when it can be worked out. */
-export function withWorkedOutCp<T extends OwnedPokemonView>(p: T): T {
-  const cp = workedOutCp(p);
-  return cp == null ? p : { ...p, cp };
+/** CP from the level, IVs and base stats, or null when any of them is missing or invalid. */
+export function workedOutCp(p: OwnedPokemonView): number | null {
+  const inputs = cpInputs(p);
+  if (!inputs || p.level == null || !isLevel(p.level)) return null;
+  return combatPower(inputs.stats, inputs.ivs, p.level);
+}
+
+/** The levels (lowest first) that give `p`'s CP with its IVs, or null when that can't be told. */
+export function workedOutLevels(p: OwnedPokemonView): number[] | null {
+  const inputs = cpInputs(p);
+  if (!inputs || p.cp == null || !Number.isInteger(p.cp)) return null;
+  return levelsForCp(inputs.stats, inputs.ivs, p.cp);
+}
+
+/**
+ * When level, CP and IVs are all in but don't fit together, a sentence saying so; else null.
+ * Only a warning: saving still works.
+ */
+export function cpMismatch(p: OwnedPokemonView): string | null {
+  const expected = workedOutCp(p);
+  if (expected != null && p.cp != null && expected !== p.cp) {
+    return `These don't add up: level ${p.level} with these IVs gives CP ${expected}, not ${p.cp}.`;
+  }
+  const levels = expected == null && p.level == null ? workedOutLevels(p) : null;
+  if (levels && levels.length === 0) {
+    return `These don't add up: no level gives CP ${p.cp} with these IVs.`;
+  }
+  return null;
 }
 
 /** The first problem with `p`'s details, as "Level: …", or null. */
@@ -265,18 +289,43 @@ export function OwnedPokemonDetails({
     ivDefense: pokemon.ivDefense?.toString() ?? "",
     ivStamina: pokemon.ivStamina?.toString() ?? "",
   }));
-  const cp = workedOutCp(pokemon);
+  // Which of level and CP the editor filled in itself (rather than you typing it).
+  const [filled, setFilled] = useState({ level: false, cp: false });
+  const mismatch = cpMismatch(pokemon);
+  const otherLevels = pokemon.level != null ? (workedOutLevels(pokemon) ?? []) : [];
 
+  /**
+   * Level and CP fill each other in, with the IVs and base stats: typing a level works out the CP,
+   * typing a CP works out the (lowest) level that gives it. Changing an IV works out the CP from
+   * the level, or the level from the CP when there's no level yet.
+   */
   function setNumber(field: NumberField, value: string) {
     setText((t) => ({ ...t, [field]: value }));
     const clean = value.trim().replace(/,/g, "");
     let next = { ...pokemon, [field]: clean === "" ? null : Number(clean) };
-    if (field !== "cp" && workedOutCp(next) == null && workedOutCp(pokemon) != null) {
-      // It can't be worked out any more: don't keep the old worked-out CP.
-      next = { ...next, cp: null };
-      setText((t) => ({ ...t, cp: "" }));
-    }
-    onChange(withWorkedOutCp(next));
+    if (field === "level") setFilled((f) => ({ ...f, level: false }));
+    if (field === "cp") setFilled((f) => ({ ...f, cp: false }));
+    // Puts a worked-out number in `target`, or clears one that was only ever worked out (from a
+    // half-typed number, say) when it can't be worked out any more. A typed number stays.
+    const fill = (target: "level" | "cp", worked: number | null | undefined) => {
+      if (worked == null) {
+        if (!filled[target]) return;
+        next = { ...next, [target]: null };
+        setText((t) => ({ ...t, [target]: "" }));
+        setFilled((f) => ({ ...f, [target]: false }));
+        return;
+      }
+      next = { ...next, [target]: worked };
+      setText((t) => ({ ...t, [target]: String(worked) }));
+      setFilled((f) => ({ ...f, [target]: true }));
+    };
+    const fromLevel = () => fill("cp", workedOutCp(next));
+    const fromCp = () => fill("level", workedOutLevels(next)?.[0]);
+    if (field === "level") fromLevel();
+    else if (field === "cp") fromCp();
+    else if (next.level != null && !filled.level) fromLevel();
+    else fromCp();
+    onChange(next);
   }
 
   function setMove(field: MoveField, value: string) {
@@ -370,23 +419,22 @@ export function OwnedPokemonDetails({
         {numberBox("ivAttack", "Attack IV", { placeholder: "0–15" })}
         {numberBox("ivDefense", "Defense IV", { placeholder: "0–15" })}
         {numberBox("ivStamina", "HP IV", { placeholder: "0–15" })}
-        {cp != null ? (
-          <div className="flex flex-col gap-1">
-            <label htmlFor={`${id}-cp-worked`} className="text-xs font-medium">
-              CP
-            </label>
-            <input
-              id={`${id}-cp-worked`}
-              value={cp.toLocaleString("en")}
-              readOnly
-              title="Worked out from the level, IVs and base stats"
-              className={`${INPUT} font-semibold`}
-            />
-          </div>
-        ) : (
-          numberBox("cp", "CP", { placeholder: "CP" })
-        )}
+        {numberBox("cp", "CP", {
+          placeholder: "CP",
+          title: "Type the level or the CP: with the IVs, the other is worked out",
+        })}
       </div>
+      {mismatch ? (
+        <p className="text-danger-text text-xs font-medium" role="status">
+          {mismatch}
+        </p>
+      ) : (
+        otherLevels.length > 1 && (
+          <p className="text-muted text-xs" role="status">
+            This CP also fits level {otherLevels.filter((l) => l !== pokemon.level).join(", ")}.
+          </p>
+        )
+      )}
       <div className="grid gap-2 sm:grid-cols-3">
         {moveBox("fastMove", "Fast Move")}
         {moveBox("chargedMove", "Charged Move")}
