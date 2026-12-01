@@ -71,8 +71,8 @@ export default function PrivacyPage() {
       </p>
       <p>
         Your browser also remembers two display choices on each device: light or dark mode, and how
-        the accounts table is sorted. They stay in your browser&apos;s storage and are never sent
-        to us.
+        the accounts table is sorted. They stay in your browser&apos;s storage and are never sent to
+        us.
       </p>
 
       <LegalHeading>How we use it</LegalHeading>
