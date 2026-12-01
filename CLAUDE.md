@@ -42,8 +42,10 @@ also when any of its launchers (tsx, npm's shell, npm, the Playwright run or ter
 Helpers are in `scripts/processes.mts`.
 
 Playwright's `e2e/global-setup.ts` opens every page once before the tests: on a cold dev server,
-first-time compiles told open pages to reload over and over, so sign-in never got clicked. Add new
-pages to it.
+first-time compiles told open pages to reload over and over, so sign-in never got clicked. When
+only some test files run (`npx playwright test e2e/medals.spec.ts`), it opens only their pages, so a
+single-file re-run skips most of the wait. Add each new page and test file to
+`e2e/warm-up-pages.ts` (a unit test fails if a test file is missing).
 
 ## Layout
 

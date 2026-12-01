@@ -1,9 +1,14 @@
 import { chromium, type FullConfig, type Page } from "@playwright/test";
+import { fileFilters, pagesToWarm } from "./warm-up-pages";
 
 // Warms up the dev server before any test runs. `next dev` compiles each page the first time
 // it's opened and tells open pages to reload when it finishes; on a cold server that reloaded
 // test pages again and again before they could be used. Opening every page once here, until it
-// stops reloading, means the tests only ever see compiled pages.
+// stops reloading, means the tests only ever see compiled pages. A run of only some test files
+// opens only their pages (see warm-up-pages.ts).
+
+/** Pages that work signed out, opened before signing in. */
+const SIGNED_OUT = ["/", "/signup", "/forgot-password", "/reset-password", "/privacy"];
 
 /** Wait until the page has gone `quietMs` without navigating (or give up after `maxMs`). */
 async function settle(page: Page, quietMs = 2500, maxMs = 90_000) {
@@ -40,10 +45,11 @@ export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0]!.use.baseURL!;
   const browser = await chromium.launch();
   const page = await browser.newPage({ baseURL });
+  // Only the pages the chosen test files need (all of them for a full run).
+  const pages = pagesToWarm(fileFilters(process.argv));
+  console.log(`[warm-up] Opening /signin, /accounts${pages.length ? `, ${pages.join(", ")}` : ""}`);
   try {
-    for (const path of ["/", "/signup", "/forgot-password", "/reset-password", "/privacy"]) {
-      await visit(page, path);
-    }
+    for (const path of pages.filter((p) => SIGNED_OUT.includes(p))) await visit(page, path);
     // Sign in with the dev login, then open the signed-in pages.
     await visit(page, "/signin?next=%2Faccounts");
     await page.getByLabel("Dev Email").fill("warm-up@example.test");
@@ -52,15 +58,7 @@ export default async function globalSetup(config: FullConfig) {
     await settle(page);
     await page.getByRole("button", { name: "Add Account" }).first().click();
     await settle(page);
-    await visit(page, "/lucky");
-    await visit(page, "/battle");
-    await visit(page, "/battle/fire");
-    await visit(page, "/trade");
-    await visit(page, "/unown");
-    await visit(page, "/medals");
-    await visit(page, "/settings");
-    await visit(page, "/verify-email");
-    await visit(page, "/dev/pokemon");
+    for (const path of pages.filter((p) => !SIGNED_OUT.includes(p))) await visit(page, path);
   } finally {
     await browser.close();
   }
