@@ -49,10 +49,10 @@ async function fetchFromApi(): Promise<PokemonEntry[]> {
 }
 
 /**
- * The saved list's id. Bump it when PokemonEntry gains fields, so copies saved before (without
- * them) aren't used: v2 added base stats and moves.
+ * The saved list's id. Bump it when PokemonEntry gains fields or parsing changes, so copies saved
+ * before aren't used: v2 added base stats and moves, v3 form-change moves (Behemoth Blade…).
  */
-export const CACHE_ID = "index-v2";
+export const CACHE_ID = "index-v3";
 
 async function load(): Promise<PokemonEntry[]> {
   if (!process.env.POKEMON_API_KEY?.trim()) {

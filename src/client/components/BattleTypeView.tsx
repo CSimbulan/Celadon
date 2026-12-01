@@ -21,19 +21,20 @@ import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { BattlePartiesQuery as BattlePartiesData } from "@/gql/graphql";
 import { PARTY_MAX } from "@/lib/battle";
-import { BATTLE_FLAGS } from "@/lib/owned-pokemon";
+import { ivPercent, ivRank, levelRank, percentRank, type Rank } from "@/lib/battle-rank";
+import { gameImage, STATUS_ICONS } from "@/lib/game-images";
+import { locationCardLabel, locationCardUrl } from "@/lib/location-cards";
+import { MOVE_TYPES } from "@/lib/move-types";
 import { POKEMON_TYPES, TYPE_INFO, typeSlug, type PokemonType } from "@/lib/pokemon-types";
 import { sortByPosition } from "@/lib/position";
 import { BattlePartiesQuery, MoveAccountMutation, SetBattlePartyMutation } from "../operations";
 import { BattlePartyDialog, type PartyTarget } from "./BattlePartyDialog";
-import { ratingLabel, ratingStyle } from "./BattleParties";
 import {
   baseName,
-  detailsSummary,
-  FlagBadges,
+  moveLabel,
   toInput,
   toView,
   TypeIcons,
@@ -41,6 +42,7 @@ import {
 } from "./OwnedPokemon";
 import { PokemonAvatar, TypeBadge } from "./PokemonBadges";
 import { PokemonDetailsDialog } from "./PokemonDetailsDialog";
+import { RatingLetter } from "./RatingLetter";
 import { BANNER_INK, TeamBanner } from "./TeamBanner";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button, CeladonGradient } from "./ui";
@@ -199,7 +201,10 @@ export function BattleTypeView({ type }: { type: PokemonType }) {
           accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_HELP }}
         >
           <SortableContext items={accounts.map((a) => a.id)} strategy={rectSortingStrategy}>
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Accounts">
+            <ul
+              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,27rem),1fr))] gap-3"
+              aria-label="Accounts"
+            >
               {accounts.map((account) => (
                 <AccountCard
                   key={account.id}
@@ -262,7 +267,10 @@ function AccountCard({
   );
   const members = pendingMembers ?? keyedMembers;
   const slots = Array.from({ length: PARTY_MAX }, (_, i) => members[i] ?? null);
-  const openNotes = account.notes.filter((n) => n.tab === "BATTLE" && !n.done).length;
+  // The account's own Battle notes: notes on one Pokémon count on that Pokémon's card instead.
+  const openNotes = account.notes.filter(
+    (n) => n.tab === "BATTLE" && !n.done && !n.ownedPokemonId,
+  ).length;
 
   const slotSensors = useSensors(
     useSensor(MouseSensor, MOUSE),
@@ -321,6 +329,16 @@ function AccountCard({
           >
             {account.name}
           </h2>
+          {party.rating && (
+            <span title={`${party.rating} rank`} className="shrink-0">
+              <span className="sr-only">Rank </span>
+              {/* A thicker outline than rank-text's 2px, for the bigger letter on the banner. */}
+              <RatingLetter
+                rating={party.rating}
+                className="text-3xl leading-none [-webkit-text-stroke-width:4px]"
+              />
+            </span>
+          )}
           <button
             type="button"
             onClick={onEdit}
@@ -342,14 +360,6 @@ function AccountCard({
       </div>
       <CeladonGradient />
       <div className="p-3">
-        <div className="mb-2 flex items-center">
-          <span
-            className={`rounded-full border px-2 py-0.5 text-xs font-medium ${ratingStyle(party.rating).className}`}
-            style={ratingStyle(party.rating).style}
-          >
-            {ratingLabel(party.rating)}
-          </span>
-        </div>
         {slotProblem && <p className="text-danger-text mb-2 text-xs">{slotProblem}</p>}
         <DndContext
           sensors={slotSensors}
@@ -357,13 +367,21 @@ function AccountCard({
           onDragEnd={onSlotDragEnd}
         >
           <SortableContext items={members.map((m) => m.key)} strategy={rectSortingStrategy}>
-            <ol className="grid grid-cols-2 gap-1.5" aria-label={`${account.name}'s party`}>
+            <ol
+              className="grid grid-cols-2 gap-1.5 md:grid-cols-3"
+              aria-label={`${account.name}'s party`}
+            >
               {slots.map((m, i) =>
                 m ? (
                   <PartySlotItem
                     key={m.key}
                     member={m}
                     accountName={account.name}
+                    openNotes={
+                      account.notes.filter(
+                        (n) => n.tab === "BATTLE" && !n.done && !!m.id && n.ownedPokemonId === m.id,
+                      ).length
+                    }
                     onView={() => onViewSlot(i)}
                   />
                 ) : (
@@ -372,7 +390,7 @@ function AccountCard({
                       type="button"
                       onClick={() => onViewSlot(i)}
                       aria-label={`Add a Pokémon for ${account.name}`}
-                      className="border-border text-muted hover:bg-highlight grid min-h-[46px] w-full place-items-center rounded-lg border border-dashed text-xs transition-colors"
+                      className={`border-border text-muted hover:bg-highlight grid w-full place-items-center rounded-lg border-[3px] border-dashed text-xs transition-colors ${SLOT_HEIGHT}`}
                     >
                       Empty
                     </button>
@@ -391,15 +409,21 @@ function AccountCard({
 function PartySlotItem({
   member,
   accountName,
+  openNotes,
   onView,
 }: {
   member: Member;
   accountName: string;
+  /** Open (not done) notes on this Pokémon, shown in the top-right corner like Edit Party's. */
+  openNotes: number;
   onView: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: member.key,
   });
+
+  const ivs = [member.ivAttack, member.ivDefense, member.ivStamina];
+  const percent = ivPercent(member.ivAttack, member.ivDefense, member.ivStamina);
 
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>
@@ -408,33 +432,160 @@ function PartySlotItem({
         {...attributes}
         {...listeners}
         onClick={onView}
-        aria-label={`${baseName(member)}'s details for ${accountName}`}
+        aria-label={`${baseName(member)}'s details for ${accountName}${openNotes ? ` (${openNotes} open notes)` : ""}`}
         title={baseName(member)}
-        className={
-          "border-border bg-background/40 hover:bg-highlight flex w-full min-w-0 cursor-grab touch-none items-start gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors active:cursor-grabbing " +
-          (isDragging ? "relative z-10 shadow-lg" : "")
-        }
+        className={`bg-background/40 hover:bg-highlight desktop:flex-col desktop:gap-0 flex w-full min-w-0 cursor-grab touch-none desktop:text-center items-center justify-center gap-1.5 rounded-lg border-[3px] px-1.5 py-1 text-left text-xs leading-4 transition-colors active:cursor-grabbing ${SLOT_HEIGHT} ${
+          RANK_BORDER[levelRank(member.level)]
+        } relative ${isDragging ? "z-10 shadow-lg" : ""}`}
       >
-        {member.pokemon ? (
-          <PokemonAvatar pokemon={member.pokemon} size={40} shiny={member.shiny} />
-        ) : (
-          <span aria-hidden className="bg-highlight size-10 shrink-0 rounded-full" />
+        {openNotes > 0 && (
+          <span
+            aria-hidden
+            className="bg-gold text-on-gold absolute top-0.5 right-0.5 grid size-4 place-items-center rounded-full text-[10px] font-semibold"
+          >
+            {openNotes}
+          </span>
         )}
-        <span className="flex min-w-0 flex-col">
-          <span className="flex min-w-0 items-center gap-1">
-            <span className="truncate text-sm font-medium">{baseName(member)}</span>
+        {/* Badges in the card's top-left corner, shiny first: side by side below `desktop`,
+            stacked from `desktop`. */}
+        {(member.shiny || member.shadow || member.purified) && (
+          <span className="desktop:flex-col absolute top-0.5 left-0.5 flex gap-0.5">
+            {member.shiny && <StatusBadge icon="shiny" label="Shiny" />}
+            {(member.shadow || member.purified) && (
+              <StatusBadge
+                icon={member.shadow ? "shadow" : "purified"}
+                label={member.shadow ? "Shadow" : "Purified"}
+              />
+            )}
+          </span>
+        )}
+        {/* Below `desktop` a 48px picture sits left of left-aligned text, vertically centred; from
+            `desktop` a 64px one sits on top and the text is centred. PokemonAvatar fixes its size
+            inline, so each size is its own element (same image file). The picture's area reaches
+            the card's edges (negative margins undo the card's padding), so a background fills
+            everything behind the picture up to the name: the left column below `desktop`, the
+            top band from `desktop`. */}
+        <span
+          className={`desktop:-mx-1.5 desktop:-mt-1 desktop:mb-0 desktop:justify-center desktop:pt-1 desktop:pb-0.5 desktop:pl-0 desktop:pr-0 desktop:rounded-l-none desktop:rounded-t-[5px] -my-1 -ml-1.5 flex shrink-0 items-center self-stretch rounded-l-[5px] bg-[length:auto_100%] bg-center bg-no-repeat pr-1 pl-1.5 desktop:bg-cover ${
+            // On a background, a soft white glow around the Pokémon keeps it clear of the scene.
+            member.locationCard
+              ? "[&_img]:[filter:drop-shadow(0_0_3px_rgb(255_255_255/0.9))_drop-shadow(0_0_6px_rgb(255_255_255/0.6))]"
+              : ""
+          }`}
+          style={
+            member.locationCard
+              ? {
+                  backgroundImage: `url(${locationCardUrl(member.locationCard, 240)})`,
+                }
+              : undefined
+          }
+          title={member.locationCard ? locationCardLabel(member.locationCard) : undefined}
+        >
+          {[48, 64].map((size) => (
+            <span
+              key={size}
+              className={
+                size === 48 ? "desktop:hidden flex shrink-0" : "desktop:flex hidden shrink-0"
+              }
+            >
+              {member.pokemon ? (
+                <PokemonAvatar pokemon={member.pokemon} size={size} shiny={member.shiny} />
+              ) : (
+                <span
+                  aria-hidden
+                  className="bg-highlight rounded-full"
+                  style={{ width: size, height: size }}
+                />
+              )}
+            </span>
+          ))}
+        </span>
+        <span className="desktop:w-full desktop:flex-none desktop:items-center flex min-w-0 flex-1 flex-col items-start">
+          <span className="flex max-w-full min-w-0 items-center gap-1">
+            <span className="truncate text-sm leading-5 font-medium">{baseName(member)}</span>
             <TypeIcons pokemon={member} size={14} />
           </span>
-          <span className="flex flex-wrap gap-0.5">
-            <FlagBadges pokemon={member} flags={BATTLE_FLAGS} />
+          <span className="max-w-full truncate">
+            Lv{" "}
+            {member.level == null ? (
+              <Missing />
+            ) : (
+              <RankText rank={levelRank(member.level)}>{member.level}</RankText>
+            )}{" "}
+            · CP {member.cp == null ? <Missing /> : member.cp.toLocaleString("en")}
           </span>
-          {detailsSummary(member) && (
-            <span className="text-muted text-[11px] leading-snug break-words">
-              {detailsSummary(member)}
+          <span className="max-w-full truncate">
+            {percent == null ? (
+              <>
+                <Missing />%
+              </>
+            ) : (
+              <RankText rank={percentRank(percent)}>{percent}%</RankText>
+            )}{" "}
+            ·{" "}
+            {ivs.map((iv, i) => (
+              <span key={i}>
+                {i > 0 && (isRanked(ivs[i - 1]) || isRanked(iv) ? "/" : " / ")}
+                {iv == null ? <Missing /> : <RankText rank={ivRank(iv)}>{iv}</RankText>}
+              </span>
+            ))}
+          </span>
+          {[member.fastMove, member.chargedMove, member.chargedMove2].map((move, i) => (
+            <span key={i} className="flex max-w-full min-w-0 items-center gap-1">
+              {move && MOVE_TYPES[move] && <TypeBadge type={MOVE_TYPES[move]} size={14} />}
+              <span className="truncate">{move ? moveLabel(move) : <Missing />}</span>
             </span>
-          )}
+          ))}
         </span>
       </button>
     </li>
   );
+}
+
+/** Every slot, filled or empty, is the same height: six lines (beside the picture below
+ * `desktop`, under it from `desktop`). */
+const SLOT_HEIGHT = "h-[7.25rem] desktop:h-[11.25rem]";
+
+const RANK_TEXT: Record<Rank, string> = {
+  gold: "rank-text text-rank-gold",
+  purple: "rank-text text-rank-purple",
+  blue: "rank-text text-rank-blue",
+  orange: "rank-text text-rank-orange",
+  plain: "",
+};
+
+const RANK_BORDER: Record<Rank, string> = {
+  gold: "border-rank-gold",
+  purple: "border-rank-purple",
+  blue: "border-rank-blue",
+  orange: "border-rank-orange",
+  // A thin theme-colored line on the outer edge; the 3px border stays (transparent) so every slot
+  // is the same size.
+  plain: "border-transparent outline-1 -outline-offset-1 outline-border",
+};
+
+/** Colored IVs already have room around them (rank-text's padding), so their slashes need no spaces. */
+const isRanked = (iv: number | null) => ivRank(iv) !== "plain";
+
+function RankText({ rank, children }: { rank: Rank; children: ReactNode }) {
+  return <span className={RANK_TEXT[rank]}>{children}</span>;
+}
+
+/** A 20px game badge (shiny, shadow or purified) for the corner of the Pokémon's card. */
+function StatusBadge({ icon, label }: { icon: keyof typeof STATUS_ICONS; label: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- Cloudinary sizes it (src/lib/game-images.ts)
+    <img
+      src={gameImage(STATUS_ICONS[icon], { width: 20 })}
+      alt={label}
+      title={label}
+      width={20}
+      height={20}
+      className="size-5 object-contain"
+    />
+  );
+}
+
+function Missing() {
+  return <span className="text-muted">–</span>;
 }

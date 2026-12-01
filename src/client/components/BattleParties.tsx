@@ -5,12 +5,13 @@ import { Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { BattlePartiesQuery as BattlePartiesData } from "@/gql/graphql";
-import { BATTLE_RATINGS, needsWork, PARTY_MAX, RATING_INFO, type BattleRating } from "@/lib/battle";
+import { BATTLE_RATINGS, needsWork, PARTY_MAX, type BattleRating } from "@/lib/battle";
 import { POKEMON_TYPES, TYPE_INFO, typeSlug, type PokemonType } from "@/lib/pokemon-types";
 import { sortByPosition } from "@/lib/position";
 import { BattlePartiesQuery } from "../operations";
 import { BattlePartyDialog, partySummary, type PartyTarget } from "./BattlePartyDialog";
 import { NotesDialog } from "./Notes";
+import { RatingLetter } from "./RatingLetter";
 import { toView } from "./OwnedPokemon";
 import { TypeBadge } from "./PokemonBadges";
 import { TeamEmblem } from "./TeamChip";
@@ -30,30 +31,28 @@ function partyOf(account: Account, type: PokemonType): PartyTarget {
   };
 }
 
-export const ratingLabel = (rating: BattleRating | null) =>
-  rating ? RATING_INFO[rating].label : "Not rated";
+export const ratingLabel = (rating: BattleRating | null) => rating ?? "Not rated";
 
 /** "Fire party for Ash", the name tests and screen readers use for a party's button. */
 const partyName = (p: PartyTarget) => `${TYPE_INFO[p.type].label} party for ${p.account.name}`;
 
-/** "2 of 6 Pokémon, OK" */
+/** "2 of 6 Pokémon, S" */
 const partyDetails = (p: PartyTarget) =>
   `${p.members.length} of ${PARTY_MAX} Pokémon, ${ratingLabel(p.rating)}`;
 
-/** Colors for a party's rating; unrated parties use the surface with a dashed border. */
-export function ratingStyle(rating: BattleRating | null) {
-  if (!rating) return { className: "border-dashed border-border text-muted", style: {} };
-  const info = RATING_INFO[rating];
-  return {
-    className: "border-transparent",
-    style: { background: info.background, color: info.text },
-  };
-}
+/** A rating chip's or cell's border: solid when rated, dashed and muted when not. */
+export const ratingBorder = (rating: BattleRating | null) =>
+  rating ? "border-border" : "border-dashed border-border text-muted";
+
+/** A rating as shown in a chip: its colored letter, or "Not rated". */
+const ratingContent = (rating: BattleRating | null) =>
+  rating ? <RatingLetter rating={rating} className="text-sm" /> : "Not rated";
 
 /**
  * Battle Parties: for each account, its best attackers of each of the 18 types, rated by hand.
- * Wider screens show a heatmap of accounts against types; phones show one account's 18 parties.
- * Tapping a party opens its editor. "Needs Work Only" fades (grid) or hides (list) the rest.
+ * Wider screens show a heatmap of accounts against types, each cell the party's rank (S to D);
+ * phones show one account's 18 parties. Tapping a party opens its editor. "Needs Work Only" (C, D
+ * and unrated) fades (grid) or hides (list) the rest.
  */
 export function BattleParties() {
   const { data, loading, error } = useQuery(BattlePartiesQuery);
@@ -73,7 +72,9 @@ export function BattleParties() {
   const needingWork = allParties.filter((p) => needsWork(p.rating)).length;
 
   const notesButton = (account: Account) => {
-    const open = account.notes.filter((n) => n.tab === "BATTLE" && !n.done).length;
+    const open = account.notes.filter(
+      (n) => n.tab === "BATTLE" && !n.done && !n.ownedPokemonId,
+    ).length;
     return (
       <button
         type="button"
@@ -150,18 +151,14 @@ export function BattleParties() {
               Needs Work Only
             </button>
             <ul className="flex flex-wrap items-center gap-2 text-xs" aria-label="Ratings">
-              {[null, ...BATTLE_RATINGS].map((r) => {
-                const { className, style } = ratingStyle(r);
-                return (
-                  <li
-                    key={r ?? "none"}
-                    className={`rounded-full border px-2 py-0.5 font-medium ${className}`}
-                    style={style}
-                  >
-                    {ratingLabel(r)}
-                  </li>
-                );
-              })}
+              {[null, ...BATTLE_RATINGS].map((r) => (
+                <li
+                  key={r ?? "none"}
+                  className={`rounded-full border px-2 py-0.5 font-medium ${ratingBorder(r)}`}
+                >
+                  {ratingContent(r)}
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -193,7 +190,6 @@ export function BattleParties() {
                     </th>
                     {POKEMON_TYPES.map((type) => {
                       const party = partyOf(account, type);
-                      const { className, style } = ratingStyle(party.rating);
                       const faded = onlyNeedsWork && !needsWork(party.rating);
                       return (
                         <td key={type} className="px-0.5 py-1.5 text-center">
@@ -202,11 +198,12 @@ export function BattleParties() {
                             aria-label={partyName(party)}
                             title={`${partyName(party)}: ${partyDetails(party)}${party.members.length ? `\n${partySummary(party.members)}` : ""}`}
                             onClick={() => open(party)}
-                            className={`mx-auto grid size-10 place-items-center rounded-lg border text-sm font-semibold tabular-nums transition-opacity ${className} ${faded ? "opacity-25 hover:opacity-100" : ""}`}
-                            style={style}
+                            className={`hover:bg-highlight mx-auto grid size-10 place-items-center rounded-lg border text-sm font-semibold transition-opacity ${ratingBorder(party.rating)} ${faded ? "opacity-25 hover:opacity-100" : ""}`}
                           >
-                            {party.members.length > 0 ? (
-                              party.members.length
+                            {party.rating ? (
+                              <RatingLetter rating={party.rating} className="text-xl" />
+                            ) : party.members.length > 0 ? (
+                              <span aria-hidden>–</span>
                             ) : (
                               <Plus size={14} aria-hidden />
                             )}
@@ -255,7 +252,6 @@ export function BattleParties() {
                 {POKEMON_TYPES.map((type) => partyOf(selected, type))
                   .filter((p) => !onlyNeedsWork || needsWork(p.rating))
                   .map((party) => {
-                    const { className, style } = ratingStyle(party.rating);
                     return (
                       <li key={party.type}>
                         <button
@@ -271,10 +267,9 @@ export function BattleParties() {
                             {party.members.length > 0 ? partySummary(party.members) : "Empty"}
                           </span>
                           <span
-                            className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${className}`}
-                            style={style}
+                            className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${ratingBorder(party.rating)}`}
                           >
-                            {ratingLabel(party.rating)}
+                            {ratingContent(party.rating)}
                           </span>
                         </button>
                       </li>

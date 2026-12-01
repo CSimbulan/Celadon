@@ -21,7 +21,8 @@
     "codegen": "npm run schema:print && graphql-codegen",
     "dev:memory:pokemon": "tsx scripts/dev-memory.mts --live-pokemon",
     "stop": "tsx scripts/stop.mts",
-    "images:fix-names": "tsx scripts/cloudinary-strip-suffixes.mts"
+    "images:fix-names": "tsx scripts/cloudinary-strip-suffixes.mts",
+    "data:move-types": "tsx scripts/move-types.mts && prettier --write src/lib/move-types.ts"
   },
   "dependencies": {
     "@apollo/client": "^4.3.8",

@@ -4,6 +4,7 @@ import { OWNED_POKEMON_FLAGS, type OwnedPokemon } from "../../lib/owned-pokemon"
 import type { PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES, type PokemonType } from "../../lib/pokemon-types";
 import {
+  DEFAULT_NOTE_CATEGORY,
   NOTE_CATEGORIES,
   NOTE_PRIORITIES,
   NOTE_TABS,
@@ -262,7 +263,12 @@ const noteSchema = new Schema<NoteDoc>(
     tab: { type: String, enum: NOTE_TABS, required: true },
     text: { type: String, required: true },
     priority: { type: String, enum: NOTE_PRIORITIES, required: true, default: "NORMAL" },
-    category: { type: String, enum: NOTE_CATEGORIES, required: true, default: "OTHER" },
+    category: {
+      type: String,
+      enum: NOTE_CATEGORIES,
+      required: true,
+      default: DEFAULT_NOTE_CATEGORY,
+    },
     done: { type: Boolean, required: true, default: false },
     ownedPokemonId: { type: String, default: null, index: true },
   },
@@ -309,6 +315,7 @@ export const ownedPokemonSchema = new Schema<OwnedPokemon>(
     fastMove: { type: String, default: null },
     chargedMove: { type: String, default: null },
     chargedMove2: { type: String, default: null },
+    locationCard: { type: String, default: null },
   },
   { _id: false },
 );

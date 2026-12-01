@@ -24,6 +24,14 @@
   /* Gold: accents only (active tab, lucky friends); dark text on it, never white. */
   --color-gold: #d4af37;
   --color-on-gold: #2a1f00;
+  /* Battle ranks (src/lib/battle-rank.ts), best first. The one exception to the 4.5:1 text rule:
+     ranked text is bold with a 2px black outline (.rank-text), which carries the contrast. */
+  --color-rank-gold: #d4af37;
+  --color-rank-purple: #c084fc;
+  --color-rank-blue: #60a5fa;
+  --color-rank-orange: #f97316;
+  /* `desktop:`: where the battle type pages fit two account cards (27rem each) side by side. */
+  --breakpoint-desktop: 57.75rem;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
@@ -185,6 +193,27 @@ select.white-options option {
   }
 }
 
+/* Note category dropdowns: a white list whose options each wear their category's colors (set as
+   --option-bg / --option-text on each <option>). Kept after the rules above so these win. */
+select.category-options option {
+  background-color: var(--option-bg);
+  color: var(--option-text);
+}
+@supports (appearance: base-select) {
+  select.category-options option {
+    margin-block: 2px;
+  }
+  select.category-options option:hover,
+  select.category-options option:focus-visible {
+    background-color: var(--option-bg);
+    outline: 2px solid var(--foreground);
+    outline-offset: -2px;
+  }
+  select.category-options option::checkmark {
+    color: var(--option-text);
+  }
+}
+
 @layer base {
   /* Checkboxes drawn in theme colors (a native one is always white inside). Size comes from the
      element's classes (size-4). */
@@ -234,4 +263,15 @@ select.white-options option {
       background-color 600000s 0s,
       color 600000s 0s;
   }
+}
+
+/* Ranked text on battle cards: bold, with a 2px black outline drawn behind the letters. Half the
+   stroke sits outside each letter, so the padding keeps it inside the text's own box (a truncated
+   line, a border or an icon would clip it) and gives colored IVs room beside their slashes, which
+   have no spaces (see BattleTypeView). */
+@utility rank-text {
+  font-weight: 700;
+  -webkit-text-stroke: 2px #000;
+  paint-order: stroke fill;
+  padding-inline: 2px;
 }

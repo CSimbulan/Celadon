@@ -4,10 +4,11 @@ import { useMutation } from "@apollo/client/react";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { EllipsisVertical, Flag } from "lucide-react";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
 import { formatShortDate } from "@/lib/format-date";
 import {
+  DEFAULT_NOTE_CATEGORY,
   NOTE_CATEGORIES,
   NOTE_CATEGORY_INFO,
   NOTE_MAX,
@@ -23,6 +24,22 @@ import { Alert, button } from "./ui";
 
 type Note = NoteFieldsFragment;
 
+/** The categories as <option>s, each in its own colors (for a `category-options` select). */
+const categoryOptions = NOTE_CATEGORIES.map((c) => (
+  <option
+    key={c}
+    value={c}
+    style={
+      {
+        "--option-bg": NOTE_CATEGORY_INFO[c].background,
+        "--option-text": NOTE_CATEGORY_INFO[c].text,
+      } as CSSProperties
+    }
+  >
+    {NOTE_CATEGORY_INFO[c].label}
+  </option>
+));
+
 /** Whether a tab's page exists yet (so a note can link to it). */
 const tabReady = (tab: NoteTab) =>
   DASHBOARD_TABS.some((t) => t.href === NOTE_TAB_INFO[tab].href && t.ready);
@@ -32,6 +49,79 @@ const textareaClass =
 
 const selectClass =
   "border-border bg-field focus:border-brand-text focus:ring-brand/30 rounded-lg border px-2 py-1.5 text-sm outline-none focus:ring-2";
+
+/** A note being written: its text, whether it's high priority, and its category. */
+export type NoteDraft = { text: string; high: boolean; category: NoteCategory };
+
+export const emptyNoteDraft = (): NoteDraft => ({
+  text: "",
+  high: false,
+  category: DEFAULT_NOTE_CATEGORY,
+});
+
+/**
+ * The fields of a new note (text, High priority, Category), controlled by the caller. `action` sits
+ * at the end of the options row (AddNoteForm's Add Note button).
+ */
+export function NoteDraftFields({
+  id,
+  draft,
+  onChange,
+  problem,
+  action,
+}: {
+  id: string;
+  draft: NoteDraft;
+  onChange: (next: NoteDraft) => void;
+  problem?: string | null;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="text-sm font-medium">
+        New Note
+      </label>
+      <textarea
+        id={id}
+        value={draft.text}
+        onChange={(e) => onChange({ ...draft, text: e.target.value })}
+        rows={3}
+        maxLength={NOTE_MAX}
+        placeholder="e.g. Work on this account first"
+        className={textareaClass}
+      />
+      {problem && <Alert tone="error">{problem}</Alert>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={draft.high}
+              onChange={(e) => onChange({ ...draft, high: e.target.checked })}
+              className="size-4"
+            />
+            High priority
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            Category
+            <select
+              value={draft.category}
+              onChange={(e) => onChange({ ...draft, category: e.target.value as NoteCategory })}
+              style={{
+                background: NOTE_CATEGORY_INFO[draft.category].background,
+                color: NOTE_CATEGORY_INFO[draft.category].text,
+              }}
+              className={`white-options category-options ${selectClass} min-w-16`}
+            >
+              {categoryOptions}
+            </select>
+          </label>
+        </div>
+        {action}
+      </div>
+    </div>
+  );
+}
 
 /** A form to write a new note on `accountId` for `tab`, or on one Pokémon if `ownedPokemonId` is
  * given. */
@@ -44,96 +134,56 @@ export function AddNoteForm({
   tab: NoteTab;
   ownedPokemonId?: string;
 }) {
-  const [text, setText] = useState("");
-  const [high, setHigh] = useState(false);
-  const [category, setCategory] = useState<NoteCategory>("OTHER");
+  const [draft, setDraft] = useState(emptyNoteDraft);
   const [problem, setProblem] = useState<string | null>(null);
   const [create, { loading }] = useMutation(CreateNoteMutation);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const parsed = noteTextSchema.safeParse(text);
+    const parsed = noteTextSchema.safeParse(draft.text);
     if (!parsed.success) {
       setProblem(parsed.error.issues[0]?.message ?? "Check the note");
       return;
     }
     setProblem(null);
-    const priority = high ? "HIGH" : "NORMAL";
+    const sent = draft;
     // Clear straight away, so the next note can be typed while this one saves (clearing after
-    // the save would wipe it). If the save fails, the text comes back unless something new was
-    // typed meanwhile.
-    setText("");
-    setHigh(false);
+    // the save would wipe it). If the save fails, the note comes back unless something new was
+    // typed meanwhile. The category stays, for writing several of the same kind.
+    setDraft((d) => ({ ...d, text: "", high: false }));
     try {
       await create({
         variables: {
           accountId,
           tab,
           text: parsed.data,
-          priority,
-          category,
+          priority: sent.high ? "HIGH" : "NORMAL",
+          category: sent.category,
           ownedPokemonId: ownedPokemonId ?? null,
         },
       });
     } catch (err) {
-      setText((current) => current || text);
-      setHigh((current) => current || priority === "HIGH");
+      setDraft((current) => (current.text ? current : sent));
       setProblem((err as Error).message);
     }
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-2">
-      <label htmlFor={`note-${accountId}-${tab}`} className="text-sm font-medium">
-        New Note
-      </label>
-      <textarea
+    <form onSubmit={submit} noValidate>
+      <NoteDraftFields
         id={`note-${accountId}-${tab}`}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
+        draft={draft}
+        onChange={(next) => {
+          setDraft(next);
           if (problem) setProblem(null);
         }}
-        rows={3}
-        maxLength={NOTE_MAX}
-        placeholder="e.g. Work on this account first"
-        className={textareaClass}
+        problem={problem}
+        action={
+          <button type="submit" className={button.save} disabled={loading}>
+            Add Note
+          </button>
+        }
       />
-      {problem && <Alert tone="error">{problem}</Alert>}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={high}
-              onChange={(e) => setHigh(e.target.checked)}
-              className="size-4"
-            />
-            High priority
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            Category
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value as NoteCategory)}
-              style={{
-                background: NOTE_CATEGORY_INFO[category].background,
-                color: NOTE_CATEGORY_INFO[category].text,
-              }}
-              className={`white-options ${selectClass}`}
-            >
-              {NOTE_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {NOTE_CATEGORY_INFO[c].label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <button type="submit" className={button.save} disabled={loading}>
-          Add Note
-        </button>
-      </div>
     </form>
   );
 }
@@ -264,13 +314,9 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
               background: NOTE_CATEGORY_INFO[note.category].background,
               color: NOTE_CATEGORY_INFO[note.category].text,
             }}
-            className="white-options rounded-full border-transparent px-2 py-0.5 text-xs font-medium"
+            className="white-options category-options min-w-10 rounded-full border-transparent px-2 py-0.5 text-xs font-medium"
           >
-            {NOTE_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {NOTE_CATEGORY_INFO[c].label}
-              </option>
-            ))}
+            {categoryOptions}
           </select>
           {high && (
             <span className="inline-flex items-center gap-1 font-semibold text-danger-text">
@@ -361,7 +407,8 @@ export function NotesDialog({
   tab: NoteTab;
   onClose: () => void;
 }) {
-  const notes = account?.notes.filter((n) => n.tab === tab) ?? [];
+  // The account's own notes: ones on a single Pokémon belong to that Pokémon.
+  const notes = account?.notes.filter((n) => n.tab === tab && !n.ownedPokemonId) ?? [];
   return (
     <Dialog
       open={!!account}

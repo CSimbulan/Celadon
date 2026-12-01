@@ -4,7 +4,7 @@ import { useMutation } from "@apollo/client/react";
 import { ArrowDown, ArrowUp, ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
-import { BATTLE_RATINGS, PARTY_MAX, RATING_INFO, type BattleRating } from "@/lib/battle";
+import { BATTLE_RATINGS, PARTY_MAX, type BattleRating } from "@/lib/battle";
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
 import { TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
 import { SetBattlePartyMutation } from "../operations";
@@ -21,6 +21,7 @@ import {
 } from "./OwnedPokemon";
 import { detailsProblem, OwnedPokemonDetails } from "./OwnedPokemonDetails";
 import { PokemonPicker } from "./PokemonPicker";
+import { RatingLetter } from "./RatingLetter";
 import { Alert, button } from "./ui";
 
 export type PartyTarget = {
@@ -82,7 +83,7 @@ const withKey = (m: OwnedPokemonView): Member => ({ ...m, key: String(nextKey++)
 
 const RATING_CHOICES: { value: BattleRating | null; label: string }[] = [
   { value: null, label: "Not Rated" },
-  ...BATTLE_RATINGS.map((r) => ({ value: r, label: RATING_INFO[r].label })),
+  ...BATTLE_RATINGS.map((r) => ({ value: r, label: r })),
 ];
 
 function PartyEditor({
@@ -110,6 +111,8 @@ function PartyEditor({
   const [save, { loading }] = useMutation(SetBattlePartyMutation);
   const full = members.length >= PARTY_MAX;
   const typeLabel = TYPE_INFO[target.type].label;
+  // Notes on one Pokémon live in that Pokémon's details, not with the account's.
+  const accountNotes = target.notes.filter((n) => !n.ownedPokemonId);
 
   const replace = (i: number, next: Member) =>
     setMembers((ms) => ms.map((m, j) => (j === i ? next : m)));
@@ -156,16 +159,16 @@ function PartyEditor({
         <legend className="mb-2 text-sm font-medium">Rating</legend>
         <div className="flex flex-wrap gap-2">
           {RATING_CHOICES.map((choice) => {
-            const info = choice.value ? RATING_INFO[choice.value] : null;
             const checked = rating === choice.value;
             return (
               <label
                 key={choice.label}
                 className={
-                  "has-focus-visible:outline-foreground cursor-pointer rounded-full border px-3 py-1.5 text-sm font-medium has-focus-visible:outline-2 " +
-                  (checked ? "border-foreground/50" : "border-border text-muted")
+                  "has-focus-visible:outline-foreground cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium has-focus-visible:outline-2 " +
+                  (checked
+                    ? "border-blue-text/60 bg-celadon-blue text-on-blue"
+                    : "border-border text-muted")
                 }
-                style={checked && info ? { background: info.background, color: info.text } : {}}
               >
                 <input
                   type="radio"
@@ -174,7 +177,11 @@ function PartyEditor({
                   checked={checked}
                   onChange={() => setRating(choice.value)}
                 />
-                {choice.label}
+                {choice.value ? (
+                  <RatingLetter rating={choice.value} className="text-base" />
+                ) : (
+                  choice.label
+                )}
               </label>
             );
           })}
@@ -299,9 +306,9 @@ function PartyEditor({
           Notes
         </h3>
         <AddNoteForm accountId={target.account.id} tab="BATTLE" />
-        {target.notes.length > 0 ? (
+        {accountNotes.length > 0 ? (
           <ul className="flex flex-col gap-2" aria-label="Notes">
-            {target.notes.map((note) => (
+            {accountNotes.map((note) => (
               <NoteItem key={note.id} note={note} />
             ))}
           </ul>

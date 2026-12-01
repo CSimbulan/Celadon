@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import { isLevel } from "./cp";
+import { isLocationCard } from "./location-cards";
 
 /** The tags a Pokémon can have, in the order they're shown. */
 export const OWNED_POKEMON_FLAGS = [
@@ -62,6 +63,8 @@ export type PokemonDetails = {
   fastMove: string | null;
   chargedMove: string | null;
   chargedMove2: string | null;
+  /** Its special background, by file name (src/lib/location-cards.ts). */
+  locationCard: string | null;
 };
 
 export const DETAIL_FIELDS = [
@@ -73,6 +76,7 @@ export const DETAIL_FIELDS = [
   "fastMove",
   "chargedMove",
   "chargedMove2",
+  "locationCard",
 ] as const satisfies readonly (keyof PokemonDetails)[];
 
 export const NO_DETAILS: PokemonDetails = {
@@ -84,6 +88,7 @@ export const NO_DETAILS: PokemonDetails = {
   fastMove: null,
   chargedMove: null,
   chargedMove2: null,
+  locationCard: null,
 };
 
 export const IV_MAX = 15;
@@ -185,6 +190,11 @@ export const detailsShape = {
   fastMove: move,
   chargedMove: move,
   chargedMove2: move,
+  locationCard: z
+    .string()
+    .refine(isLocationCard, "Pick a background from the list")
+    .nullable()
+    .default(null),
 };
 
 export const ownedPokemonSchema = z

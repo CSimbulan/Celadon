@@ -7,22 +7,17 @@ import { ownedPokemonSchema } from "./owned-pokemon";
 
 export const PARTY_MAX = 6;
 
-export const BATTLE_RATINGS = ["NEEDS_WORK", "OK", "STRONG"] as const;
+/** Party ranks, best first, shown as letters in the rank colors (RatingLetter). */
+export const BATTLE_RATINGS = ["S", "A", "B", "C", "D"] as const;
 export type BattleRating = (typeof BATTLE_RATINGS)[number];
 
-/** Heatmap colors. Each text color keeps 4.5:1 on its background (tested). */
-export const RATING_INFO: Record<
-  BattleRating,
-  { label: string; background: string; text: string }
-> = {
-  NEEDS_WORK: { label: "Needs Work", background: "#f2b8b5", text: "#4a1010" },
-  OK: { label: "OK", background: "#d4af37", text: "#2a1f00" },
-  STRONG: { label: "Strong", background: "#2c6e5a", text: "#ffffff" },
-};
+/** A saved rating, or null for none or one from before the ranks (Strong, OK, Needs Work). */
+export const ratingOf = (value: unknown): BattleRating | null =>
+  (BATTLE_RATINGS as readonly unknown[]).includes(value) ? (value as BattleRating) : null;
 
-/** A party that still needs attention: rated Needs Work, or not rated yet. */
+/** A party that still needs attention: rated C or D, or not rated yet. */
 export const needsWork = (rating: BattleRating | null | undefined) =>
-  rating == null || rating === "NEEDS_WORK";
+  rating == null || rating === "C" || rating === "D";
 
 export const battlePartySchema = z.object({
   members: z.array(ownedPokemonSchema).max(PARTY_MAX, `A party has at most ${PARTY_MAX} Pokémon`),

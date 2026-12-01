@@ -4,11 +4,12 @@ import { useMutation } from "@apollo/client/react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
 import type { BattleRating } from "@/lib/battle";
+import { noteTextSchema } from "@/lib/notes";
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
 import { TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
-import { SetBattlePartyMutation } from "../operations";
+import { CreateNoteMutation, SetBattlePartyMutation } from "../operations";
 import { Dialog } from "./Dialog";
-import { AddNoteForm, NoteItem } from "./Notes";
+import { AddNoteForm, emptyNoteDraft, NoteDraftFields, NoteItem } from "./Notes";
 import {
   baseName,
   FlagToggles,
@@ -19,6 +20,9 @@ import {
 import { detailsProblem, OwnedPokemonDetails } from "./OwnedPokemonDetails";
 import { PokemonPicker } from "./PokemonPicker";
 import { Alert, button } from "./ui";
+
+/** Battle's tags plus Shiny, which here only changes the picture. */
+const DETAIL_FLAGS = ["shiny", ...BATTLE_FLAGS] as const;
 
 export type PokemonDetailsTarget = {
   account: { id: string; name: string };
@@ -93,7 +97,13 @@ function PokemonEditor({
     pokemon && !pokemon.id ? { ...pokemon, id: crypto.randomUUID() } : pokemon,
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const [allTypes, setAllTypes] = useState(false);
+  // A note written while adding a new Pokémon, created once the Pokémon is saved.
+  const [note, setNote] = useState(emptyNoteDraft);
+  // Set once a new Pokémon is in the party, so retrying a failed note doesn't add it twice.
+  const [added, setAdded] = useState(false);
   const [save, { loading }] = useMutation(SetBattlePartyMutation);
+  const [createNote, { loading: creatingNote }] = useMutation(CreateNoteMutation);
 
   function saveMembers(members: OwnedPokemonView[]) {
     return save({
@@ -116,7 +126,7 @@ function PokemonEditor({
   }, []);
 
   async function onSave() {
-    if (loading) return;
+    if (loading || creatingNote) return;
     setProblem(null);
     if (!draft) {
       setProblem("Pick a Pokémon first");
@@ -127,15 +137,41 @@ function PokemonEditor({
       setProblem(issue);
       return;
     }
+    const noteText = note.text.trim() ? noteTextSchema.safeParse(note.text) : null;
+    if (noteText && !noteText.success) {
+      setProblem(`Note: ${noteText.error.issues[0]?.message}`);
+      return;
+    }
     const members = pokemon
       ? target.members.map((m, i) => (i === target.index ? draft : m))
       : [...target.members, draft];
     try {
-      await saveMembers(members);
-      onClose();
+      if (!added) {
+        await saveMembers(members);
+        if (!pokemon) setAdded(true);
+      }
     } catch (err) {
       setProblem(`Couldn't save: ${(err as Error).message}`);
+      return;
     }
+    if (!pokemon && noteText?.success && draft.id) {
+      try {
+        await createNote({
+          variables: {
+            accountId: target.account.id,
+            tab: "BATTLE",
+            text: noteText.data,
+            priority: note.high ? "HIGH" : "NORMAL",
+            category: note.category,
+            ownedPokemonId: draft.id,
+          },
+        });
+      } catch (err) {
+        setProblem(`Added the Pokémon, but couldn't save the note: ${(err as Error).message}`);
+        return;
+      }
+    }
+    onClose();
   }
 
   useEffect(() => {
@@ -146,30 +182,51 @@ function PokemonEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      {!pokemon && (
-        <PokemonPicker
-          label="Pokémon"
-          value={draft?.pokemon ?? null}
-          type={target.type}
-          placeholder={`Search ${TYPE_INFO[target.type].label} Pokémon`}
-          autoFocus
-          onChange={(picked) =>
-            setDraft(
-              picked
-                ? { ...ownedPokemon(picked.id), id: crypto.randomUUID(), pokemon: picked }
-                : null,
-            )
-          }
-        />
+      {!pokemon && !added && (
+        <div className="flex flex-col gap-2">
+          <PokemonPicker
+            label="Pokémon"
+            value={draft?.pokemon ?? null}
+            type={allTypes ? undefined : target.type}
+            placeholder={
+              allTypes ? "Search every type" : `Search ${TYPE_INFO[target.type].label} Pokémon`
+            }
+            autoFocus
+            onChange={(picked) =>
+              setDraft(
+                picked
+                  ? { ...ownedPokemon(picked.id), id: crypto.randomUUID(), pokemon: picked }
+                  : null,
+              )
+            }
+          />
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={allTypes}
+              onChange={(e) => setAllTypes(e.target.checked)}
+            />
+            Show all types
+          </label>
+        </div>
       )}
       {draft && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <OwnedPokemonLabel pokemon={draft} />
-            <FlagToggles pokemon={draft} flags={BATTLE_FLAGS} onChange={setDraft} />
+            <FlagToggles pokemon={draft} flags={DETAIL_FLAGS} onChange={setDraft} />
           </div>
           <OwnedPokemonDetails pokemon={draft} onChange={setDraft} />
         </>
+      )}
+      {!pokemon && draft && (
+        <section className="flex flex-col gap-3" aria-labelledby="pokemon-notes-heading">
+          <h3 id="pokemon-notes-heading" className="text-sm font-medium">
+            Notes
+          </h3>
+          <NoteDraftFields id="new-pokemon-note" draft={note} onChange={setNote} />
+          <p className="text-muted text-xs">Saved with the Pokémon.</p>
+        </section>
       )}
       {problem && <Alert tone="error">{problem}</Alert>}
 

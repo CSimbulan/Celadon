@@ -59,11 +59,8 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   );
 
   // The radio itself is hidden inside its pill; people click the pill.
-  await dialog
-    .locator("label")
-    .filter({ hasText: /^Strong$/ })
-    .click();
-  await expect(dialog.getByRole("radio", { name: "Strong" })).toBeChecked();
+  await dialog.locator("label").filter({ hasText: /^S$/ }).click();
+  await expect(dialog.getByRole("radio", { name: "S", exact: true })).toBeChecked();
 
   // Details: CP is worked out from the level and IVs; a bad IV stops the save.
   await dialog.getByRole("button", { name: "Details for Charizard" }).click();
@@ -77,10 +74,10 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   ).toBeVisible();
   await dialog.getByLabel("Attack IV").fill("15");
   await expect(dialog.getByLabel("CP")).toHaveValue("2,889");
-  await dialog.getByLabel("Fast Move").selectOption({ label: "Fire Spin" });
-  await dialog
-    .getByLabel("Charged Move", { exact: true })
-    .selectOption({ label: "Blast Burn (Elite)" });
+  await dialog.getByLabel("Fast Move").click();
+  await page.getByRole("option", { name: "Fire Spin" }).click();
+  await dialog.getByLabel("Charged Move", { exact: true }).click();
+  await page.getByRole("option", { name: "Blast Burn (Elite)" }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("35 of 36 parties need work")).toBeVisible();
@@ -89,7 +86,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await page.reload();
   await expect(page.getByText("35 of 36 parties need work")).toBeVisible();
   await page.getByRole("button", { name: "Fire party for Ash", exact: true }).click();
-  await expect(dialog.getByRole("radio", { name: "Strong" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "S", exact: true })).toBeChecked();
   await expect(
     dialog
       .getByRole("listitem")
@@ -98,7 +95,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   ).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
-  // "Needs Work Only" hides the strong party from the phone list (the grid fades it instead).
+  // "Needs Work Only" hides the S-ranked party from the phone list (the grid fades it instead).
   await page.getByRole("button", { name: "Needs Work Only" }).click();
   if (isMobile)
     await expect(page.getByRole("button", { name: "Fire party for Ash", exact: true })).toHaveCount(
@@ -114,9 +111,8 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await expect(page).toHaveURL(/\/battle\/fire$/);
   await expect(page.getByRole("heading", { name: "Fire Parties" })).toBeVisible();
   const ashCard = page.getByRole("listitem", { name: "Ash", exact: true });
-  await expect(ashCard).toContainText("Strong");
   await expect(ashCard.getByRole("listitem")).toHaveText([
-    /Charizard\s*Mega\s*Lv 40 · CP 2,889 · 15\/15\/15 · Fire Spin · Blast Burn/,
+    /Charizard\s*Lv 40 · CP 2,889\s*100% · 15\/15\/15\s*Fire Spin\s*Blast Burn\s*–/,
     "Empty",
     "Empty",
     "Empty",
@@ -124,7 +120,6 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
     "Empty",
   ]);
   const mistyCard = page.getByRole("listitem", { name: "Misty", exact: true });
-  await expect(mistyCard).toContainText("Not rated");
   await expect(mistyCard.getByRole("listitem", { name: "Empty slot" })).toHaveCount(6);
   // Edit Party opens the editor on this page.
   await mistyCard.getByRole("button", { name: "Edit Fire party for Misty" }).click();

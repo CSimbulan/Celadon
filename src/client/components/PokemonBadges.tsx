@@ -67,6 +67,8 @@ export function PokemonAvatar({
         height={size}
         loading="lazy"
         className="shrink-0 object-contain"
+        // Fixed in CSS too: the base styles' `height: auto` would let a tall image grow past `size`.
+        style={{ width: size, height: size }}
         onError={() => setFailed(true)}
       />
     );

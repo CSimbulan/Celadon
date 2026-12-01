@@ -2,10 +2,11 @@ import SchemaBuilder from "@pothos/core";
 import { lexicographicSortSchema } from "graphql";
 import { Types } from "mongoose";
 import { z } from "zod";
-import { BATTLE_RATINGS, battlePartySchema } from "../../lib/battle";
+import { BATTLE_RATINGS, battlePartySchema, ratingOf } from "../../lib/battle";
 import { ACCOUNT_DEFAULTS, accountPatchSchema, newAccountSchema } from "../../lib/accounts";
 import {
   compareNotes,
+  DEFAULT_NOTE_CATEGORY,
   NOTE_CATEGORIES,
   NOTE_PRIORITIES,
   NOTE_TABS,
@@ -238,7 +239,7 @@ function buildSchema() {
   const PokemonTypeEnum = builder.enumType("PokemonType", { values: POKEMON_TYPES });
   const PokemonRef = builder.objectRef<PokemonEntry>("Pokemon");
   const BattleRatingEnum = builder.enumType("BattleRating", {
-    description: "The owner's own rating of a battle party.",
+    description: "The owner's own rank for a battle party, S (best) to D.",
     values: BATTLE_RATINGS,
   });
   const OwnedPokemonRef = builder.objectRef<OwnedPokemon>("OwnedPokemon");
@@ -343,6 +344,11 @@ function buildSchema() {
       fastMove: t.string({ nullable: true, resolve: (p) => p.fastMove ?? null }),
       chargedMove: t.string({ nullable: true, resolve: (p) => p.chargedMove ?? null }),
       chargedMove2: t.string({ nullable: true, resolve: (p) => p.chargedMove2 ?? null }),
+      locationCard: t.string({
+        nullable: true,
+        description: 'Its special background\'s file name ("lc_GoFest2024_madrid"), or null.',
+        resolve: (p) => p.locationCard ?? null,
+      }),
       pokemon: t.field({
         type: PokemonRef,
         nullable: true,
@@ -357,7 +363,12 @@ function buildSchema() {
     fields: (t) => ({
       id: t.id({ resolve: (p) => `${p.accountId.toString()}:${p.type}` }),
       type: t.field({ type: PokemonTypeEnum, resolve: (p) => p.type }),
-      rating: t.field({ type: BattleRatingEnum, nullable: true, resolve: (p) => p.rating }),
+      rating: t.field({
+        type: BattleRatingEnum,
+        nullable: true,
+        // Ratings saved before the S–D ranks read as not rated until the party is saved again.
+        resolve: (p) => ratingOf(p.rating),
+      }),
       members: t.field({ type: [OwnedPokemonRef], resolve: (p) => p.members }),
       updatedAt: t.string({ resolve: (p) => iso(p.updatedAt) }),
     }),
@@ -589,6 +600,9 @@ function buildSchema() {
       fastMove: t.string({ description: 'A move id ("FIRE_SPIN_FAST"), or free text.' }),
       chargedMove: t.string(),
       chargedMove2: t.string({ description: "The second charged move, once unlocked." }),
+      locationCard: t.string({
+        description: "A background from src/lib/location-cards.ts, by file name.",
+      }),
     }),
   });
 
@@ -1055,7 +1069,7 @@ function buildSchema() {
             tab: args.tab,
             text: parse(noteTextSchema, args.text),
             priority: (args.priority ?? "NORMAL") as NotePriority,
-            category: (args.category ?? "OTHER") as NoteCategory,
+            category: (args.category ?? DEFAULT_NOTE_CATEGORY) as NoteCategory,
             ownedPokemonId: args.ownedPokemonId ?? null,
           });
           forget(ctx, account._id);

@@ -10,6 +10,9 @@ import {
 } from "../../lib/pokemon";
 import { parseGameType, type PokemonType } from "../../lib/pokemon-types";
 
+/** One move swap when a Pokémon changes form ("Iron Head becomes Behemoth Blade"). */
+type MoveSwap = { existingMoves?: string[]; replacementMoves?: string[] };
+
 type ApiVariant = {
   templateId?: string;
   form?: string;
@@ -25,6 +28,10 @@ type ApiVariant = {
       eliteQuickMove?: string[];
       eliteCinematicMove?: string[];
       shadow?: { shadowChargeMove?: string; purifiedChargeMove?: string };
+      formChange?: {
+        availableForm?: string[];
+        moveReassignment?: Partial<Record<"quickMoves" | "cinematicMoves", MoveSwap[]>>;
+      }[];
     };
     formSettings?: { forms?: { form?: string; isCostume?: boolean }[] };
     assetData?: { fileNames?: string[] };
@@ -84,6 +91,40 @@ function detailsOf(variant: ApiVariant, fallback?: Details): Details {
   };
 }
 
+type MoveLists = { fast: string[]; charged: string[] };
+
+/**
+ * Moves that come only through form changes, which the game data lists in `formChange` rules
+ * rather than in the move lists: Zacian's Crowned Sword gets Behemoth Blade (from Iron Head),
+ * Kyurem Black gets Freeze Shock, Necrozma Dusk Mane gets Sunsteel Strike. Returns, by form id,
+ * the moves each form can know: the ones its own rules swap out, and the ones other forms' rules
+ * swap in when changing to it.
+ */
+function formChangeMoves(variants: { id: string; variant: ApiVariant }[]): Map<string, MoveLists> {
+  const byForm = new Map<string, MoveLists>();
+  const add = (form: string, kind: keyof MoveLists, moves: string[]) => {
+    const lists = byForm.get(form) ?? { fast: [], charged: [] };
+    lists[kind].push(...moves);
+    byForm.set(form, lists);
+  };
+  for (const { id, variant } of variants) {
+    for (const change of variant.data?.pokemonSettings?.formChange ?? []) {
+      for (const [key, kind] of [
+        ["quickMoves", "fast"],
+        ["cinematicMoves", "charged"],
+      ] as const) {
+        for (const swap of change.moveReassignment?.[key] ?? []) {
+          add(id, kind, strings(swap.existingMoves));
+          for (const target of strings(change.availableForm)) {
+            add(target, kind, strings(swap.replacementMoves));
+          }
+        }
+      }
+    }
+  }
+  return byForm;
+}
+
 function iconsOf(variant: ApiVariant) {
   const [icon = null, shinyIcon = null] = variant.data?.assetData?.fileNames ?? [];
   return { icon, shinyIcon };
@@ -105,6 +146,7 @@ export function parsePokemonList(list: unknown): PokemonEntry[] {
     );
     const name = speciesName(species);
     const baseDetails = detailsOf(raw);
+    const first = entries.length;
 
     entries.push({
       id: species,
@@ -139,6 +181,20 @@ export function parsePokemonList(list: unknown): PokemonEntry[] {
         ...iconsOf(variant),
         ...detailsOf(variant, baseDetails),
       });
+    }
+
+    const extra = formChangeMoves([
+      { id: species, variant: raw },
+      ...(raw.forms ?? []).map((variant) => ({
+        id: variant.form ?? variant.data?.pokemonSettings?.form ?? "",
+        variant,
+      })),
+    ]);
+    for (const entry of entries.slice(first)) {
+      const moves = extra.get(entry.id);
+      if (!moves) continue;
+      entry.fastMoves = [...new Set([...entry.fastMoves, ...moves.fast])];
+      entry.chargedMoves = [...new Set([...entry.chargedMoves, ...moves.charged])];
     }
   }
   return entries;

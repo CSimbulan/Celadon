@@ -19,35 +19,52 @@ export const NOTE_TAB_INFO: Record<NoteTab, { label: string; href: string }> = {
 export const NOTE_PRIORITIES = ["HIGH", "NORMAL"] as const;
 export type NotePriority = (typeof NOTE_PRIORITIES)[number];
 
-/** What kind of action a note is about, so the dashboard can group notes by category. */
+/**
+ * What kind of action a note is about, so the dashboard can group notes by category. NONE (blank,
+ * white) is the default for new notes.
+ */
 export const NOTE_CATEGORIES = [
+  "NONE",
   "TRADE",
   "POWER_UP",
   "MEDAL",
   "TRADE_TO_MAIN",
   "TRADE_TO_ALT",
   "SPECIAL_RESEARCH",
+  "NEEDS_TM",
+  "NEEDS_ELITE_TM",
+  "EVOLVE_COMMUNITY_DAY",
   "OTHER",
 ] as const;
 export type NoteCategory = (typeof NOTE_CATEGORIES)[number];
 
+export const DEFAULT_NOTE_CATEGORY: NoteCategory = "NONE";
+
 const CATEGORY_LABELS: Record<NoteCategory, string> = {
+  NONE: "",
   TRADE: "Trade",
   POWER_UP: "Power Up",
   MEDAL: "Medal",
   TRADE_TO_MAIN: "Trade to Main",
   TRADE_TO_ALT: "Trade to Alt",
   SPECIAL_RESEARCH: "Special Research",
+  NEEDS_TM: "Needs TM",
+  NEEDS_ELITE_TM: "Needs Elite TM",
+  EVOLVE_COMMUNITY_DAY: "Evolve Community Day",
   OTHER: "Other",
 };
 
 const CATEGORY_COLORS: Record<NoteCategory, string> = {
+  NONE: "#ffffff",
   TRADE: "#2563eb",
   POWER_UP: "#f59e0b",
   MEDAL: "#d4af37",
   TRADE_TO_MAIN: "#16a34a",
   TRADE_TO_ALT: "#0891b2",
   SPECIAL_RESEARCH: "#7c3aed",
+  NEEDS_TM: "#ea580c",
+  NEEDS_ELITE_TM: "#c026d3",
+  EVOLVE_COMMUNITY_DAY: "#be123c",
   OTHER: "#6b7280",
 };
 

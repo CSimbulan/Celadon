@@ -15,7 +15,7 @@ export function AppShell({ user, children }: { user: SignedInUser; children: Rea
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-border bg-surface sticky top-0 z-10 border-b">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4">
+        <div className="flex h-14 w-full items-center gap-3 px-4 sm:px-6">
           <Link href="/accounts" className="flex shrink-0 items-center gap-2 font-semibold">
             <LogoMark size={28} />
             <span className="hidden sm:inline">Celadon</span>
@@ -27,7 +27,7 @@ export function AppShell({ user, children }: { user: SignedInUser; children: Rea
         </div>
         {!user.verified && <ConfirmEmailBanner email={user.email} />}
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+      <main className="w-full flex-1 px-4 py-6 sm:px-6">
         <Providers userId={user.id}>{children}</Providers>
       </main>
     </div>

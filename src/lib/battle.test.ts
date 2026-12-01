@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { battlePartySchema, BATTLE_RATINGS, needsWork, RATING_INFO } from "./battle";
-import { contrastRatio } from "./contrast";
+import { battlePartySchema, needsWork, ratingOf } from "./battle";
 import { flagsOf, ownedKey, ownedPokemon, ownedPokemonSchema, setFlag } from "./owned-pokemon";
 
 describe("owned Pokémon", () => {
@@ -51,23 +50,32 @@ describe("owned Pokémon", () => {
 });
 
 describe("battle parties", () => {
-  it.each(BATTLE_RATINGS)("%s keeps its text at 4.5:1 or more", (rating) => {
-    const { background, text } = RATING_INFO[rating];
-    expect(contrastRatio(background, text)).toBeGreaterThanOrEqual(4.5);
+  it("counts unrated, C and D parties as needing work", () => {
+    expect([null, "S", "A", "B", "C", "D"].map((r) => needsWork(r as never))).toEqual([
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+    ]);
   });
 
-  it("counts unrated and Needs Work parties as needing work", () => {
-    expect([null, "NEEDS_WORK", "OK", "STRONG"].map((r) => needsWork(r as never))).toEqual([
-      true,
-      true,
-      false,
-      false,
+  it("reads ratings from before the ranks as not rated", () => {
+    expect(["S", "D", "STRONG", "OK", "NEEDS_WORK", null].map(ratingOf)).toEqual([
+      "S",
+      "D",
+      null,
+      null,
+      null,
+      null,
     ]);
   });
 
   it("holds at most six Pokémon", () => {
     const six = Array.from({ length: 6 }, () => ({ pokemonId: "CHARMANDER" }));
-    expect(battlePartySchema.safeParse({ members: six, rating: "OK" }).success).toBe(true);
+    expect(battlePartySchema.safeParse({ members: six, rating: "B" }).success).toBe(true);
+    expect(battlePartySchema.safeParse({ members: six, rating: "OK" }).success).toBe(false);
     expect(
       battlePartySchema.safeParse({ members: [...six, { pokemonId: "HO_OH" }], rating: null })
         .success,

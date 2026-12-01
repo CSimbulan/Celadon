@@ -19,7 +19,19 @@ const BASE = "https://res.cloudinary.com/dqhd5slcy/image/upload/";
  */
 export function gameImage(
   path: string,
-  { width, height }: { width?: number; height?: number } = {},
+  {
+    width,
+    height,
+    keepTop,
+  }: {
+    width?: number;
+    height?: number;
+    /**
+     * First keep only the top of the original, this size in its own pixels (cuts off an empty
+     * strip at the bottom). Both sizes are needed: with a height only, Cloudinary crops a square.
+     */
+    keepTop?: { width: number; height: number };
+  } = {},
 ): string {
   const transform = [
     height && "c_fill,g_center",
@@ -30,7 +42,8 @@ export function gameImage(
   ]
     .filter(Boolean)
     .join(",");
-  return `${BASE}${transform}/${path}`;
+  const crop = keepTop ? `c_crop,g_north,w_${keepTop.width},h_${keepTop.height}/` : "";
+  return `${BASE}${crop}${transform}/${path}`;
 }
 
 /**
@@ -39,7 +52,8 @@ export function gameImage(
  * there (the game data lists far more Pokémon than are uploaded), so callers should fall back to
  * something else if the image fails to load (see PokemonAvatar). Trimmed of the empty space
  * around it, then fit inside a 96×96 box (sharp at up to 48 CSS pixels on a retina screen),
- * without cropping. For avatars and the search picker.
+ * without cropping or padding, so the image is often not square (PokemonAvatar fits it into a
+ * square). For avatars and the search picker.
  */
 export function pokemonImage(fileName: string): string {
   return `${BASE}e_trim/c_fit,w_96,h_96,f_auto,q_auto/Pokemon/${fileName}`;
@@ -63,6 +77,14 @@ export const TEAM_BACKGROUNDS: Record<Team, string> = {
   INSTINCT: "v1796119347/Pokemon-Go-Assets/team-backgrounds/instinct-banner_ctzc7q.png",
   NONE: "v1796119348/Pokemon-Go-Assets/team-backgrounds/noteam-banner_p270jm.png",
 };
+
+/** Small badges for a Pokémon's state: the game's gold shiny badge (42×42), the purple shadow
+ * flame and the purified burst (64×64). */
+export const STATUS_ICONS = {
+  shiny: "v1796149282/Pokemon-Go-Assets/status-icons/shiny_icon.png",
+  shadow: "v1796148563/Pokemon-Go-Assets/status-icons/ic_shadow.png",
+  purified: "v1796148572/Pokemon-Go-Assets/status-icons/ic_purified.png",
+} as const;
 
 /** Round type badges (64×64). */
 export const TYPE_ICONS: Record<PokemonType, string> = {

@@ -119,7 +119,7 @@ export function PokemonPicker({
         </div>
         {/* In the page flow, not floating: a floating list had no room on short screens and
             inside dialogs. */}
-        <ComboboxOptions className="border-border bg-surface mt-1 max-h-72 overflow-y-auto rounded-xl border p-1 shadow-sm empty:hidden">
+        <ComboboxOptions className="border-border bg-field mt-1 max-h-72 overflow-y-auto rounded-xl border p-1 shadow-sm empty:hidden">
           {results.map((pokemon) => (
             <ComboboxOption
               key={pokemon.id}

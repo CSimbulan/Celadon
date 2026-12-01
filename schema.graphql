@@ -22,11 +22,13 @@ type BattleParty {
   updatedAt: String!
 }
 
-"""The owner's own rating of a battle party."""
+"""The owner's own rank for a battle party, S (best) to D."""
 enum BattleRating {
-  NEEDS_WORK
-  OK
-  STRONG
+  A
+  B
+  C
+  D
+  S
 }
 
 """A Pokémon GO account."""
@@ -225,7 +227,11 @@ type Note {
 
 """What kind of action a note is about, for grouping on the dashboard."""
 enum NoteCategory {
+  EVOLVE_COMMUNITY_DAY
   MEDAL
+  NEEDS_ELITE_TM
+  NEEDS_TM
+  NONE
   OTHER
   POWER_UP
   SPECIAL_RESEARCH
@@ -277,6 +283,9 @@ type OwnedPokemon {
   ivDefense: Int
   ivStamina: Int
   level: Float
+
+  """Its special background's file name ("lc_GoFest2024_madrid"), or null."""
+  locationCard: String
   lucky: Boolean!
   mega: Boolean!
 
@@ -315,6 +324,9 @@ input OwnedPokemonInput {
 
   """1 to 51, in half steps."""
   level: Float
+
+  """A background from src/lib/location-cards.ts, by file name."""
+  locationCard: String
   lucky: Boolean
   mega: Boolean
   pokemonId: ID!

@@ -233,7 +233,7 @@ describe("notes", () => {
     expect(done.updateNote.me.notes.at(-1)).toEqual({ text: "Work on Fire types", done: true });
   });
 
-  it("default to the Other category, and can be re-tagged", async () => {
+  it("default to no category, and can be re-tagged", async () => {
     const ash = await addAccount(ann, { name: "Ash" });
     const withCategory = `mutation ($id: ID!, $tab: NoteTab!, $text: String!, $category: NoteCategory) {
       createNote(accountId: $id, tab: $tab, text: $text, category: $category) {
@@ -249,7 +249,7 @@ describe("notes", () => {
     });
     const notes = tagged.createNote.account.notes;
     expect(notes[0]).toMatchObject({ category: "TRADE_TO_ALT" });
-    expect(notes[1]).toMatchObject({ category: "OTHER" });
+    expect(notes[1]).toMatchObject({ category: "NONE" });
 
     const retagged = await run(
       ann,
@@ -379,7 +379,7 @@ describe("battle parties", () => {
       a: ash.id,
       type: "WATER",
       members: [{ pokemonId: "SQUIRTLE" }],
-      rating: "NEEDS_WORK",
+      rating: "D",
     });
     const data = await run(ann, SET, {
       a: ash.id,
@@ -389,11 +389,11 @@ describe("battle parties", () => {
         { pokemonId: "HO_OH", shadow: true },
         { pokemonId: "GONE_FROM_THE_GAME" },
       ],
-      rating: "OK",
+      rating: "B",
     });
     const [fire, water] = data.setBattleParty.battleParties;
-    expect(water).toMatchObject({ type: "WATER", rating: "NEEDS_WORK" });
-    expect(fire).toMatchObject({ id: `${ash.id}:FIRE`, type: "FIRE", rating: "OK" });
+    expect(water).toMatchObject({ type: "WATER", rating: "D" });
+    expect(fire).toMatchObject({ id: `${ash.id}:FIRE`, type: "FIRE", rating: "B" });
     expect(fire.members[0]).toEqual({
       pokemonId: "CHARIZARD",
       shadow: false,
@@ -414,16 +414,30 @@ describe("battle parties", () => {
         name: "Ash",
         battleParties: [
           { type: "FIRE", rating: null, members: [{ pokemonId: "CHARMANDER" }] },
-          { type: "WATER", rating: "NEEDS_WORK", members: [{ pokemonId: "SQUIRTLE" }] },
+          { type: "WATER", rating: "D", members: [{ pokemonId: "SQUIRTLE" }] },
         ],
       },
     ]);
     await run(ann, SET, { a: ash.id, type: "FIRE", members: [] });
     expect(await BattlePartyModel.countDocuments({ type: "FIRE" })).toBe(0);
     // A rating alone keeps it.
-    await run(ann, SET, { a: ash.id, type: "WATER", members: [], rating: "STRONG" });
+    await run(ann, SET, { a: ash.id, type: "WATER", members: [], rating: "S" });
     expect((await parties(ann))[0].battleParties).toEqual([
-      { type: "WATER", rating: "STRONG", members: [] },
+      { type: "WATER", rating: "S", members: [] },
+    ]);
+  });
+
+  it("reads a rating from before the S–D ranks as not rated", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    await BattlePartyModel.collection.insertOne({
+      ownerId: new mongoose.Types.ObjectId(ann),
+      accountId: new mongoose.Types.ObjectId(ash.id),
+      type: "FIRE",
+      members: [{ pokemonId: "CHARMANDER" }],
+      rating: "STRONG",
+    });
+    expect((await parties(ann))[0].battleParties).toEqual([
+      { type: "FIRE", rating: null, members: [{ pokemonId: "CHARMANDER" }] },
     ]);
   });
 
@@ -491,7 +505,7 @@ describe("battle parties", () => {
 describe("pokemon details", () => {
   const SET = `mutation ($a: ID!, $members: [OwnedPokemonInput!]!) {
     setBattleParty(accountId: $a, type: FIRE, members: $members) {
-      battleParties { members { pokemonId level cp ivAttack ivDefense ivStamina fastMove chargedMove chargedMove2 } }
+      battleParties { members { pokemonId level cp ivAttack ivDefense ivStamina fastMove chargedMove chargedMove2 locationCard } }
     }
   }`;
 
@@ -507,11 +521,18 @@ describe("pokemon details", () => {
       fastMove: "FIRE_SPIN_FAST",
       chargedMove: "BLAST_BURN",
       chargedMove2: " Dragon Claw ",
+      locationCard: "lc_GoFest2024_madrid",
     };
     const data = await run(ann, SET, { a: ash.id, members: [charizard, { pokemonId: "HO_OH" }] });
     const [first, second] = data.setBattleParty.battleParties[0].members;
     expect(first).toEqual({ ...charizard, chargedMove2: "Dragon Claw" });
-    expect(second).toMatchObject({ pokemonId: "HO_OH", level: null, cp: null, fastMove: null });
+    expect(second).toMatchObject({
+      pokemonId: "HO_OH",
+      level: null,
+      cp: null,
+      fastMove: null,
+      locationCard: null,
+    });
   });
 
   it("refuses details out of range", async () => {
@@ -525,6 +546,7 @@ describe("pokemon details", () => {
       { cp: 5 },
       { cp: 20000 },
       { fastMove: "x".repeat(41) },
+      { locationCard: "lc_not_a_real_card" },
     ])
       expect(
         await errorCode(ann, SET, { a: ash.id, members: [{ pokemonId: "CHARIZARD", ...bad }] }),

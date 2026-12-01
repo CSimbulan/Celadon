@@ -121,12 +121,31 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - Cells edit in place (`EditableCell`): Enter or leaving saves, Escape cancels, an invalid value
   stays open with its error shown inside the cell (a floating one was clipped by the table's
   sideways scroll).
+- Note categories (`src/lib/notes.ts`): new notes default to `NONE`, a blank white chip; notes
+  saved before categories existed read as `OTHER`. Adding a Pokémon from an empty battle slot can
+  include a note (`NoteDraftFields`), created right after the Pokémon is saved.
 - Deleting an account must delete everything that belongs to it (notes, lucky pairs; tracker
   data later): see `deleteAccount`.
 - Lucky Chart (`/lucky`, `LuckyChart.tsx`): a `LuckyPair` document exists only while two accounts
   are lucky friends, unique per owner by `pairKey` ("<id>:<id>", sorted). Don't put a unique index
   on the `accountIds` array: that would allow only one lucky friend per account. Wider screens
   show a grid, phones one account's list; both use the same "Ash and Misty" toggle buttons.
+- Battle party ranks (`src/lib/battle.ts`): S, A, B, C, D, best first; C, D and unrated count as
+  needing work. Shown everywhere as `RatingLetter`: the letter in its rank color (D in the text
+  color), bold with the 2px black outline, on an unfilled cell or chip. Ratings
+  saved before the ranks (Strong, OK, Needs Work) read as not rated (`ratingOf`) until saved again.
+- Battle type pages (`/battle/fire`, `BattleTypeView.tsx`): each account card's six Pokémon are
+  fixed-height cards (3 per row from `md`, 2 on phones; account cards are at least 27rem wide,
+  so a 1920px screen fits 4): a line each for name and types, level and CP, IV percent and IVs,
+  and each move with its type icon ("–" when missing). From the `desktop` breakpoint (924px,
+  defined in `globals.css`) a 64px picture sits on top and the text is centred; below it a 48px
+  picture sits to the left and the text is left-aligned. The game's shiny badge and the shadow
+  or purified badge sit (20px) in the card's top-left corner, stacked from `desktop` and side by
+  side below it
+  (`STATUS_ICONS` in `src/lib/game-images.ts`).
+  Level, percent and IVs are colored by rank (gold, purple, blue, orange, plain: rules in `src/lib/battle-rank.ts`), and
+  the 3px card border takes the level's rank color (for the lowest rank or no level, a 1px line
+  in the theme's border color instead).
 
 ## Pokémon data
 
@@ -142,11 +161,14 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   (`src/server/pokemon/sample.ts`): dev:memory, tests and CI never call the API.
 - `parse.ts` turns the API's objects into `PokemonEntry` (`src/lib/pokemon.ts`: names like
   "Mr. Mime", form labels like "Alola" or Unown "?", search). Type colors are in
-  `src/lib/pokemon-types.ts` (contrast tested).
+  `src/lib/pokemon-types.ts` (contrast tested). Moves a form only gets by changing form
+  (Behemoth Blade, Freeze Shock, Sunsteel Strike…) are only in the game data's `formChange`
+  rules, so `formChangeMoves` adds them. Bump `CACHE_ID` (`index.ts`) when parsing changes.
 - GraphQL: `pokemonSearch(query, type, limit)`, `pokemon(id)`, `pokemonForms(species)`.
 - `imageUrl`/`shinyImageUrl` build straight from the game icon file names (`icon`/`shinyIcon`,
   e.g. "pm890.icon.png") via `pokemonImage()` in `src/lib/game-images.ts`, which trims the empty
-  space around the icon and fits it into a square. This only works because the owner's Cloudinary
+  space around the icon and fits it inside 96×96 without padding (so tall or wide images aren't
+  square; `PokemonAvatar` sets its width and height in CSS so they still fit its square). This only works because the owner's Cloudinary
   "Pokemon" folder keeps those exact file names (uploaded, or kept, with "Unique filename" off);
   if Cloudinary ever adds its random suffix to one, run `npm run images:fix-names` (dry run first,
   then `-- --apply`; `scripts/cloudinary-strip-suffixes.mts`, needs `CLOUDINARY_API_KEY`/`SECRET`
@@ -156,6 +178,21 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
 - `PokemonPicker` is the shared search box; `/dev/pokemon` tries it (development only, 404 in
   production).
 - Medals come from a curated list in `src/lib/medals.ts`, since the API doesn't serve them.
+- Special backgrounds: `src/lib/location-cards.ts` lists every location card ("lc_…") and
+  special background ("sb_…") uploaded to Cloudinary's `Pokemon-Go-Assets/location-cards`, and
+  `locationCardLabel` turns a file name into a display name (add odd words to `WORDS`). The game
+  data doesn't say which Pokémon can have which background, so the details editor's Background
+  search box (`BackgroundPicker`) offers all of them; picking one also turns on the Background tag. Stored as the
+  owned Pokémon's `locationCard`, and shown on its battle card behind the picture (the top band
+  up to the name from `desktop`, filled edge to edge; below it the picture's column, fitted to
+  height and showing the middle strip; 77 cards end in an empty strip, which `SCENE_HEIGHT` and
+  `locationCardUrl` crop off), with a soft white glow around the
+  picture so it stands out from the scene.
+- Move types aren't served either: `src/lib/move-types.ts` is generated from the pokemon-go-api
+  repo's `data/gamemaster.json` (`npm run data:move-types`, expects the repo at
+  `../pokemon-go-api`); re-run it when the game adds moves. Typed-in moves have no type. The
+  details editor's move pickers (`MoveSelect` in `OwnedPokemonDetails.tsx`) are Headless UI
+  listboxes, not native selects, so each move can show its type icon.
 
 ## UI conventions
 
@@ -166,7 +203,10 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
 - Dialog buttons: save/create solid blue, cancel/exit blue outlined, destructive confirm red and
   labelled just "Delete". Dialogs that save as you go have only an Exit button.
 - Text on colored backgrounds keeps ≥4.5:1 contrast (`src/lib/contrast.ts`, tested). Every page
-  works at phone width (the e2e suite runs a phone project).
+  works at phone width (the e2e suite runs a phone project). The one exception is battle rank
+  text (`rank-*` colors in `globals.css`): it's bold with a 2px black outline instead (`rank-text`,
+  both themes).
+- Pages use the full browser width (`AppShell` has no max width).
 
 ## Repository workflow
 

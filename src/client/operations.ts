@@ -255,6 +255,7 @@ export const OwnedPokemonFields = graphql(`
     fastMove
     chargedMove
     chargedMove2
+    locationCard
     pokemon {
       ...PokemonFields
     }

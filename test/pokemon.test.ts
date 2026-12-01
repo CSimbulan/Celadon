@@ -164,6 +164,58 @@ describe("parsePokemonList", () => {
     ]);
   });
 
+  it("adds the moves a form only gets by changing form", () => {
+    const settings = (form: string, cinematicMoves: string[], formChange?: object[]) => ({
+      form,
+      data: {
+        pokemonSettings: {
+          type: "POKEMON_TYPE_FAIRY",
+          form,
+          quickMoves: ["METAL_CLAW_FAST"],
+          cinematicMoves,
+          formChange,
+        },
+      },
+    });
+    const swap = (to: string, from: string | null, into: string) => ({
+      availableForm: [to],
+      moveReassignment: {
+        cinematicMoves: [{ ...(from ? { existingMoves: [from] } : {}), replacementMoves: [into] }],
+      },
+    });
+    const list = [
+      // Zacian: each form names its own swap.
+      {
+        pokemonId: "ZACIAN",
+        dexNumber: 888,
+        ...settings(
+          "ZACIAN_HERO",
+          ["IRON_HEAD"],
+          [swap("ZACIAN_CROWNED_SWORD", "IRON_HEAD", "BEHEMOTH_BLADE")],
+        ),
+        forms: [
+          settings(
+            "ZACIAN_CROWNED_SWORD",
+            ["PLAY_ROUGH"],
+            [swap("ZACIAN_HERO", "BEHEMOTH_BLADE", "IRON_HEAD")],
+          ),
+        ],
+      },
+      // Necrozma: only the base form has rules; the fused form gets the move.
+      {
+        pokemonId: "NECROZMA",
+        dexNumber: 800,
+        ...settings("NECROZMA", ["PSYCHIC"], [swap("NECROZMA_DUSK_MANE", null, "SUNSTEEL_STRIKE")]),
+        forms: [settings("NECROZMA_DUSK_MANE", ["PSYCHIC"])],
+      },
+    ];
+    const charged = Object.fromEntries(parsePokemonList(list).map((p) => [p.id, p.chargedMoves]));
+    expect(charged.ZACIAN).toEqual(["IRON_HEAD"]);
+    expect(charged.ZACIAN_CROWNED_SWORD).toEqual(["PLAY_ROUGH", "BEHEMOTH_BLADE"]);
+    expect(charged.NECROZMA).toEqual(["PSYCHIC"]);
+    expect(charged.NECROZMA_DUSK_MANE).toEqual(["PSYCHIC", "SUNSTEEL_STRIKE"]);
+  });
+
   it("refuses something that isn't a list", () => {
     expect(() => parsePokemonList({ error: "Missing or invalid API key" })).toThrow();
   });
