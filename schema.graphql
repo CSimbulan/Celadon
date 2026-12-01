@@ -13,8 +13,26 @@ input AccountInput {
   team: Team
 }
 
+"""One account's attackers of one type."""
+type BattleParty {
+  id: ID!
+  members: [OwnedPokemon!]!
+  rating: BattleRating
+  type: PokemonType!
+  updatedAt: String!
+}
+
+"""The owner's own rating of a battle party."""
+enum BattleRating {
+  NEEDS_WORK
+  OK
+  STRONG
+}
+
 """A Pokémon GO account."""
 type GoAccount {
+  """Its battle parties, in type order (types with none are left out)."""
+  battleParties: [BattleParty!]!
   createdAt: String!
 
   """12 digits, or an empty string."""
@@ -56,6 +74,11 @@ type Mutation {
   Put an account between two others in the owner's order: `beforeId` is the one directly above it, `afterId` the one directly below (neither: the end). Returns the owner.
   """
   moveAccount(afterId: ID, beforeId: ID, id: ID!): User!
+
+  """
+  Replace an account's party for one type (members in order, at most 6) and its rating. An empty, unrated party is removed. Returns the account with its parties.
+  """
+  setBattleParty(accountId: ID!, members: [OwnedPokemonInput!]!, rating: BattleRating, type: PokemonType!): GoAccount!
 
   """
   Mark two of the owner's accounts as lucky friends, or not. Returns the owner.
@@ -101,6 +124,34 @@ enum NoteTab {
   MEDALS
   TRADE
   UNOWN
+}
+
+"""
+A Pokémon an account owns, with its tags. Shared by the trackers (battle parties first).
+"""
+type OwnedPokemon {
+  dynamax: Boolean!
+  gigantamax: Boolean!
+  mega: Boolean!
+
+  """
+  The Pokémon itself; null if it's unknown or Pokémon data is unavailable.
+  """
+  pokemon: Pokemon
+
+  """The Pokémon's id (species or form)."""
+  pokemonId: ID!
+  purified: Boolean!
+  shadow: Boolean!
+}
+
+input OwnedPokemonInput {
+  dynamax: Boolean
+  gigantamax: Boolean
+  mega: Boolean
+  pokemonId: ID!
+  purified: Boolean
+  shadow: Boolean
 }
 
 """A Pokémon species or one of its forms, from pokemon-go-api."""

@@ -3,7 +3,13 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { connectDb } from "../src/server/db/connect";
-import { GoAccountModel, NoteModel, UserModel } from "../src/server/db/models";
+import {
+  BattlePartyModel,
+  GoAccountModel,
+  LuckyPairModel,
+  NoteModel,
+  UserModel,
+} from "../src/server/db/models";
 import { createContext } from "../src/server/graphql/context";
 import { schema } from "../src/server/graphql/schema";
 
@@ -255,6 +261,113 @@ describe("lucky friends", () => {
     expect(await errorCode(bob, SET, { a: brock.id, b: ash.id, lucky: true })).toBe("NOT_FOUND");
     expect(await pairs(ann)).toEqual([]);
     expect(await pairs(bob)).toEqual([]);
+  });
+});
+
+describe("battle parties", () => {
+  const SET = `mutation ($a: ID!, $type: PokemonType!, $members: [OwnedPokemonInput!]!, $rating: BattleRating) {
+    setBattleParty(accountId: $a, type: $type, members: $members, rating: $rating) {
+      id battleParties { id type rating members { pokemonId shadow purified mega dynamax gigantamax pokemon { name form } } }
+    }
+  }`;
+  const parties = async (userId: string) =>
+    (
+      await run(
+        userId,
+        `{ me { accounts { name battleParties { type rating members { pokemonId } } } } }`,
+      )
+    ).me.accounts;
+
+  it("are saved per account and type, in type order, with each Pokémon's tags", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    await run(ann, SET, {
+      a: ash.id,
+      type: "WATER",
+      members: [{ pokemonId: "SQUIRTLE" }],
+      rating: "NEEDS_WORK",
+    });
+    const data = await run(ann, SET, {
+      a: ash.id,
+      type: "FIRE",
+      members: [
+        { pokemonId: "CHARIZARD", mega: true },
+        { pokemonId: "HO_OH", shadow: true },
+        { pokemonId: "GONE_FROM_THE_GAME" },
+      ],
+      rating: "OK",
+    });
+    const [fire, water] = data.setBattleParty.battleParties;
+    expect(water).toMatchObject({ type: "WATER", rating: "NEEDS_WORK" });
+    expect(fire).toMatchObject({ id: `${ash.id}:FIRE`, type: "FIRE", rating: "OK" });
+    expect(fire.members[0]).toEqual({
+      pokemonId: "CHARIZARD",
+      shadow: false,
+      purified: false,
+      mega: true,
+      dynamax: false,
+      gigantamax: false,
+      pokemon: { name: "Charizard", form: null },
+    });
+    expect(fire.members[1]).toMatchObject({ pokemonId: "HO_OH", shadow: true });
+    // An id the Pokémon list doesn't know still shows, without its details.
+    expect(fire.members[2]).toMatchObject({ pokemonId: "GONE_FROM_THE_GAME", pokemon: null });
+
+    // Saving again replaces the party; emptying an unrated one removes it.
+    await run(ann, SET, { a: ash.id, type: "FIRE", members: [{ pokemonId: "CHARMANDER" }] });
+    expect(await parties(ann)).toEqual([
+      {
+        name: "Ash",
+        battleParties: [
+          { type: "FIRE", rating: null, members: [{ pokemonId: "CHARMANDER" }] },
+          { type: "WATER", rating: "NEEDS_WORK", members: [{ pokemonId: "SQUIRTLE" }] },
+        ],
+      },
+    ]);
+    await run(ann, SET, { a: ash.id, type: "FIRE", members: [] });
+    expect(await BattlePartyModel.countDocuments({ type: "FIRE" })).toBe(0);
+    // A rating alone keeps it.
+    await run(ann, SET, { a: ash.id, type: "WATER", members: [], rating: "STRONG" });
+    expect((await parties(ann))[0].battleParties).toEqual([
+      { type: "WATER", rating: "STRONG", members: [] },
+    ]);
+  });
+
+  it("refuses more than six Pokémon, clashing tags and made-up ids", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const seven = Array.from({ length: 7 }, () => ({ pokemonId: "CHARMANDER" }));
+    for (const members of [
+      seven,
+      [{ pokemonId: "HO_OH", shadow: true, purified: true }],
+      [{ pokemonId: "charizard; drop" }],
+    ])
+      expect(await errorCode(ann, SET, { a: ash.id, type: "FIRE", members })).toBe(
+        "BAD_USER_INPUT",
+      );
+    expect(await BattlePartyModel.countDocuments()).toBe(0);
+  });
+
+  it("are deleted with their account, and private to their owner", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    for (const a of [ash.id, misty.id])
+      await run(ann, SET, { a, type: "ICE", members: [{ pokemonId: "LAPRAS" }] });
+    await run(
+      ann,
+      `mutation ($id: ID!) { setLucky(accountId: $id, otherAccountId: "${misty.id}", lucky: true) { id } }`,
+      {
+        id: ash.id,
+      },
+    );
+
+    expect(
+      await errorCode(bob, SET, { a: ash.id, type: "ICE", members: [{ pokemonId: "SQUIRTLE" }] }),
+    ).toBe("NOT_FOUND");
+    expect(await parties(bob)).toEqual([]);
+
+    await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
+    expect(await BattlePartyModel.find().lean()).toMatchObject([{ type: "ICE" }]);
+    expect(await BattlePartyModel.countDocuments({ accountId: ash.id })).toBe(0);
+    expect(await LuckyPairModel.countDocuments()).toBe(0);
   });
 });
 

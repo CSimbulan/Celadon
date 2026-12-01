@@ -53,6 +53,7 @@ export default async function globalSetup(config: FullConfig) {
     await page.getByRole("button", { name: "Add Account" }).first().click();
     await settle(page);
     await visit(page, "/lucky");
+    await visit(page, "/battle");
     await visit(page, "/settings");
     await visit(page, "/verify-email");
     await visit(page, "/dev/pokemon");

@@ -192,3 +192,64 @@ export const SetLuckyMutation = graphql(`
     }
   }
 `);
+
+export const OwnedPokemonFields = graphql(`
+  fragment OwnedPokemonFields on OwnedPokemon {
+    pokemonId
+    shadow
+    purified
+    mega
+    dynamax
+    gigantamax
+    pokemon {
+      ...PokemonFields
+    }
+  }
+`);
+
+export const BattlePartyFields = graphql(`
+  fragment BattlePartyFields on BattleParty {
+    id
+    type
+    rating
+    members {
+      ...OwnedPokemonFields
+    }
+  }
+`);
+
+/** Battle Parties: every account (with notes, for the Battle notes) and its parties. */
+export const BattlePartiesQuery = graphql(`
+  query BattleParties {
+    me {
+      id
+      accounts {
+        id
+        name
+        team
+        notes {
+          ...NoteFields
+        }
+        battleParties {
+          ...BattlePartyFields
+        }
+      }
+    }
+  }
+`);
+
+export const SetBattlePartyMutation = graphql(`
+  mutation SetBattleParty(
+    $accountId: ID!
+    $type: PokemonType!
+    $members: [OwnedPokemonInput!]!
+    $rating: BattleRating
+  ) {
+    setBattleParty(accountId: $accountId, type: $type, members: $members, rating: $rating) {
+      id
+      battleParties {
+        ...BattlePartyFields
+      }
+    }
+  }
+`);

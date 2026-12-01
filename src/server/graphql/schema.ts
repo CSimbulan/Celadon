@@ -2,6 +2,7 @@ import SchemaBuilder from "@pothos/core";
 import { lexicographicSortSchema } from "graphql";
 import { Types } from "mongoose";
 import { z } from "zod";
+import { BATTLE_RATINGS, battlePartySchema } from "../../lib/battle";
 import { ACCOUNT_DEFAULTS, accountPatchSchema, newAccountSchema } from "../../lib/accounts";
 import {
   compareNotes,
@@ -10,15 +11,18 @@ import {
   noteTextSchema,
   type NotePriority,
 } from "../../lib/notes";
+import { OWNED_POKEMON_FLAGS, type OwnedPokemon } from "../../lib/owned-pokemon";
 import { searchPokemon, type PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES } from "../../lib/pokemon-types";
 import { insertIndex, planInsert, positionsAfter } from "../../lib/position";
 import { TEAMS } from "../../lib/teams";
 import {
+  BattlePartyModel,
   GoAccountModel,
   LuckyPairModel,
   NoteModel,
   UserModel,
+  type BattlePartyDoc,
   type GoAccountDoc,
   type LuckyPairDoc,
   type NoteDoc,
@@ -69,6 +73,7 @@ const accountsOf = (ownerId: Types.ObjectId) =>
 function forget(ctx: Context, accountId: Types.ObjectId) {
   ctx.loaders.accountById.clear(accountId.toString());
   ctx.loaders.notesByAccount.clear(accountId.toString());
+  ctx.loaders.battlePartiesByAccount.clear(accountId.toString());
 }
 
 /** The Pokémon list, as a GraphQL error the client can explain when it can't be loaded. */
@@ -80,6 +85,24 @@ async function pokemonList(ctx: Context): Promise<PokemonEntry[]> {
     if (err instanceof PokemonDataUnavailable) throw pokemonUnavailable();
     throw err;
   }
+}
+
+const byIdCache = new WeakMap<PokemonEntry[], Map<string, PokemonEntry>>();
+
+/**
+ * The Pokémon with this id, or null when it's unknown or the list can't be loaded (an owned
+ * Pokémon still shows by its id then, rather than failing the whole page).
+ */
+async function pokemonById(ctx: Context, id: string): Promise<PokemonEntry | null> {
+  let list: PokemonEntry[];
+  try {
+    list = await pokemonList(ctx);
+  } catch {
+    return null;
+  }
+  let map = byIdCache.get(list);
+  if (!map) byIdCache.set(list, (map = new Map(list.map((p) => [p.id, p]))));
+  return map.get(id) ?? null;
 }
 
 function buildSchema() {
@@ -109,6 +132,12 @@ function buildSchema() {
 
   const PokemonTypeEnum = builder.enumType("PokemonType", { values: POKEMON_TYPES });
   const PokemonRef = builder.objectRef<PokemonEntry>("Pokemon");
+  const BattleRatingEnum = builder.enumType("BattleRating", {
+    description: "The owner's own rating of a battle party.",
+    values: BATTLE_RATINGS,
+  });
+  const OwnedPokemonRef = builder.objectRef<OwnedPokemon>("OwnedPokemon");
+  const BattlePartyRef = builder.objectRef<BattlePartyDoc>("BattleParty");
 
   const iso = (d: Date) => d.toISOString();
 
@@ -134,6 +163,34 @@ function buildSchema() {
         description: "Not available yet (pokemon-go-api will add image URLs).",
         resolve: () => null,
       }),
+    }),
+  });
+
+  OwnedPokemonRef.implement({
+    description:
+      "A Pokémon an account owns, with its tags. Shared by the trackers (battle parties first).",
+    fields: (t) => ({
+      pokemonId: t.exposeID("pokemonId", { description: "The Pokémon's id (species or form)." }),
+      ...(Object.fromEntries(
+        OWNED_POKEMON_FLAGS.map((f) => [f, t.boolean({ resolve: (p) => !!p[f] })]),
+      ) as Record<(typeof OWNED_POKEMON_FLAGS)[number], ReturnType<typeof t.boolean>>),
+      pokemon: t.field({
+        type: PokemonRef,
+        nullable: true,
+        description: "The Pokémon itself; null if it's unknown or Pokémon data is unavailable.",
+        resolve: (p, _args, ctx) => pokemonById(ctx, p.pokemonId),
+      }),
+    }),
+  });
+
+  BattlePartyRef.implement({
+    description: "One account's attackers of one type.",
+    fields: (t) => ({
+      id: t.id({ resolve: (p) => `${p.accountId.toString()}:${p.type}` }),
+      type: t.field({ type: PokemonTypeEnum, resolve: (p) => p.type }),
+      rating: t.field({ type: BattleRatingEnum, nullable: true, resolve: (p) => p.rating }),
+      members: t.field({ type: [OwnedPokemonRef], resolve: (p) => p.members }),
+      updatedAt: t.string({ resolve: (p) => iso(p.updatedAt) }),
     }),
   });
 
@@ -197,6 +254,11 @@ function buildSchema() {
         description: "This account's notes on every tab: open first, High first, newest first.",
         resolve: (a, _args, ctx) => ctx.loaders.notesByAccount.load(a._id.toString()),
       }),
+      battleParties: t.field({
+        type: [BattlePartyRef],
+        description: "Its battle parties, in type order (types with none are left out).",
+        resolve: (a, _args, ctx) => ctx.loaders.battlePartiesByAccount.load(a._id.toString()),
+      }),
     }),
   });
 
@@ -237,6 +299,16 @@ function buildSchema() {
       raidPasses: t.int(),
       remoteRaidPasses: t.int(),
       maxParticles: t.int(),
+    }),
+  });
+
+  const OwnedPokemonInput = builder.inputType("OwnedPokemonInput", {
+    fields: (t) => ({
+      pokemonId: t.id({ required: true }),
+      ...(Object.fromEntries(OWNED_POKEMON_FLAGS.map((f) => [f, t.boolean()])) as Record<
+        (typeof OWNED_POKEMON_FLAGS)[number],
+        ReturnType<typeof t.boolean>
+      >),
     }),
   });
 
@@ -370,6 +442,7 @@ function buildSchema() {
           // Every collection that belongs to an account is cleaned up here.
           await NoteModel.deleteMany({ accountId: account._id });
           await LuckyPairModel.deleteMany({ accountIds: account._id });
+          await BattlePartyModel.deleteMany({ accountId: account._id });
           await GoAccountModel.deleteOne({ _id: account._id });
           forget(ctx, account._id);
           return me(ctx);
@@ -404,6 +477,42 @@ function buildSchema() {
             await LuckyPairModel.deleteOne({ ownerId: a.ownerId, pairKey });
           }
           return me(ctx);
+        },
+      }),
+
+      setBattleParty: t.field({
+        type: AccountRef,
+        description:
+          "Replace an account's party for one type (members in order, at most 6) and its rating. " +
+          "An empty, unrated party is removed. Returns the account with its parties.",
+        args: {
+          accountId: t.arg.id({ required: true }),
+          type: t.arg({ type: PokemonTypeEnum, required: true }),
+          members: t.arg({ type: [OwnedPokemonInput], required: true }),
+          rating: t.arg({ type: BattleRatingEnum }),
+        },
+        resolve: async (_root, { accountId, type, members, rating }, ctx) => {
+          const account = await ownedAccount(ctx, accountId);
+          const party = parse(battlePartySchema, {
+            members: members.map(given),
+            rating: rating ?? null,
+          });
+          const filter = { accountId: account._id, type };
+          if (party.members.length === 0 && party.rating === null) {
+            await BattlePartyModel.deleteOne(filter);
+          } else {
+            await BattlePartyModel.updateOne(
+              filter,
+              { $set: party, $setOnInsert: { ownerId: account.ownerId } },
+              { upsert: true },
+            ).catch(async (err: { code?: number }) => {
+              // Two saves at once both tried to create it: write again over the one that won.
+              if (err.code !== 11000) throw err;
+              await BattlePartyModel.updateOne(filter, { $set: party });
+            });
+          }
+          forget(ctx, account._id);
+          return account;
         },
       }),
 

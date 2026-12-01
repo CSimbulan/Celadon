@@ -12,7 +12,8 @@ function makeCache() {
           luckyPairs: { merge: false },
         },
       },
-      GoAccount: { fields: { notes: { merge: false } } },
+      GoAccount: { fields: { notes: { merge: false }, battleParties: { merge: false } } },
+      BattleParty: { fields: { members: { merge: false } } },
     },
   });
 }

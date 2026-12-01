@@ -1,5 +1,8 @@
 import mongoose, { Schema, type Model, type Types } from "mongoose";
+import { BATTLE_RATINGS, type BattleRating } from "../../lib/battle";
+import { OWNED_POKEMON_FLAGS, type OwnedPokemon } from "../../lib/owned-pokemon";
 import type { PokemonEntry } from "../../lib/pokemon";
+import { POKEMON_TYPES, type PokemonType } from "../../lib/pokemon-types";
 import { NOTE_PRIORITIES, NOTE_TABS, type NotePriority, type NoteTab } from "../../lib/notes";
 import { TEAMS, type Team } from "../../lib/teams";
 
@@ -113,6 +116,19 @@ export interface LuckyPairDoc {
   createdAt: Date;
 }
 
+/**
+ * One account's party of attackers for one type (at most one per account and type). Removed when
+ * it's emptied and has no rating, so a missing party and an empty one look the same.
+ */
+export interface BattlePartyDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  accountId: Types.ObjectId;
+  type: PokemonType;
+  members: OwnedPokemon[];
+  rating: BattleRating | null;
+}
+
 const userSchema = new Schema<UserDoc>(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -201,6 +217,30 @@ const luckyPairSchema = new Schema<LuckyPairDoc>(
 luckyPairSchema.index({ ownerId: 1, pairKey: 1 }, { unique: true });
 luckyPairSchema.index({ accountIds: 1 });
 
+/** An owned Pokémon inside another document (see src/lib/owned-pokemon.ts). Reused by trackers. */
+export const ownedPokemonSchema = new Schema<OwnedPokemon>(
+  {
+    pokemonId: { type: String, required: true },
+    ...Object.fromEntries(
+      OWNED_POKEMON_FLAGS.map((f) => [f, { type: Boolean, required: true, default: false }]),
+    ),
+  },
+  { _id: false },
+);
+
+const battlePartySchema = new Schema<BattlePartyDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    accountId: { type: ObjectId, ref: "GoAccount", required: true },
+    type: { type: String, enum: POKEMON_TYPES, required: true },
+    members: { type: [ownedPokemonSchema], default: [] },
+    rating: { type: String, enum: [...BATTLE_RATINGS, null], default: null },
+  },
+  { timestamps: true },
+);
+battlePartySchema.index({ accountId: 1, type: 1 }, { unique: true });
+battlePartySchema.index({ ownerId: 1 });
+
 function model<T>(name: string, schema: Schema<T>): Model<T> {
   // This file runs more than once in one server: Next.js dev reloads it, and the page code and the
   // API code each load their own copy. Replace an existing model rather than reuse it (a reused
@@ -218,3 +258,4 @@ export const GoAccountModel = model("GoAccount", goAccountSchema);
 export const NoteModel = model("Note", noteSchema);
 export const PokemonCacheModel = model("PokemonCache", pokemonCacheSchema);
 export const LuckyPairModel = model("LuckyPair", luckyPairSchema);
+export const BattlePartyModel = model("BattleParty", battlePartySchema);

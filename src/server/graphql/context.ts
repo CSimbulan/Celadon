@@ -1,7 +1,15 @@
 import DataLoader from "dataloader";
 import { Types } from "mongoose";
 import { compareNotes } from "../../lib/notes";
-import { GoAccountModel, NoteModel, type GoAccountDoc, type NoteDoc } from "../db/models";
+import { POKEMON_TYPES } from "../../lib/pokemon-types";
+import {
+  BattlePartyModel,
+  GoAccountModel,
+  NoteModel,
+  type BattlePartyDoc,
+  type GoAccountDoc,
+  type NoteDoc,
+} from "../db/models";
 
 export type Loaders = ReturnType<typeof createLoaders>;
 
@@ -27,6 +35,16 @@ export function createLoaders() {
       const map = new Map<string, NoteDoc[]>(keys.map((k) => [k, []]));
       for (const d of docs) map.get(d.accountId.toString())?.push(d);
       return keys.map((k) => (map.get(k) ?? []).sort(compareNotes));
+    }),
+    /** Each account's battle parties, in type order. */
+    battlePartiesByAccount: new DataLoader<string, BattlePartyDoc[]>(async (keys) => {
+      const docs = await BattlePartyModel.find({ accountId: { $in: ids(keys) } }).lean<
+        BattlePartyDoc[]
+      >();
+      const map = new Map<string, BattlePartyDoc[]>(keys.map((k) => [k, []]));
+      for (const d of docs) map.get(d.accountId.toString())?.push(d);
+      const order = (d: BattlePartyDoc) => POKEMON_TYPES.indexOf(d.type);
+      return keys.map((k) => (map.get(k) ?? []).sort((a, b) => order(a) - order(b)));
     }),
   };
 }

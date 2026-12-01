@@ -1,7 +1,10 @@
 import type { PokemonFieldsFragment } from "@/gql/graphql";
 import { TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
 
-/** A small pill in the type's color. */
+/**
+ * A small pill in the type's color. Planned: an icon per type in place of the name (keep the name
+ * as the accessible label); see "Type icons" in context/sessions.md.
+ */
 export function TypeBadge({ type }: { type: PokemonType }) {
   const info = TYPE_INFO[type];
   return (

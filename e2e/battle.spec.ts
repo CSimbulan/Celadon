@@ -1,0 +1,109 @@
+import { expect, test } from "@playwright/test";
+
+// Battle Parties: a heatmap on desktop, one account's list on phones. Both name each party's
+// button the same way ("Fire party for Ash"), so this test runs unchanged on both projects.
+
+test("build, tag, rate and filter a battle party, and add a Battle note", async ({
+  page,
+  isMobile,
+}, testInfo) => {
+  await page.goto("/signin?next=%2Fbattle");
+  await page.getByLabel("Dev Email").fill(
+    // The project name too: desktop and phone can start in the same millisecond.
+    `battle-${testInfo.project.name}-${Date.now()}@example.test`,
+  );
+  await page.getByRole("button", { name: "Sign In (Dev)" }).click();
+  await expect(page.getByText("Add an account first")).toBeVisible();
+
+  for (const name of ["Ash", "Misty"]) {
+    const res = await page.request.post("/api/graphql", {
+      data: {
+        query: `mutation ($name: String!) { createAccount(input: { name: $name }) { id } }`,
+        variables: { name },
+      },
+    });
+    expect(res.ok()).toBe(true);
+  }
+  await page.reload();
+  await expect(page.getByText("36 of 36 parties need work")).toBeVisible();
+
+  await page.getByRole("button", { name: "Fire party for Ash", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Ash · Fire Party" });
+  await expect(dialog.getByText("No Pokémon yet")).toBeVisible();
+
+  // The picker offers Fire Pokémon only...
+  const search = dialog.getByRole("combobox", { name: "Add Pokémon" });
+  await search.fill("lapras");
+  await expect(dialog.getByText("No Pokémon match.")).toBeVisible();
+  await search.fill("chari");
+  await dialog.getByRole("option", { name: /^Charizard/ }).click();
+  // ...unless every type is asked for.
+  await dialog.getByLabel("Show all types").check();
+  await search.fill("lapras");
+  await dialog.getByRole("option", { name: /^Lapras/ }).click();
+  await expect(dialog.getByText("Pokémon (2 of 6)")).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove Lapras" }).click();
+  await expect(dialog.getByText("Pokémon (1 of 6)")).toBeVisible();
+
+  // Tags that can't go together turn each other off.
+  const charizard = dialog.getByRole("listitem").filter({ hasText: "Charizard" });
+  await charizard.getByRole("button", { name: "Shadow" }).click();
+  await charizard.getByRole("button", { name: "Mega" }).click();
+  await expect(charizard.getByRole("button", { name: "Mega" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(charizard.getByRole("button", { name: "Shadow" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+
+  // The radio itself is hidden inside its pill; people click the pill.
+  await dialog
+    .locator("label")
+    .filter({ hasText: /^Strong$/ })
+    .click();
+  await expect(dialog.getByRole("radio", { name: "Strong" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("35 of 36 parties need work")).toBeVisible();
+
+  // Saved.
+  await page.reload();
+  await expect(page.getByText("35 of 36 parties need work")).toBeVisible();
+  await page.getByRole("button", { name: "Fire party for Ash", exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: "Strong" })).toBeChecked();
+  await expect(
+    dialog
+      .getByRole("listitem")
+      .filter({ hasText: "Charizard" })
+      .getByRole("button", { name: "Mega" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  // "Needs Work Only" hides the strong party from the phone list (the grid fades it instead).
+  await page.getByRole("button", { name: "Needs Work Only" }).click();
+  if (isMobile)
+    await expect(page.getByRole("button", { name: "Fire party for Ash", exact: true })).toHaveCount(
+      0,
+    );
+  await expect(
+    page.getByRole("button", { name: "Water party for Ash", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Needs Work Only" }).click();
+
+  // A Battle note shows in the General tab's feed, linked back here.
+  if (isMobile) await page.getByLabel("Account", { exact: true }).selectOption({ label: "Misty" });
+  await page.getByRole("button", { name: "Battle notes for Misty" }).click();
+  const notes = page.getByRole("dialog", { name: "Misty Notes · Battle Parties" });
+  await notes.getByLabel("New Note").fill("Power up a Water team");
+  await notes.getByRole("button", { name: "Add Note" }).click();
+  await expect(notes.getByRole("listitem")).toHaveCount(1);
+  await notes.getByRole("button", { name: "Exit" }).click();
+
+  await page.getByRole("link", { name: "General" }).click();
+  const feed = page.getByRole("list", { name: "Notes feed" });
+  await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Battle Parties.*Water team/]);
+  await feed.getByRole("link", { name: "Battle Parties" }).click();
+  await expect(page).toHaveURL(/\/battle$/);
+});

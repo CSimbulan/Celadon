@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { battlePartySchema, BATTLE_RATINGS, needsWork, RATING_INFO } from "./battle";
+import { contrastRatio } from "./contrast";
+import { flagsOf, ownedPokemon, ownedPokemonSchema, setFlag } from "./owned-pokemon";
+
+describe("owned Pokémon", () => {
+  it("starts with no tags", () => {
+    expect(flagsOf(ownedPokemon("CHARIZARD"))).toEqual([]);
+  });
+
+  it("turns off tags that can't go together", () => {
+    let p = setFlag(ownedPokemon("CHARIZARD"), "shadow", true);
+    expect(flagsOf(p)).toEqual(["shadow"]);
+    p = setFlag(p, "purified", true);
+    expect(flagsOf(p)).toEqual(["purified"]);
+    p = setFlag(p, "mega", true);
+    expect(flagsOf(p)).toEqual(["purified", "mega"]);
+    p = setFlag(p, "gigantamax", true);
+    expect(flagsOf(p)).toEqual(["purified", "gigantamax"]);
+    p = setFlag(p, "dynamax", true);
+    expect(flagsOf(p)).toEqual(["purified", "dynamax"]);
+    p = setFlag(p, "dynamax", false);
+    expect(flagsOf(p)).toEqual(["purified"]);
+  });
+
+  it("validates ids and refuses clashing tags", () => {
+    expect(ownedPokemonSchema.safeParse({ pokemonId: "RAICHU_ALOLA" }).data).toEqual(
+      ownedPokemon("RAICHU_ALOLA"),
+    );
+    expect(ownedPokemonSchema.safeParse({ pokemonId: "raichu" }).success).toBe(false);
+    expect(ownedPokemonSchema.safeParse({ pokemonId: "" }).success).toBe(false);
+    expect(
+      ownedPokemonSchema.safeParse({ pokemonId: "MEWTWO", shadow: true, purified: true }).success,
+    ).toBe(false);
+    expect(
+      ownedPokemonSchema.safeParse({ pokemonId: "MEWTWO", shadow: true, dynamax: true }).success,
+    ).toBe(true);
+  });
+});
+
+describe("battle parties", () => {
+  it.each(BATTLE_RATINGS)("%s keeps its text at 4.5:1 or more", (rating) => {
+    const { background, text } = RATING_INFO[rating];
+    expect(contrastRatio(background, text)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("counts unrated and Needs Work parties as needing work", () => {
+    expect([null, "NEEDS_WORK", "OK", "STRONG"].map((r) => needsWork(r as never))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("holds at most six Pokémon", () => {
+    const six = Array.from({ length: 6 }, () => ({ pokemonId: "CHARMANDER" }));
+    expect(battlePartySchema.safeParse({ members: six, rating: "OK" }).success).toBe(true);
+    expect(
+      battlePartySchema.safeParse({ members: [...six, { pokemonId: "HO_OH" }], rating: null })
+        .success,
+    ).toBe(false);
+  });
+});

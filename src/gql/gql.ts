@@ -29,6 +29,10 @@ type Documents = {
     "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n": typeof types.PokemonSearchDocument,
     "\n  query LuckyChart {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": typeof types.LuckyChartDocument,
     "\n  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {\n    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {\n      id\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": typeof types.SetLuckyDocument,
+    "\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    pokemon {\n      ...PokemonFields\n    }\n  }\n": typeof types.OwnedPokemonFieldsFragmentDoc,
+    "\n  fragment BattlePartyFields on BattleParty {\n    id\n    type\n    rating\n    members {\n      ...OwnedPokemonFields\n    }\n  }\n": typeof types.BattlePartyFieldsFragmentDoc,
+    "\n  query BattleParties {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        battleParties {\n          ...BattlePartyFields\n        }\n      }\n    }\n  }\n": typeof types.BattlePartiesDocument,
+    "\n  mutation SetBattleParty(\n    $accountId: ID!\n    $type: PokemonType!\n    $members: [OwnedPokemonInput!]!\n    $rating: BattleRating\n  ) {\n    setBattleParty(accountId: $accountId, type: $type, members: $members, rating: $rating) {\n      id\n      battleParties {\n        ...BattlePartyFields\n      }\n    }\n  }\n": typeof types.SetBattlePartyDocument,
 };
 const documents: Documents = {
     "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    position\n  }\n": types.AccountFieldsFragmentDoc,
@@ -46,6 +50,10 @@ const documents: Documents = {
     "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n": types.PokemonSearchDocument,
     "\n  query LuckyChart {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n      }\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": types.LuckyChartDocument,
     "\n  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {\n    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {\n      id\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n": types.SetLuckyDocument,
+    "\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    pokemon {\n      ...PokemonFields\n    }\n  }\n": types.OwnedPokemonFieldsFragmentDoc,
+    "\n  fragment BattlePartyFields on BattleParty {\n    id\n    type\n    rating\n    members {\n      ...OwnedPokemonFields\n    }\n  }\n": types.BattlePartyFieldsFragmentDoc,
+    "\n  query BattleParties {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        battleParties {\n          ...BattlePartyFields\n        }\n      }\n    }\n  }\n": types.BattlePartiesDocument,
+    "\n  mutation SetBattleParty(\n    $accountId: ID!\n    $type: PokemonType!\n    $members: [OwnedPokemonInput!]!\n    $rating: BattleRating\n  ) {\n    setBattleParty(accountId: $accountId, type: $type, members: $members, rating: $rating) {\n      id\n      battleParties {\n        ...BattlePartyFields\n      }\n    }\n  }\n": types.SetBattlePartyDocument,
 };
 
 /**
@@ -122,6 +130,22 @@ export function graphql(source: "\n  query LuckyChart {\n    me {\n      id\n   
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {\n    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {\n      id\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SetLucky($accountId: ID!, $otherAccountId: ID!, $lucky: Boolean!) {\n    setLucky(accountId: $accountId, otherAccountId: $otherAccountId, lucky: $lucky) {\n      id\n      luckyPairs {\n        id\n        accountIds\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    pokemon {\n      ...PokemonFields\n    }\n  }\n"): (typeof documents)["\n  fragment OwnedPokemonFields on OwnedPokemon {\n    pokemonId\n    shadow\n    purified\n    mega\n    dynamax\n    gigantamax\n    pokemon {\n      ...PokemonFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment BattlePartyFields on BattleParty {\n    id\n    type\n    rating\n    members {\n      ...OwnedPokemonFields\n    }\n  }\n"): (typeof documents)["\n  fragment BattlePartyFields on BattleParty {\n    id\n    type\n    rating\n    members {\n      ...OwnedPokemonFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query BattleParties {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        battleParties {\n          ...BattlePartyFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query BattleParties {\n    me {\n      id\n      accounts {\n        id\n        name\n        team\n        notes {\n          ...NoteFields\n        }\n        battleParties {\n          ...BattlePartyFields\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SetBattleParty(\n    $accountId: ID!\n    $type: PokemonType!\n    $members: [OwnedPokemonInput!]!\n    $rating: BattleRating\n  ) {\n    setBattleParty(accountId: $accountId, type: $type, members: $members, rating: $rating) {\n      id\n      battleParties {\n        ...BattlePartyFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SetBattleParty(\n    $accountId: ID!\n    $type: PokemonType!\n    $members: [OwnedPokemonInput!]!\n    $rating: BattleRating\n  ) {\n    setBattleParty(accountId: $accountId, type: $type, members: $members, rating: $rating) {\n      id\n      battleParties {\n        ...BattlePartyFields\n      }\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};
