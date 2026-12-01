@@ -12,7 +12,8 @@ test("type counts, see tiers, fix targets, add a medal and add a Medal note", as
     // The project name too: desktop and phone can start in the same millisecond.
     .fill(`medals-${testInfo.project.name}-${Date.now()}@example.test`);
   await page.getByRole("button", { name: "Sign In (Dev)" }).click();
-  await expect(page.getByText("Add an account first")).toBeVisible();
+  // The first load can be slow while the desktop and phone runs share the dev server.
+  await expect(page.getByText("Add an account first")).toBeVisible({ timeout: 20_000 });
 
   const res = await page.request.post("/api/graphql", {
     data: { query: `mutation { createAccount(input: { name: "Ash" }) { id } }` },

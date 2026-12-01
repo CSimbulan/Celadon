@@ -54,6 +54,7 @@ export default async function globalSetup(config: FullConfig) {
     await settle(page);
     await visit(page, "/lucky");
     await visit(page, "/battle");
+    await visit(page, "/battle/fire");
     await visit(page, "/trade");
     await visit(page, "/unown");
     await visit(page, "/medals");

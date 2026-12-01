@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_POKEMON } from "../server/pokemon/sample";
 import { contrastRatio } from "./contrast";
 import { displayName, formLabel, searchPokemon, speciesName } from "./pokemon";
-import { parseGameType, POKEMON_TYPES, TYPE_INFO } from "./pokemon-types";
+import { parseGameType, POKEMON_TYPES, TYPE_INFO, typeFromSlug, typeSlug } from "./pokemon-types";
 
 describe("names", () => {
   it("spell species the way the games do", () => {
@@ -67,5 +67,15 @@ describe("types", () => {
     expect(parseGameType("POKEMON_TYPE_SHADOW")).toBeNull();
     expect(parseGameType(undefined)).toBeNull();
     expect(TYPE_INFO.PSYCHIC.label).toBe("Psychic");
+  });
+});
+
+describe("type slugs", () => {
+  it("round-trip every type and refuse anything else", () => {
+    for (const type of POKEMON_TYPES) expect(typeFromSlug(typeSlug(type))).toBe(type);
+    expect(typeSlug("FIRE")).toBe("fire");
+    expect(typeFromSlug("Fire")).toBe("FIRE");
+    expect(typeFromSlug("fyre")).toBeNull();
+    expect(typeFromSlug("")).toBeNull();
   });
 });

@@ -152,6 +152,19 @@ export const PokemonFields = graphql(`
     ultraBeast
     costume
     imageUrl
+    baseAttack
+    baseDefense
+    baseStamina
+    fastMoves {
+      moveId
+      name
+      elite
+    }
+    chargedMoves {
+      moveId
+      name
+      elite
+    }
   }
 `);
 
@@ -207,6 +220,14 @@ export const OwnedPokemonFields = graphql(`
     dynamax
     gigantamax
     background
+    level
+    cp
+    ivAttack
+    ivDefense
+    ivStamina
+    fastMove
+    chargedMove
+    chargedMove2
     pokemon {
       ...PokemonFields
     }

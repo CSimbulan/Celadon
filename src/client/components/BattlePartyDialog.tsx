@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@apollo/client/react";
-import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { BATTLE_RATINGS, PARTY_MAX, RATING_INFO, type BattleRating } from "@/lib/battle";
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
@@ -11,11 +11,13 @@ import { Dialog } from "./Dialog";
 import {
   baseName,
   FlagToggles,
+  detailsSummary,
   OwnedPokemonLabel,
   ownedName,
   toInput,
   type OwnedPokemonView,
 } from "./OwnedPokemon";
+import { detailsProblem, OwnedPokemonDetails } from "./OwnedPokemonDetails";
 import { PokemonPicker } from "./PokemonPicker";
 import { Alert, button } from "./ui";
 
@@ -69,6 +71,12 @@ export function BattlePartyDialog({
   );
 }
 
+type Member = OwnedPokemonView & { key: string };
+
+/** Keys for party members, unique on the page. */
+let nextKey = 0;
+const withKey = (m: OwnedPokemonView): Member => ({ ...m, key: String(nextKey++) });
+
 const RATING_CHOICES: { value: BattleRating | null; label: string }[] = [
   { value: null, label: "Not Rated" },
   ...BATTLE_RATINGS.map((r) => ({ value: r, label: RATING_INFO[r].label })),
@@ -83,7 +91,16 @@ function PartyEditor({
   onClose: () => void;
   saveRef: RefObject<(() => void) | null>;
 }) {
-  const [members, setMembers] = useState(target.members);
+  // Each member gets a key that stays put when it's moved, so its details boxes move with it.
+  const [members, setMembers] = useState<Member[]>(() => target.members.map(withKey));
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const toggleDetails = (key: string, open?: boolean) =>
+    setExpanded((all) => {
+      const next = new Set(all);
+      if (open ?? !next.has(key)) next.add(key);
+      else next.delete(key);
+      return next;
+    });
   const [rating, setRating] = useState(target.rating);
   const [allTypes, setAllTypes] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -91,7 +108,7 @@ function PartyEditor({
   const full = members.length >= PARTY_MAX;
   const typeLabel = TYPE_INFO[target.type].label;
 
-  const replace = (i: number, next: OwnedPokemonView) =>
+  const replace = (i: number, next: Member) =>
     setMembers((ms) => ms.map((m, j) => (j === i ? next : m)));
   const move = (i: number, by: number) =>
     setMembers((ms) => {
@@ -103,6 +120,14 @@ function PartyEditor({
   async function onSave() {
     if (loading) return;
     setProblem(null);
+    for (const m of members) {
+      const issue = detailsProblem(m);
+      if (issue) {
+        toggleDetails(m.key, true);
+        setProblem(`Check ${baseName(m)}'s details. ${issue}`);
+        return;
+      }
+    }
     try {
       await save({
         variables: {
@@ -160,39 +185,72 @@ function PartyEditor({
         {members.length > 0 ? (
           <ol className="border-border divide-border divide-y rounded-xl border" aria-label="Party">
             {members.map((m, i) => (
-              <li key={i} className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center">
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <OwnedPokemonLabel pokemon={m} />
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <FlagToggles
-                    pokemon={m}
-                    flags={BATTLE_FLAGS}
-                    onChange={(next) => replace(i, next)}
-                  />
-                  <div className="flex shrink-0">
-                    <IconButton
-                      label={`Move ${baseName(m)} Up`}
-                      disabled={i === 0}
-                      onClick={() => move(i, -1)}
-                    >
-                      <ArrowUp size={15} aria-hidden />
-                    </IconButton>
-                    <IconButton
-                      label={`Move ${baseName(m)} Down`}
-                      disabled={i === members.length - 1}
-                      onClick={() => move(i, 1)}
-                    >
-                      <ArrowDown size={15} aria-hidden />
-                    </IconButton>
-                    <IconButton
-                      label={`Remove ${baseName(m)}`}
-                      onClick={() => setMembers((ms) => ms.filter((_, j) => j !== i))}
-                    >
-                      <X size={15} aria-hidden />
-                    </IconButton>
+              <li key={m.key} className="flex flex-col gap-2 px-3 py-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <OwnedPokemonLabel pokemon={m} />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <FlagToggles
+                      pokemon={m}
+                      flags={BATTLE_FLAGS}
+                      onChange={(next) => replace(i, next)}
+                    />
+                    <div className="flex shrink-0">
+                      <IconButton
+                        label={`Move ${baseName(m)} Up`}
+                        disabled={i === 0}
+                        onClick={() => move(i, -1)}
+                      >
+                        <ArrowUp size={15} aria-hidden />
+                      </IconButton>
+                      <IconButton
+                        label={`Move ${baseName(m)} Down`}
+                        disabled={i === members.length - 1}
+                        onClick={() => move(i, 1)}
+                      >
+                        <ArrowDown size={15} aria-hidden />
+                      </IconButton>
+                      <IconButton
+                        label={`Remove ${baseName(m)}`}
+                        onClick={() => setMembers((ms) => ms.filter((_, j) => j !== i))}
+                      >
+                        <X size={15} aria-hidden />
+                      </IconButton>
+                    </div>
                   </div>
                 </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <button
+                    type="button"
+                    aria-expanded={expanded.has(m.key)}
+                    aria-label={`Details for ${baseName(m)}`}
+                    onClick={() => toggleDetails(m.key)}
+                    className="text-blue-text inline-flex items-center gap-1 text-sm font-medium"
+                  >
+                    <ChevronDown
+                      size={15}
+                      aria-hidden
+                      className={
+                        expanded.has(m.key)
+                          ? "rotate-180 transition-transform"
+                          : "transition-transform"
+                      }
+                    />
+                    Details
+                  </button>
+                  {!expanded.has(m.key) && (
+                    <span className="text-muted min-w-0 text-xs">
+                      {detailsSummary(m) || "Level, IVs, CP and moves"}
+                    </span>
+                  )}
+                </div>
+                {expanded.has(m.key) && (
+                  <OwnedPokemonDetails
+                    pokemon={m}
+                    onChange={(next) => replace(i, { ...next, key: m.key })}
+                  />
+                )}
               </li>
             ))}
           </ol>
@@ -214,7 +272,10 @@ function PartyEditor({
             placeholder={allTypes ? "Search every type" : `Search ${typeLabel} Pokémon`}
             onChange={(picked) => {
               if (picked)
-                setMembers((ms) => [...ms, { ...ownedPokemon(picked.id), pokemon: picked }]);
+                setMembers((ms) => [
+                  ...ms,
+                  withKey({ ...ownedPokemon(picked.id), pokemon: picked }),
+                ]);
             }}
           />
           <label className="flex items-center gap-2 text-sm">

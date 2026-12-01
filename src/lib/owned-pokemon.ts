@@ -4,6 +4,7 @@
 // its Mongoose sub-schema. Legendary, Mythical and Costume aren't tags: they come from the data.
 
 import { z } from "zod";
+import { isLevel } from "./cp";
 
 /** The tags a Pokémon can have, in the order they're shown. */
 export const OWNED_POKEMON_FLAGS = [
@@ -48,7 +49,52 @@ export const TRADE_FLAGS = [
   "background",
 ] as const satisfies readonly OwnedPokemonFlag[];
 
-export type OwnedPokemon = { pokemonId: string } & Record<OwnedPokemonFlag, boolean>;
+/**
+ * One Pokémon's own numbers and moves, each optional (null when not entered). Moves are the game's
+ * ids ("FIRE_SPIN_FAST"), or free text when the Pokémon data has no moves for it.
+ */
+export type PokemonDetails = {
+  level: number | null;
+  cp: number | null;
+  ivAttack: number | null;
+  ivDefense: number | null;
+  ivStamina: number | null;
+  fastMove: string | null;
+  chargedMove: string | null;
+  chargedMove2: string | null;
+};
+
+export const DETAIL_FIELDS = [
+  "level",
+  "cp",
+  "ivAttack",
+  "ivDefense",
+  "ivStamina",
+  "fastMove",
+  "chargedMove",
+  "chargedMove2",
+] as const satisfies readonly (keyof PokemonDetails)[];
+
+export const NO_DETAILS: PokemonDetails = {
+  level: null,
+  cp: null,
+  ivAttack: null,
+  ivDefense: null,
+  ivStamina: null,
+  fastMove: null,
+  chargedMove: null,
+  chargedMove2: null,
+};
+
+export const IV_MAX = 15;
+export const CP_LIMIT = 10000;
+export const MOVE_MAX = 40;
+
+export type OwnedPokemon = { pokemonId: string } & Record<OwnedPokemonFlag, boolean> &
+  PokemonDetails;
+
+/** Whether any detail has been entered. */
+export const hasDetails = (p: Partial<PokemonDetails>) => DETAIL_FIELDS.some((f) => p[f] != null);
 
 /**
  * Tags that can't go together: a Pokémon is shadow or purified, never both; Dynamax and
@@ -74,6 +120,7 @@ export function ownedPokemon(pokemonId: string): OwnedPokemon {
       OwnedPokemonFlag,
       boolean
     >),
+    ...NO_DETAILS,
   };
 }
 
@@ -87,8 +134,52 @@ export function setFlag(p: OwnedPokemon, flag: OwnedPokemonFlag, on: boolean): O
 /** The tags that are on, in display order. */
 export const flagsOf = (p: OwnedPokemon) => OWNED_POKEMON_FLAGS.filter((f) => p[f]);
 
-/** The same Pokémon with the same tags gives the same key: "CHARIZARD|shiny,lucky". */
-export const ownedKey = (p: OwnedPokemon) => `${p.pokemonId}|${flagsOf(p).join(",")}`;
+/**
+ * The same Pokémon with the same tags (and the same details, when it has any) gives the same key:
+ * "CHARIZARD|shiny,lucky", or "CHARIZARD|shiny|40,15,15,15,…" for one with details.
+ */
+export function ownedKey(p: OwnedPokemon): string {
+  const key = `${p.pokemonId}|${flagsOf(p).join(",")}`;
+  return hasDetails(p) ? `${key}|${DETAIL_FIELDS.map((f) => p[f] ?? "").join(",")}` : key;
+}
+
+const iv = z
+  .number()
+  .int("IVs are whole numbers")
+  .min(0, "IVs go from 0 to 15")
+  .max(IV_MAX, "IVs go from 0 to 15")
+  .nullable()
+  .default(null);
+
+const move = z
+  .string()
+  .trim()
+  .max(MOVE_MAX, `Use at most ${MOVE_MAX} characters for a move`)
+  .nullable()
+  .default(null)
+  .transform((m) => m || null);
+
+/** The details' rules, shared by the forms and the server. */
+export const detailsShape = {
+  level: z
+    .number()
+    .refine(isLevel, "Levels go from 1 to 51 in half steps")
+    .nullable()
+    .default(null),
+  cp: z
+    .number()
+    .int("CP is a whole number")
+    .min(10, "CP starts at 10")
+    .max(CP_LIMIT, "That CP is too high")
+    .nullable()
+    .default(null),
+  ivAttack: iv,
+  ivDefense: iv,
+  ivStamina: iv,
+  fastMove: move,
+  chargedMove: move,
+  chargedMove2: move,
+};
 
 export const ownedPokemonSchema = z
   .object({
@@ -99,6 +190,7 @@ export const ownedPokemonSchema = z
     ...(Object.fromEntries(
       OWNED_POKEMON_FLAGS.map((f) => [f, z.boolean().default(false)]),
     ) as Record<OwnedPokemonFlag, z.ZodDefault<z.ZodBoolean>>),
+    ...detailsShape,
   })
   .refine(
     (p) => OWNED_POKEMON_FLAGS.every((f) => !p[f] || CONFLICTS[f].every((other) => !p[other])),

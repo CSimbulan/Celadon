@@ -1,42 +1,71 @@
 "use client";
 
-// An owned Pokémon (src/lib/owned-pokemon.ts) on screen: its picture, name and tags, with
-// toggles to change the tags. Battle parties use it first; the other trackers reuse it.
+// An owned Pokémon (src/lib/owned-pokemon.ts) on screen: its picture, name, tags and details,
+// with toggles for the tags (the details editor is in OwnedPokemonDetails.tsx). Battle Parties
+// and Trade Fodder use it.
 
 import type { OwnedPokemonFieldsFragment } from "@/gql/graphql";
 import {
+  DETAIL_FIELDS,
   FLAG_LABELS,
   flagsOf,
   OWNED_POKEMON_FLAGS,
   setFlag,
   type OwnedPokemon,
   type OwnedPokemonFlag,
+  type PokemonDetails,
 } from "@/lib/owned-pokemon";
-import { displayName, formLabel } from "@/lib/pokemon";
+import { displayName, formLabel, moveName } from "@/lib/pokemon";
 import type { PickedPokemon } from "./PokemonPicker";
 import { PokemonAvatar } from "./PokemonBadges";
 
 /** An owned Pokémon with the details the screen needs (`pokemon` is null if unknown). */
 export type OwnedPokemonView = OwnedPokemon & { pokemon: PickedPokemon | null };
 
-const tagsOf = (p: OwnedPokemon) =>
-  Object.fromEntries(OWNED_POKEMON_FLAGS.map((f) => [f, !!p[f]])) as Record<
+type Fields = Pick<OwnedPokemon, OwnedPokemonFlag> & Partial<PokemonDetails>;
+
+/** The tags (false when missing) and details (null when missing) of `p`. */
+const fieldsOf = (p: Fields) => ({
+  ...(Object.fromEntries(OWNED_POKEMON_FLAGS.map((f) => [f, !!p[f]])) as Record<
     OwnedPokemonFlag,
     boolean
-  >;
+  >),
+  ...(Object.fromEntries(DETAIL_FIELDS.map((f) => [f, p[f] ?? null])) as PokemonDetails),
+});
 
 /** Strip GraphQL's extra fields, keeping what the screen and the mutation need. */
 export const toView = (p: OwnedPokemonFieldsFragment): OwnedPokemonView => ({
   pokemonId: p.pokemonId,
-  ...tagsOf(p),
+  ...fieldsOf(p),
   pokemon: p.pokemon ?? null,
 });
 
-/** The mutation's input: just the id and the tags. */
+/** The mutation's input: the id, the tags and the details. */
 export const toInput = (p: OwnedPokemon): OwnedPokemon => ({
   pokemonId: p.pokemonId,
-  ...tagsOf(p),
+  ...fieldsOf(p),
 });
+
+/** A move as text: "Fire Spin" from a game id, or what was typed. */
+export const moveLabel = (move: string) => (/^[A-Z0-9_]+$/.test(move) ? moveName(move) : move);
+
+/**
+ * The details in one line: "Lv 40 · CP 2,889 · 15/15/15 · Fire Spin · Blast Burn / Overheat".
+ * Empty when none are entered.
+ */
+export function detailsSummary(p: Partial<PokemonDetails>): string {
+  const ivs = [p.ivAttack, p.ivDefense, p.ivStamina];
+  const charged = [p.chargedMove, p.chargedMove2].filter((m): m is string => !!m).map(moveLabel);
+  return [
+    p.level != null && `Lv ${p.level}`,
+    p.cp != null && `CP ${p.cp.toLocaleString("en")}`,
+    ivs.some((v) => v != null) && ivs.map((v) => v ?? "?").join("/"),
+    p.fastMove && moveLabel(p.fastMove),
+    charged.length > 0 && charged.join(" / "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 /** "Raichu (Alola)", or the id as words when the Pokémon isn't known ("SOME_FORM" → "Some Form"). */
 export const baseName = (p: OwnedPokemonView): string =>

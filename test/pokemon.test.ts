@@ -11,6 +11,7 @@ import {
   pokemonIndex,
   resetPokemonMemory,
   SAVED_TTL_MS,
+  CACHE_ID,
 } from "../src/server/pokemon";
 import { parsePokemonList } from "../src/server/pokemon/parse";
 
@@ -52,7 +53,15 @@ const API_LIST = [
     pokemonId: "RATTATA",
     dexNumber: 19,
     data: {
-      pokemonSettings: { pokemonId: "RATTATA", type: "POKEMON_TYPE_NORMAL" },
+      pokemonSettings: {
+        pokemonId: "RATTATA",
+        type: "POKEMON_TYPE_NORMAL",
+        stats: { baseStamina: 102, baseAttack: 103, baseDefense: 70 },
+        quickMoves: ["TACKLE_FAST", "QUICK_ATTACK_FAST"],
+        cinematicMoves: ["DIG", "BODY_SLAM"],
+        eliteCinematicMove: ["HYPER_FANG"],
+        shadow: { shadowChargeMove: "FRUSTRATION", purifiedChargeMove: "RETURN" },
+      },
       formSettings: { forms: [{ form: "RATTATA_NORMAL" }, { form: "RATTATA_ALOLA" }] },
       assetData: { fileNames: ["pm19.icon.png", "pm19.s.icon.png"] },
     },
@@ -70,6 +79,8 @@ const API_LIST = [
             type: "POKEMON_TYPE_DARK",
             type2: "POKEMON_TYPE_NORMAL",
             form: "RATTATA_ALOLA",
+            quickMoves: ["BITE_FAST"],
+            cinematicMoves: ["CRUNCH"],
           },
           assetData: { fileNames: ["pm19.fALOLA.icon.png", "pm19.fALOLA.s.icon.png"] },
         },
@@ -114,6 +125,10 @@ describe("parsePokemonList", () => {
         costume: false,
         icon: "pm19.icon.png",
         shinyIcon: "pm19.s.icon.png",
+        stats: { attack: 103, defense: 70, stamina: 102 },
+        fastMoves: ["TACKLE_FAST", "QUICK_ATTACK_FAST"],
+        chargedMoves: ["DIG", "BODY_SLAM", "HYPER_FANG", "FRUSTRATION", "RETURN"],
+        eliteMoves: ["HYPER_FANG", "FRUSTRATION", "RETURN"],
       },
       {
         id: "RATTATA_ALOLA",
@@ -126,6 +141,11 @@ describe("parsePokemonList", () => {
         costume: false,
         icon: "pm19.fALOLA.icon.png",
         shinyIcon: "pm19.fALOLA.s.icon.png",
+        // Its own moves; the base stats come from the species when the form has none.
+        stats: { attack: 103, defense: 70, stamina: 102 },
+        fastMoves: ["BITE_FAST"],
+        chargedMoves: ["CRUNCH"],
+        eliteMoves: [],
       },
       expect.objectContaining({ id: "PIKACHU", form: null }),
       // A form without its own types uses the species' types.
@@ -135,7 +155,12 @@ describe("parsePokemonList", () => {
         types: ["ELECTRIC"],
         costume: true,
       }),
-      expect.objectContaining({ id: "MEWTWO", pokemonClass: "LEGENDARY" }),
+      expect.objectContaining({
+        id: "MEWTWO",
+        pokemonClass: "LEGENDARY",
+        stats: null,
+        fastMoves: [],
+      }),
     ]);
   });
 
@@ -176,7 +201,7 @@ describe("pokemonIndex", () => {
 
   it("uses the saved copy for a day, without calling the API", async () => {
     await PokemonCacheModel.create({
-      _id: "index",
+      _id: CACHE_ID,
       fetchedAt: new Date(Date.now() - SAVED_TTL_MS + 60_000),
       entries: parsePokemonList(API_LIST).slice(0, 1),
     });
@@ -187,7 +212,7 @@ describe("pokemonIndex", () => {
 
   it("refreshes an old copy, and keeps using it if the API is down", async () => {
     await PokemonCacheModel.create({
-      _id: "index",
+      _id: CACHE_ID,
       fetchedAt: new Date(Date.now() - SAVED_TTL_MS - 1),
       entries: parsePokemonList(API_LIST).slice(0, 1),
     });
@@ -200,7 +225,7 @@ describe("pokemonIndex", () => {
     vi.useFakeTimers({ now: Date.now() + MEMORY_TTL_MS + 1, toFake: ["Date"] });
     fakeApi(() => Response.json(API_LIST));
     expect(await pokemonIndex()).toHaveLength(5);
-    const saved = await PokemonCacheModel.findById("index").lean();
+    const saved = await PokemonCacheModel.findById(CACHE_ID).lean();
     expect(saved!.entries).toHaveLength(5);
   });
 
@@ -296,5 +321,34 @@ describe("GraphQL", () => {
     expect(result.errors![0].message).toBe(
       "Pokémon data isn't available right now. Try again in a minute.",
     );
+  });
+
+  it("lists a Pokémon's moves (elite ones marked) and base stats", async () => {
+    const result = await run(
+      `{ pokemon(id: "CHARIZARD") { baseAttack baseDefense baseStamina
+        fastMoves { moveId name elite } chargedMoves { moveId name elite } } }`,
+    );
+    const charizard = result.data!.pokemon;
+    expect(charizard).toMatchObject({ baseAttack: 223, baseDefense: 173, baseStamina: 186 });
+    expect(charizard.fastMoves).toContainEqual({
+      moveId: "FIRE_SPIN_FAST",
+      name: "Fire Spin",
+      elite: false,
+    });
+    expect(charizard.fastMoves).toContainEqual({
+      moveId: "DRAGON_BREATH_FAST",
+      name: "Dragon Breath",
+      elite: true,
+    });
+    expect(charizard.chargedMoves).toContainEqual({
+      moveId: "BLAST_BURN",
+      name: "Blast Burn",
+      elite: true,
+    });
+    expect(charizard.chargedMoves).toContainEqual({
+      moveId: "FRUSTRATION",
+      name: "Frustration",
+      elite: true,
+    });
   });
 });

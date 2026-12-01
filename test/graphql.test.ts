@@ -375,6 +375,65 @@ describe("battle parties", () => {
   });
 });
 
+describe("pokemon details", () => {
+  const SET = `mutation ($a: ID!, $members: [OwnedPokemonInput!]!) {
+    setBattleParty(accountId: $a, type: FIRE, members: $members) {
+      battleParties { members { pokemonId level cp ivAttack ivDefense ivStamina fastMove chargedMove chargedMove2 } }
+    }
+  }`;
+
+  it("keeps a party member's level, CP, IVs and moves", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const charizard = {
+      pokemonId: "CHARIZARD",
+      level: 40.5,
+      cp: 2920,
+      ivAttack: 15,
+      ivDefense: 14,
+      ivStamina: 13,
+      fastMove: "FIRE_SPIN_FAST",
+      chargedMove: "BLAST_BURN",
+      chargedMove2: " Dragon Claw ",
+    };
+    const data = await run(ann, SET, { a: ash.id, members: [charizard, { pokemonId: "HO_OH" }] });
+    const [first, second] = data.setBattleParty.battleParties[0].members;
+    expect(first).toEqual({ ...charizard, chargedMove2: "Dragon Claw" });
+    expect(second).toMatchObject({ pokemonId: "HO_OH", level: null, cp: null, fastMove: null });
+  });
+
+  it("refuses details out of range", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    for (const bad of [
+      { level: 0.5 },
+      { level: 40.25 },
+      { level: 52 },
+      { ivAttack: 16 },
+      { ivDefense: -1 },
+      { cp: 5 },
+      { cp: 20000 },
+      { fastMove: "x".repeat(41) },
+    ])
+      expect(
+        await errorCode(ann, SET, { a: ash.id, members: [{ pokemonId: "CHARIZARD", ...bad }] }),
+      ).toBe("BAD_USER_INPUT");
+  });
+
+  it("keeps trade entries with different details apart", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const ADD = `mutation ($a: ID!, $p: OwnedPokemonInput!) {
+      addTradeFodder(accountId: $a, pokemon: $p) { tradeFodder { quantity pokemon { ivAttack } } }
+    }`;
+    const hundo = { pokemonId: "MEWTWO", ivAttack: 15, ivDefense: 15, ivStamina: 15 };
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "MEWTWO" } });
+    await run(ann, ADD, { a: ash.id, p: hundo });
+    const data = await run(ann, ADD, { a: ash.id, p: hundo });
+    expect(data.addTradeFodder.tradeFodder).toEqual([
+      { quantity: 1, pokemon: { ivAttack: null } },
+      { quantity: 2, pokemon: { ivAttack: 15 } },
+    ]);
+  });
+});
+
 describe("trade fodder", () => {
   const ENTRY = `id accountId quantity note pokemon { pokemonId shiny lucky purified background pokemon { name } }`;
   const ADD = `mutation ($a: ID!, $p: OwnedPokemonInput!, $q: Int, $note: String) {

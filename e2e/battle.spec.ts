@@ -64,6 +64,23 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
     .filter({ hasText: /^Strong$/ })
     .click();
   await expect(dialog.getByRole("radio", { name: "Strong" })).toBeChecked();
+
+  // Details: CP is worked out from the level and IVs; a bad IV stops the save.
+  await dialog.getByRole("button", { name: "Details for Charizard" }).click();
+  await dialog.getByLabel("Level").fill("40");
+  await dialog.getByLabel("Attack IV").fill("16");
+  await dialog.getByLabel("Defense IV").fill("15");
+  await dialog.getByLabel("HP IV").fill("15");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(
+    dialog.getByText("Check Charizard's details. Attack IV: IVs go from 0 to 15"),
+  ).toBeVisible();
+  await dialog.getByLabel("Attack IV").fill("15");
+  await expect(dialog.getByLabel("CP")).toHaveValue("2,889");
+  await dialog.getByLabel("Fast Move").selectOption({ label: "Fire Spin" });
+  await dialog
+    .getByLabel("Charged Move", { exact: true })
+    .selectOption({ label: "Blast Burn (Elite)" });
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("35 of 36 parties need work")).toBeVisible();
@@ -91,6 +108,36 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
     page.getByRole("button", { name: "Water party for Ash", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Needs Work Only" }).click();
+
+  // Tapping a type opens its page: every account's party for it, one card each.
+  await page.getByRole("link", { name: "Compare Fire parties" }).click();
+  await expect(page).toHaveURL(/\/battle\/fire$/);
+  await expect(page.getByRole("heading", { name: "Fire Parties" })).toBeVisible();
+  const ashCard = page.getByRole("listitem", { name: "Ash", exact: true });
+  await expect(ashCard).toContainText("Strong");
+  await expect(ashCard.getByRole("listitem")).toHaveText([
+    /Charizard\s*Mega\s*Lv 40 · CP 2,889 · 15\/15\/15 · Fire Spin · Blast Burn/,
+    "Empty",
+    "Empty",
+    "Empty",
+    "Empty",
+    "Empty",
+  ]);
+  const mistyCard = page.getByRole("listitem", { name: "Misty", exact: true });
+  await expect(mistyCard).toContainText("Not rated");
+  await expect(mistyCard.getByRole("listitem", { name: "Empty slot" })).toHaveCount(6);
+  // Edit Party opens the editor on this page.
+  await mistyCard.getByRole("button", { name: "Edit Fire party for Misty" }).click();
+  await page
+    .getByRole("dialog", { name: "Misty · Fire Party" })
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  // The type chips switch type; All Types goes back.
+  await page.getByRole("link", { name: "Water parties" }).click();
+  await expect(page).toHaveURL(/\/battle\/water$/);
+  await expect(page.getByRole("heading", { name: "Water Parties" })).toBeVisible();
+  await page.getByRole("link", { name: "All Types" }).click();
+  await expect(page).toHaveURL(/\/battle$/);
 
   // A Battle note shows in the General tab's feed, linked back here.
   if (isMobile) await page.getByLabel("Account", { exact: true }).selectOption({ label: "Misty" });

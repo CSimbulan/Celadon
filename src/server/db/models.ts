@@ -98,7 +98,7 @@ export interface NoteDoc extends Timestamps {
 
 /**
  * The Pokémon list fetched from pokemon-go-api, saved so every server instance can use it without
- * waking the API (see src/server/pokemon/index.ts). One document, `_id: "index"`.
+ * waking the API (see src/server/pokemon/index.ts). One document, `_id: CACHE_ID`.
  */
 export interface PokemonCacheDoc {
   _id: string;
@@ -273,6 +273,15 @@ export const ownedPokemonSchema = new Schema<OwnedPokemon>(
     ...Object.fromEntries(
       OWNED_POKEMON_FLAGS.map((f) => [f, { type: Boolean, required: true, default: false }]),
     ),
+    // Details (src/lib/owned-pokemon.ts), null until entered. Older documents may lack them.
+    level: { type: Number, default: null },
+    cp: { type: Number, default: null },
+    ivAttack: { type: Number, default: null },
+    ivDefense: { type: Number, default: null },
+    ivStamina: { type: Number, default: null },
+    fastMove: { type: String, default: null },
+    chargedMove: { type: String, default: null },
+    chargedMove2: { type: String, default: null },
   },
   { _id: false },
 );

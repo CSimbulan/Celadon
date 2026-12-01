@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { BattlePartiesQuery as BattlePartiesData } from "@/gql/graphql";
 import { BATTLE_RATINGS, needsWork, PARTY_MAX, RATING_INFO, type BattleRating } from "@/lib/battle";
-import { POKEMON_TYPES, TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
+import { POKEMON_TYPES, TYPE_INFO, typeSlug, type PokemonType } from "@/lib/pokemon-types";
 import { TEAM_INFO } from "@/lib/teams";
 import { BattlePartiesQuery } from "../operations";
 import { BattlePartyDialog, partySummary, type PartyTarget } from "./BattlePartyDialog";
@@ -95,12 +95,25 @@ export function BattleParties() {
 
   const open = (p: PartyTarget) => setEditing({ accountId: p.account.id, type: p.type });
 
+  /** A type's badge as a link to that type's parties, one card per account. */
+  const typeLink = (type: PokemonType) => (
+    <Link
+      href={`/battle/${typeSlug(type)}`}
+      aria-label={`Compare ${TYPE_INFO[type].label} parties`}
+      title={`Compare ${TYPE_INFO[type].label} parties`}
+      className="inline-block rounded ring-offset-1 hover:ring-2 hover:ring-foreground/40"
+    >
+      <TypeBadge type={type} />
+    </Link>
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Battle Parties</h1>
         <p className="text-muted mt-1 text-sm">
-          Your best attackers of each type, per account. Tap a party to change it and rate it.
+          Your best attackers of each type, per account. Tap a party to change it and rate it, or a
+          type to compare every account&apos;s party for it.
         </p>
       </div>
 
@@ -164,7 +177,7 @@ export function BattleParties() {
                   <th className="bg-surface sticky left-0 z-[1]" />
                   {POKEMON_TYPES.map((type) => (
                     <th key={type} scope="col" className="px-0.5 py-2 text-center">
-                      <TypeBadge type={type} />
+                      {typeLink(type)}
                     </th>
                   ))}
                 </tr>
@@ -233,6 +246,14 @@ export function BattleParties() {
                   </select>
                 </div>
                 {notesButton(selected)}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <p className="text-sm font-medium">Compare Accounts</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {POKEMON_TYPES.map((type) => (
+                    <span key={type}>{typeLink(type)}</span>
+                  ))}
+                </div>
               </div>
               <ul className="border-border bg-surface divide-border divide-y rounded-xl border">
                 {POKEMON_TYPES.map((type) => partyOf(selected, type))

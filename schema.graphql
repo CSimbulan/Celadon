@@ -106,6 +106,22 @@ type MedalProgress {
   progress: Int!
 }
 
+"""
+A move a Pokémon can know. No `id` field on purpose: whether it's elite depends on the Pokémon.
+"""
+type Move {
+  """Needs an Elite TM, or comes only with shadow or purified Pokémon."""
+  elite: Boolean!
+
+  """The game's id ("FIRE_SPIN_FAST")."""
+  moveId: String!
+
+  """
+  "Fire Spin"
+  """
+  name: String!
+}
+
 type Mutation {
   """
   Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to that entry's quantity (its note is kept). Returns the owner.
@@ -214,8 +230,16 @@ A Pokémon an account owns, with its tags. Shared by the trackers (battle partie
 """
 type OwnedPokemon {
   background: Boolean!
+  chargedMove: String
+  chargedMove2: String
+  cp: Int
   dynamax: Boolean!
+  fastMove: String
   gigantamax: Boolean!
+  ivAttack: Int
+  ivDefense: Int
+  ivStamina: Int
+  level: Float
   lucky: Boolean!
   mega: Boolean!
 
@@ -233,8 +257,24 @@ type OwnedPokemon {
 
 input OwnedPokemonInput {
   background: Boolean
+  chargedMove: String
+
+  """The second charged move, once unlocked."""
+  chargedMove2: String
+  cp: Int
   dynamax: Boolean
+
+  """A move id ("FIRE_SPIN_FAST"), or free text."""
+  fastMove: String
   gigantamax: Boolean
+
+  """0 to 15, like each IV."""
+  ivAttack: Int
+  ivDefense: Int
+  ivStamina: Int
+
+  """1 to 51, in half steps."""
+  level: Float
   lucky: Boolean
   mega: Boolean
   pokemonId: ID!
@@ -245,8 +285,19 @@ input OwnedPokemonInput {
 
 """A Pokémon species or one of its forms, from pokemon-go-api."""
 type Pokemon {
+  baseAttack: Int
+  baseDefense: Int
+  baseStamina: Int
+
+  """Charged moves it can know, elite and shadow/purified ones included."""
+  chargedMoves: [Move!]!
   costume: Boolean!
   dex: Int!
+
+  """
+  Fast moves it can know, elite ones included (empty if the data has none).
+  """
+  fastMoves: [Move!]!
 
   """"Alola", "Fall 2019", "A"; null for the base form."""
   form: String

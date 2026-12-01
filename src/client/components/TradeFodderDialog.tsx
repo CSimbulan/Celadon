@@ -2,7 +2,15 @@
 
 import { useMutation } from "@apollo/client/react";
 import { useState, type FormEvent } from "react";
-import { ownedKey, ownedPokemon, TRADE_FLAGS, type OwnedPokemon } from "@/lib/owned-pokemon";
+import { ChevronDown } from "lucide-react";
+import {
+  hasDetails,
+  NO_DETAILS,
+  ownedKey,
+  ownedPokemon,
+  TRADE_FLAGS,
+  type OwnedPokemon,
+} from "@/lib/owned-pokemon";
 import { QUANTITY_MAX, quantitySchema, TRADE_NOTE_MAX, tradeNoteSchema } from "@/lib/trade";
 import { AddTradeFodderMutation, UpdateTradeFodderMutation } from "../operations";
 import { Dialog } from "./Dialog";
@@ -13,6 +21,7 @@ import {
   toInput,
   type OwnedPokemonView,
 } from "./OwnedPokemon";
+import { detailsProblem, OwnedPokemonDetails } from "./OwnedPokemonDetails";
 import { PokemonPicker, type PickedPokemon } from "./PokemonPicker";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
@@ -100,7 +109,13 @@ function TradeForm({
   );
   const [quantity, setQuantity] = useState(String(editing?.quantity ?? 1));
   const [note, setNote] = useState(editing?.note ?? "");
-  const [errors, setErrors] = useState<{ pokemon?: string; quantity?: string; note?: string }>({});
+  const [errors, setErrors] = useState<{
+    pokemon?: string;
+    quantity?: string;
+    note?: string;
+    details?: string;
+  }>({});
+  const [showDetails, setShowDetails] = useState(hasDetails(tags));
   const [add, adding] = useMutation(AddTradeFodderMutation);
   const [update, updating] = useMutation(UpdateTradeFodderMutation);
   const busy = adding.loading || updating.loading;
@@ -128,9 +143,11 @@ function TradeForm({
       pokemon: pokemonId ? undefined : "Pick a Pokémon",
       quantity: q.success ? undefined : q.error.issues[0]?.message,
       note: n.success ? undefined : n.error.issues[0]?.message,
+      details: detailsProblem(tags) ?? undefined,
     };
     setErrors(next);
-    if (next.pokemon || !q.success || !n.success) return;
+    if (next.details) setShowDetails(true);
+    if (next.pokemon || next.details || !q.success || !n.success) return;
     try {
       if (editing) {
         await update({
@@ -184,6 +201,8 @@ function TradeForm({
               value={picked}
               onChange={(p) => {
                 setPicked(p);
+                // Details belong to one Pokémon (its moves, its CP): start them again.
+                setTags((t) => ({ ...t, ...NO_DETAILS }));
                 if (p) setErrors((e) => ({ ...e, pokemon: undefined }));
               }}
             />
@@ -198,6 +217,32 @@ function TradeForm({
         </p>
         <FlagToggles pokemon={tags} flags={TRADE_FLAGS} onChange={setTags} />
       </div>
+
+      {pokemonId && (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            aria-expanded={showDetails}
+            onClick={() => setShowDetails((v) => !v)}
+            className="text-blue-text inline-flex items-center gap-1 self-start text-sm font-medium"
+          >
+            <ChevronDown
+              size={15}
+              aria-hidden
+              className={showDetails ? "rotate-180 transition-transform" : "transition-transform"}
+            />
+            Details
+          </button>
+          {showDetails && (
+            <OwnedPokemonDetails
+              key={pokemonId}
+              pokemon={{ ...tags, pokemonId, pokemon: picked }}
+              onChange={(next) => setTags(toInput(next))}
+            />
+          )}
+          {errors.details && <p className="text-danger-text text-xs">{errors.details}</p>}
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
         <TextField

@@ -48,6 +48,12 @@ async function fetchFromApi(): Promise<PokemonEntry[]> {
   return entries;
 }
 
+/**
+ * The saved list's id. Bump it when PokemonEntry gains fields, so copies saved before (without
+ * them) aren't used: v2 added base stats and moves.
+ */
+export const CACHE_ID = "index-v2";
+
 async function load(): Promise<PokemonEntry[]> {
   if (!process.env.POKEMON_API_KEY?.trim()) {
     if (process.env.NODE_ENV === "production") {
@@ -56,12 +62,12 @@ async function load(): Promise<PokemonEntry[]> {
     return SAMPLE_POKEMON;
   }
   await connectDb();
-  const saved = await PokemonCacheModel.findById("index").lean();
+  const saved = await PokemonCacheModel.findById(CACHE_ID).lean();
   if (saved && Date.now() - saved.fetchedAt.getTime() < SAVED_TTL_MS) return saved.entries;
   try {
     const entries = await fetchFromApi();
     await PokemonCacheModel.updateOne(
-      { _id: "index" },
+      { _id: CACHE_ID },
       { $set: { entries, fetchedAt: new Date() } },
       { upsert: true },
     );

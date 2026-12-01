@@ -17,7 +17,7 @@ import {
   ownedPokemonSchema,
   type OwnedPokemon,
 } from "../../lib/owned-pokemon";
-import { searchPokemon, type PokemonEntry } from "../../lib/pokemon";
+import { moveName, searchPokemon, type PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES } from "../../lib/pokemon-types";
 import { insertIndex, planInsert, positionsAfter } from "../../lib/position";
 import { TEAMS } from "../../lib/teams";
@@ -226,6 +226,7 @@ function buildSchema() {
     values: BATTLE_RATINGS,
   });
   const OwnedPokemonRef = builder.objectRef<OwnedPokemon>("OwnedPokemon");
+  const MoveRef = builder.objectRef<{ id: string; elite: boolean }>("Move");
   const BattlePartyRef = builder.objectRef<BattlePartyDoc>("BattleParty");
   const TradeFodderRef = builder.objectRef<TradeFodderDoc>("TradeFodder");
   const MedalCategoryEnum = builder.enumType("MedalCategory", { values: MEDAL_CATEGORIES });
@@ -265,6 +266,34 @@ function buildSchema() {
         description: "Not available yet (pokemon-go-api will add image URLs).",
         resolve: () => null,
       }),
+      baseAttack: t.int({ nullable: true, resolve: (p) => p.stats?.attack ?? null }),
+      baseDefense: t.int({ nullable: true, resolve: (p) => p.stats?.defense ?? null }),
+      baseStamina: t.int({ nullable: true, resolve: (p) => p.stats?.stamina ?? null }),
+      fastMoves: t.field({
+        type: [MoveRef],
+        description: "Fast moves it can know, elite ones included (empty if the data has none).",
+        resolve: (p) =>
+          (p.fastMoves ?? []).map((id) => ({ id, elite: !!p.eliteMoves?.includes(id) })),
+      }),
+      chargedMoves: t.field({
+        type: [MoveRef],
+        description: "Charged moves it can know, elite and shadow/purified ones included.",
+        resolve: (p) =>
+          (p.chargedMoves ?? []).map((id) => ({ id, elite: !!p.eliteMoves?.includes(id) })),
+      }),
+    }),
+  });
+
+  MoveRef.implement({
+    description:
+      "A move a Pokémon can know. No `id` field on purpose: whether it's elite depends on the Pokémon.",
+    fields: (t) => ({
+      moveId: t.string({ description: 'The game\'s id ("FIRE_SPIN_FAST").', resolve: (m) => m.id }),
+      name: t.string({ description: '"Fire Spin"', resolve: (m) => moveName(m.id) }),
+      elite: t.boolean({
+        description: "Needs an Elite TM, or comes only with shadow or purified Pokémon.",
+        resolve: (m) => m.elite,
+      }),
     }),
   });
 
@@ -276,6 +305,14 @@ function buildSchema() {
       ...(Object.fromEntries(
         OWNED_POKEMON_FLAGS.map((f) => [f, t.boolean({ resolve: (p) => !!p[f] })]),
       ) as Record<(typeof OWNED_POKEMON_FLAGS)[number], ReturnType<typeof t.boolean>>),
+      level: t.float({ nullable: true, resolve: (p) => p.level ?? null }),
+      cp: t.int({ nullable: true, resolve: (p) => p.cp ?? null }),
+      ivAttack: t.int({ nullable: true, resolve: (p) => p.ivAttack ?? null }),
+      ivDefense: t.int({ nullable: true, resolve: (p) => p.ivDefense ?? null }),
+      ivStamina: t.int({ nullable: true, resolve: (p) => p.ivStamina ?? null }),
+      fastMove: t.string({ nullable: true, resolve: (p) => p.fastMove ?? null }),
+      chargedMove: t.string({ nullable: true, resolve: (p) => p.chargedMove ?? null }),
+      chargedMove2: t.string({ nullable: true, resolve: (p) => p.chargedMove2 ?? null }),
       pokemon: t.field({
         type: PokemonRef,
         nullable: true,
@@ -498,6 +535,14 @@ function buildSchema() {
         (typeof OWNED_POKEMON_FLAGS)[number],
         ReturnType<typeof t.boolean>
       >),
+      level: t.float({ description: "1 to 51, in half steps." }),
+      cp: t.int(),
+      ivAttack: t.int({ description: "0 to 15, like each IV." }),
+      ivDefense: t.int(),
+      ivStamina: t.int(),
+      fastMove: t.string({ description: 'A move id ("FIRE_SPIN_FAST"), or free text.' }),
+      chargedMove: t.string(),
+      chargedMove2: t.string({ description: "The second charged move, once unlocked." }),
     }),
   });
 

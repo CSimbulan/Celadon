@@ -22,7 +22,16 @@ export type PokemonEntry = {
   /** Icon file names from the game data, e.g. "pm19.fALOLA.icon.png" (no URL yet). */
   icon: string | null;
   shinyIcon: string | null;
+  /** Base attack, defense and stamina (HP), for working out CP; null if the data has none. */
+  stats: PokemonStats | null;
+  /** Move ids it can know ("FIRE_SPIN_FAST"), elite ones included. */
+  fastMoves: string[];
+  chargedMoves: string[];
+  /** Moves from the lists above that need an Elite TM or come with shadow / purified forms. */
+  eliteMoves: string[];
 };
+
+export type PokemonStats = { attack: number; defense: number; stamina: number };
 
 /** Species whose name isn't just its id in title case. */
 const SPECIAL_NAMES: Record<string, string> = {
@@ -118,3 +127,6 @@ export function searchPokemon(
   );
   return scored.slice(0, limit).map((s) => s.entry);
 }
+
+/** "FIRE_SPIN_FAST" → "Fire Spin", "WEATHER_BALL_FIRE" → "Weather Ball Fire". */
+export const moveName = (id: string) => titleCase(id.replace(/_FAST$/, ""));

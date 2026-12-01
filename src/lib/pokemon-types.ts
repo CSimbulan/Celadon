@@ -68,3 +68,12 @@ export function parseGameType(value: unknown): PokemonType | null {
   const type = value.replace(/^POKEMON_TYPE_/, "");
   return (POKEMON_TYPES as readonly string[]).includes(type) ? (type as PokemonType) : null;
 }
+
+/** A type as it appears in a URL: "FIRE" → "fire". */
+export const typeSlug = (type: PokemonType) => type.toLowerCase();
+
+/** "fire" (any case) → "FIRE", or null if it isn't a type. */
+export function typeFromSlug(slug: string): PokemonType | null {
+  const type = slug.toUpperCase();
+  return (POKEMON_TYPES as readonly string[]).includes(type) ? (type as PokemonType) : null;
+}

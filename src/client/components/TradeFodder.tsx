@@ -20,7 +20,7 @@ import {
 } from "../operations";
 import { ConfirmDelete } from "./Dialog";
 import { NotesDialog } from "./Notes";
-import { FlagBadges, OwnedPokemonLabel, ownedName, toView } from "./OwnedPokemon";
+import { detailsSummary, FlagBadges, OwnedPokemonLabel, ownedName, toView } from "./OwnedPokemon";
 import { PokemonTags, TypeBadge } from "./PokemonBadges";
 import { TradeFodderDialog, type TradeDialogMode, type TradeEntry } from "./TradeFodderDialog";
 import { Alert, button } from "./ui";
@@ -301,6 +301,11 @@ export function TradeFodder() {
                               <PokemonTags pokemon={entry.pokemon.pokemon} />
                             )}
                           </p>
+                          {detailsSummary(entry.pokemon) && (
+                            <p className="text-muted pl-10 text-xs">
+                              {detailsSummary(entry.pokemon)}
+                            </p>
+                          )}
                           {entry.note && (
                             <p className="text-muted pl-10 text-sm break-words">{entry.note}</p>
                           )}
