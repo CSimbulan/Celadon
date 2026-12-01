@@ -4,6 +4,7 @@ import { button } from "@/client/components/ui";
 import { HOME_PATH } from "@/lib/return-path";
 import { TEAM_INFO, TEAMS } from "@/lib/teams";
 import { signedInUserId } from "@/server/auth/session";
+import { TeamEmblem } from "@/client/components/TeamChip";
 
 // The landing page for signed-out visitors; signed-in people go straight to the dashboard.
 
@@ -45,9 +46,10 @@ export default async function Home() {
           {TEAMS.map((team) => (
             <li
               key={team}
-              className="rounded-full px-3 py-1 text-sm font-medium"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium"
               style={{ background: TEAM_INFO[team].background, color: TEAM_INFO[team].text }}
             >
+              <TeamEmblem team={team} size={18} />
               {TEAM_INFO[team].label}
             </li>
           ))}

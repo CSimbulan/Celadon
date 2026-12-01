@@ -12,7 +12,6 @@ import {
   type DataFilter,
   type TradeFilter,
 } from "@/lib/trade";
-import { TEAM_INFO } from "@/lib/teams";
 import {
   DeleteTradeFodderMutation,
   TradeFodderQuery,
@@ -23,7 +22,9 @@ import { NotesDialog } from "./Notes";
 import { detailsSummary, FlagBadges, OwnedPokemonLabel, ownedName, toView } from "./OwnedPokemon";
 import { PokemonTags, TypeBadge } from "./PokemonBadges";
 import { TradeFodderDialog, type TradeDialogMode, type TradeEntry } from "./TradeFodderDialog";
-import { Alert, button } from "./ui";
+import { TeamBanner } from "./TeamBanner";
+import { TeamEmblem } from "./TeamChip";
+import { Alert, button, CeladonGradient } from "./ui";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -263,14 +264,12 @@ export function TradeFodder() {
             <section
               key={account.id}
               aria-labelledby={`trade-${account.id}`}
-              className="border-border bg-surface rounded-xl border"
+              className="border-border bg-surface overflow-hidden rounded-xl border"
             >
+              <TeamBanner team={account.team} size="section" />
+              <CeladonGradient />
               <div className="border-border flex items-center gap-2 border-b px-3 py-2">
-                <span
-                  aria-hidden
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ background: TEAM_INFO[account.team].background }}
-                />
+                <TeamEmblem team={account.team} />
                 <h2 id={`trade-${account.id}`} className="min-w-0 truncate font-semibold">
                   {account.name}
                 </h2>
@@ -291,10 +290,10 @@ export function TradeFodder() {
                         className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
                       >
                         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-                          <OwnedPokemonLabel pokemon={entry.pokemon} />
+                          <OwnedPokemonLabel pokemon={entry.pokemon} types={false} />
                           <p className="flex flex-wrap items-center gap-1 pl-10">
                             {entry.pokemon.pokemon?.types.map((t) => (
-                              <TypeBadge key={t} type={t} />
+                              <TypeBadge key={t} type={t} label size={16} />
                             ))}
                             <FlagBadges pokemon={entry.pokemon} flags={TRADE_FLAGS} />
                             {entry.pokemon.pokemon && (

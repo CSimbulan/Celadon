@@ -13,11 +13,11 @@ import {
   TIER_INFO,
   tierOf,
 } from "@/lib/medals";
-import { TEAM_INFO } from "@/lib/teams";
 import { MedalsQuery, SetMedalProgressMutation } from "../operations";
 import { EditableCell } from "./EditableCell";
 import { formatNumber, MedalDialog } from "./MedalDialog";
 import { NotesDialog } from "./Notes";
+import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
 
 type Account = MedalsData["me"]["accounts"][number];
@@ -284,11 +284,7 @@ export function MedalsTracker() {
                         className="bg-surface sticky top-0 z-[2] px-2 py-2 text-left"
                       >
                         <span className="flex items-center gap-1.5">
-                          <span
-                            aria-hidden
-                            className="size-2.5 shrink-0 rounded-full"
-                            style={{ background: TEAM_INFO[account.team].background }}
-                          />
+                          <TeamEmblem team={account.team} />
                           <span className="max-w-32 truncate font-medium">{account.name}</span>
                           {notesButton(account)}
                         </span>

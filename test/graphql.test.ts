@@ -146,6 +146,39 @@ describe("accounts", () => {
     expect(data.moveAccount.accounts.map((x: { name: string }) => x.name)).toEqual(["C", "B", "A"]);
   });
 
+  it("keeps a separate order per dashboard tab, falling back to GENERAL until moved", async () => {
+    const a = await addAccount(ann, { name: "A" });
+    await addAccount(ann, { name: "B" });
+    const c = await addAccount(ann, { name: "C" });
+    const move = `mutation ($id: ID!, $before: ID, $after: ID, $tab: NoteTab) {
+      moveAccount(id: $id, beforeId: $before, afterId: $after, tab: $tab) {
+        accounts { name position(tab: $tab) }
+      }
+    }`;
+    const namesOn = async (tab: string) => {
+      const accounts: { name: string; position: string }[] = (
+        await run(ann, `{ me { accounts { name position(tab: ${tab}) } } }`)
+      ).me.accounts;
+      return [...accounts].sort((x, y) => (x.position < y.position ? -1 : 1)).map((x) => x.name);
+    };
+
+    // Reordering on BATTLE moves C to the top there, but GENERAL (and other tabs) are untouched.
+    await run(ann, move, { id: c.id, after: a.id, tab: "BATTLE" });
+    expect(await namesOn("BATTLE")).toEqual(["C", "A", "B"]);
+    expect(await namesOn("GENERAL")).toEqual(["A", "B", "C"]);
+    expect(await namesOn("TRADE")).toEqual(["A", "B", "C"]);
+
+    // Reordering A on GENERAL afterwards doesn't touch C's own BATTLE-specific position.
+    const cBattlePosition = async () =>
+      (await run(ann, `{ me { accounts { name position(tab: BATTLE) } } }`)).me.accounts.find(
+        (x: { name: string }) => x.name === "C",
+      ).position;
+    const before = await cBattlePosition();
+    await run(ann, move, { id: a.id, tab: "GENERAL" });
+    expect(await namesOn("GENERAL")).toEqual(["B", "C", "A"]);
+    expect(await cBattlePosition()).toBe(before);
+  });
+
   it("delete with their notes", async () => {
     const a = await addAccount(ann, { name: "A" });
     const b = await addAccount(ann, { name: "B" });
@@ -198,6 +231,64 @@ describe("notes", () => {
       { id: noteId },
     );
     expect(done.updateNote.me.notes.at(-1)).toEqual({ text: "Work on Fire types", done: true });
+  });
+
+  it("default to the Other category, and can be re-tagged", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const withCategory = `mutation ($id: ID!, $tab: NoteTab!, $text: String!, $category: NoteCategory) {
+      createNote(accountId: $id, tab: $tab, text: $text, category: $category) {
+        account { notes { id category } }
+      }
+    }`;
+    await run(ann, withCategory, { id: ash.id, tab: "TRADE", text: "Untagged" });
+    const tagged = await run(ann, withCategory, {
+      id: ash.id,
+      tab: "TRADE",
+      text: "Send to Alt",
+      category: "TRADE_TO_ALT",
+    });
+    const notes = tagged.createNote.account.notes;
+    expect(notes[0]).toMatchObject({ category: "TRADE_TO_ALT" });
+    expect(notes[1]).toMatchObject({ category: "OTHER" });
+
+    const retagged = await run(
+      ann,
+      `mutation ($id: ID!, $category: NoteCategory) {
+        updateNote(id: $id, category: $category) { account { notes { id category } } }
+      }`,
+      { id: notes[0].id, category: "MEDAL" },
+    );
+    expect(retagged.updateNote.account.notes).toContainEqual({
+      id: notes[0].id,
+      category: "MEDAL",
+    });
+  });
+
+  it("can be tied to one Pokémon, leaving the rest untouched", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const withPokemon = `mutation ($id: ID!, $tab: NoteTab!, $text: String!, $pokemonId: String) {
+      createNote(accountId: $id, tab: $tab, text: $text, ownedPokemonId: $pokemonId) {
+        account { notes { id text ownedPokemonId } }
+      }
+    }`;
+    await run(ann, withPokemon, { id: ash.id, tab: "BATTLE", text: "Party note" });
+    const tied = await run(ann, withPokemon, {
+      id: ash.id,
+      tab: "BATTLE",
+      text: "Power this one up",
+      pokemonId: "slot-1",
+    });
+    const notes = tied.createNote.account.notes;
+    expect(notes).toContainEqual({
+      id: expect.any(String),
+      text: "Party note",
+      ownedPokemonId: null,
+    });
+    expect(notes).toContainEqual({
+      id: expect.any(String),
+      text: "Power this one up",
+      ownedPokemonId: "slot-1",
+    });
   });
 
   it("edit and delete, refusing empty text", async () => {
@@ -333,6 +424,28 @@ describe("battle parties", () => {
     await run(ann, SET, { a: ash.id, type: "WATER", members: [], rating: "STRONG" });
     expect((await parties(ann))[0].battleParties).toEqual([
       { type: "WATER", rating: "STRONG", members: [] },
+    ]);
+  });
+
+  it("keeps a member's own id across saves, for notes to attach to", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const WITH_ID = `mutation ($a: ID!, $type: PokemonType!, $members: [OwnedPokemonInput!]!) {
+      setBattleParty(accountId: $a, type: $type, members: $members) {
+        battleParties { members { pokemonId id } }
+      }
+    }`;
+    await run(ann, WITH_ID, {
+      a: ash.id,
+      type: "FIRE",
+      members: [{ pokemonId: "CHARIZARD", id: "slot-1" }],
+    });
+    const saved = await run(ann, WITH_ID, {
+      a: ash.id,
+      type: "FIRE",
+      members: [{ pokemonId: "CHARIZARD", id: "slot-1", mega: true }],
+    });
+    expect(saved.setBattleParty.battleParties[0].members).toEqual([
+      { pokemonId: "CHARIZARD", id: "slot-1" },
     ]);
   });
 

@@ -1,6 +1,7 @@
 // Notes: one per account and dashboard tab, shown on that tab and in the General tab's feed.
 
 import { z } from "zod";
+import { contrastRatio } from "./contrast";
 
 /** Which tab a note belongs to (in the order the tabs appear). */
 export const NOTE_TABS = ["GENERAL", "LUCKY", "BATTLE", "TRADE", "UNOWN", "MEDALS"] as const;
@@ -17,6 +18,57 @@ export const NOTE_TAB_INFO: Record<NoteTab, { label: string; href: string }> = {
 
 export const NOTE_PRIORITIES = ["HIGH", "NORMAL"] as const;
 export type NotePriority = (typeof NOTE_PRIORITIES)[number];
+
+/** What kind of action a note is about, so the dashboard can group notes by category. */
+export const NOTE_CATEGORIES = [
+  "TRADE",
+  "POWER_UP",
+  "MEDAL",
+  "TRADE_TO_MAIN",
+  "TRADE_TO_ALT",
+  "SPECIAL_RESEARCH",
+  "OTHER",
+] as const;
+export type NoteCategory = (typeof NOTE_CATEGORIES)[number];
+
+const CATEGORY_LABELS: Record<NoteCategory, string> = {
+  TRADE: "Trade",
+  POWER_UP: "Power Up",
+  MEDAL: "Medal",
+  TRADE_TO_MAIN: "Trade to Main",
+  TRADE_TO_ALT: "Trade to Alt",
+  SPECIAL_RESEARCH: "Special Research",
+  OTHER: "Other",
+};
+
+const CATEGORY_COLORS: Record<NoteCategory, string> = {
+  TRADE: "#2563eb",
+  POWER_UP: "#f59e0b",
+  MEDAL: "#d4af37",
+  TRADE_TO_MAIN: "#16a34a",
+  TRADE_TO_ALT: "#0891b2",
+  SPECIAL_RESEARCH: "#7c3aed",
+  OTHER: "#6b7280",
+};
+
+const LIGHT_TEXT = "#ffffff";
+const DARK_TEXT = "#111827";
+
+/** Each chip's background, with whichever of white or near-black reads better on it (both
+ * tested to keep 4.5:1). */
+export const NOTE_CATEGORY_INFO: Record<
+  NoteCategory,
+  { label: string; background: string; text: string }
+> = Object.fromEntries(
+  NOTE_CATEGORIES.map((category) => {
+    const background = CATEGORY_COLORS[category];
+    const text =
+      contrastRatio(background, LIGHT_TEXT) >= contrastRatio(background, DARK_TEXT)
+        ? LIGHT_TEXT
+        : DARK_TEXT;
+    return [category, { label: CATEGORY_LABELS[category], background, text }];
+  }),
+) as Record<NoteCategory, { label: string; background: string; text: string }>;
 
 export const NOTE_MAX = 2000;
 

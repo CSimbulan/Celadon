@@ -20,7 +20,8 @@
     "schema:print": "tsx scripts/print-schema.mts",
     "codegen": "npm run schema:print && graphql-codegen",
     "dev:memory:pokemon": "tsx scripts/dev-memory.mts --live-pokemon",
-    "stop": "tsx scripts/stop.mts"
+    "stop": "tsx scripts/stop.mts",
+    "images:fix-names": "tsx scripts/cloudinary-strip-suffixes.mts"
   },
   "dependencies": {
     "@apollo/client": "^4.3.8",

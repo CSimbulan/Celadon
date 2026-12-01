@@ -17,7 +17,7 @@ import {
 } from "@/lib/owned-pokemon";
 import { displayName, formLabel, moveName } from "@/lib/pokemon";
 import type { PickedPokemon } from "./PokemonPicker";
-import { PokemonAvatar } from "./PokemonBadges";
+import { PokemonAvatar, TypeBadge } from "./PokemonBadges";
 
 /** An owned Pokémon with the details the screen needs (`pokemon` is null if unknown). */
 export type OwnedPokemonView = OwnedPokemon & { pokemon: PickedPokemon | null };
@@ -36,13 +36,15 @@ const fieldsOf = (p: Fields) => ({
 /** Strip GraphQL's extra fields, keeping what the screen and the mutation need. */
 export const toView = (p: OwnedPokemonFieldsFragment): OwnedPokemonView => ({
   pokemonId: p.pokemonId,
+  id: p.id ?? null,
   ...fieldsOf(p),
   pokemon: p.pokemon ?? null,
 });
 
-/** The mutation's input: the id, the tags and the details. */
+/** The mutation's input: the species id, the stable id, the tags and the details. */
 export const toInput = (p: OwnedPokemon): OwnedPokemon => ({
   pokemonId: p.pokemonId,
+  id: p.id,
   ...fieldsOf(p),
 });
 
@@ -145,15 +147,36 @@ export function FlagToggles<T extends OwnedPokemon>({
 }
 
 /** Picture and name of an owned Pokémon (without its tags, which show beside it). */
-export function OwnedPokemonLabel({ pokemon }: { pokemon: OwnedPokemonView }) {
+export function OwnedPokemonLabel({
+  pokemon,
+  types = true,
+}: {
+  pokemon: OwnedPokemonView;
+  /** Type icons beside the name (off where the types are shown another way). */
+  types?: boolean;
+}) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       {pokemon.pokemon ? (
-        <PokemonAvatar pokemon={pokemon.pokemon} size={32} />
+        <PokemonAvatar pokemon={pokemon.pokemon} size={40} shiny={pokemon.shiny} />
       ) : (
-        <span aria-hidden className="bg-highlight size-8 shrink-0 rounded-full" />
+        <span aria-hidden className="bg-highlight size-10 shrink-0 rounded-full" />
       )}
       <span className="truncate text-sm font-medium">{baseName(pokemon)}</span>
+      {types && <TypeIcons pokemon={pokemon} />}
+    </span>
+  );
+}
+
+/** A Pokémon's type icons, small, to sit beside its name. */
+export function TypeIcons({ pokemon, size = 16 }: { pokemon: OwnedPokemonView; size?: number }) {
+  const types = pokemon.pokemon?.types ?? [];
+  if (types.length === 0) return null;
+  return (
+    <span className="flex shrink-0 items-center gap-0.5">
+      {types.map((t) => (
+        <TypeBadge key={t} type={t} size={size} />
+      ))}
     </span>
   );
 }

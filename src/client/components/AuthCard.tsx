@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LogoMark } from "./Logo";
+import { CeladonGradient } from "./ui";
 
 /**
  * The centered card the signed-out pages share (sign in, create account, passwords, confirming
@@ -18,10 +19,7 @@ export function AuthCard({
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-8">
       <div className="border-border bg-surface relative w-full max-w-sm overflow-hidden rounded-2xl border p-6 shadow-sm sm:p-8">
-        <div
-          className="from-brand via-celadon-blue to-gold absolute inset-x-0 top-0 h-1.5 bg-linear-to-r"
-          aria-hidden
-        />
+        <CeladonGradient className="absolute inset-x-0 top-0" />
         <div className="flex flex-col gap-6">
           <div className="flex flex-col items-center gap-2 text-center">
             <Link href="/" aria-label="Celadon home">

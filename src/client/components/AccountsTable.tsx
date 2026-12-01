@@ -51,9 +51,13 @@ import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { DeleteAccountMutation, MoveAccountMutation, UpdateAccountMutation } from "../operations";
 import { ConfirmDelete } from "./Dialog";
 import { EditableCell } from "./EditableCell";
+import { TeamEmblem } from "./TeamChip";
 import { Alert } from "./ui";
 
-export type DashboardAccount = AccountFieldsFragment & { notes: NoteFieldsFragment[] };
+export type DashboardAccount = AccountFieldsFragment & {
+  notes: NoteFieldsFragment[];
+  position: string;
+};
 
 const SORT_STORAGE_KEY = "celadon.accountSort";
 
@@ -193,6 +197,7 @@ export function AccountsTable({
         id: String(active.id),
         beforeId: next[index - 1] ?? null,
         afterId: next[index + 1] ?? null,
+        tab: "GENERAL",
       },
       optimisticResponse: {
         moveAccount: {
@@ -335,10 +340,10 @@ export function AccountsTable({
 }
 
 /** The account without its notes, as the mutations return it. */
-function stripNotes(account: DashboardAccount): AccountFieldsFragment {
+function stripNotes(account: DashboardAccount): Omit<DashboardAccount, "notes"> {
   const copy: Partial<DashboardAccount> = { ...account };
   delete copy.notes;
-  return copy as AccountFieldsFragment;
+  return copy as Omit<DashboardAccount, "notes">;
 }
 
 function SortButton({
@@ -555,19 +560,22 @@ function TeamSelect({
 }) {
   const info = TEAM_INFO[team];
   return (
-    <select
-      aria-label={`Team for ${name}`}
-      value={team}
-      onChange={(e) => onChange(e.target.value as Team)}
-      className="white-options team-chip-select focus-visible:outline-brand-text cursor-pointer rounded-full border-0 py-0.5 pr-6 pl-2text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
-      style={{ background: info.background, color: info.text }}
-    >
-      {TEAMS.map((t) => (
-        <option key={t} value={t}>
-          {TEAM_INFO[t].label}
-        </option>
-      ))}
-    </select>
+    <span className="inline-flex items-center gap-1.5">
+      <TeamEmblem team={team} size={18} />
+      <select
+        aria-label={`Team for ${name}`}
+        value={team}
+        onChange={(e) => onChange(e.target.value as Team)}
+        className="white-options team-chip-select focus-visible:outline-brand-text cursor-pointer rounded-full border-0 py-0.5 pr-6 pl-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+        style={{ background: info.background, color: info.text }}
+      >
+        {TEAMS.map((t) => (
+          <option key={t} value={t}>
+            {TEAM_INFO[t].label}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }
 

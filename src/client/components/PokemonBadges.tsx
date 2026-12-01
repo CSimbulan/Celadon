@@ -1,36 +1,75 @@
+"use client";
+
+import { useState } from "react";
 import type { PokemonFieldsFragment } from "@/gql/graphql";
+import { gameImage, TYPE_ICONS } from "@/lib/game-images";
 import { TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
 
 /**
- * A small pill in the type's color. Planned: an icon per type in place of the name (keep the name
- * as the accessible label); see "Type icons" in context/sessions.md.
+ * A type's round icon from the game, with its name beside it when `label` is set. Without the
+ * label the name is the icon's alternative text (and tooltip), so screen readers still hear it.
  */
-export function TypeBadge({ type }: { type: PokemonType }) {
-  const info = TYPE_INFO[type];
+export function TypeBadge({
+  type,
+  label = false,
+  size = 20,
+}: {
+  type: PokemonType;
+  label?: boolean;
+  size?: number;
+}) {
+  const name = TYPE_INFO[type].label;
+  const icon = (
+    // eslint-disable-next-line @next/next/no-img-element -- Cloudinary sizes it (src/lib/game-images.ts)
+    <img
+      src={gameImage(TYPE_ICONS[type], { width: size })}
+      alt={label ? "" : name}
+      title={label ? undefined : name}
+      width={size}
+      height={size}
+      loading="lazy"
+      className="inline-block shrink-0"
+    />
+  );
+  if (!label) return icon;
   return (
-    <span
-      className="inline-block rounded px-1.5 py-px text-[11px] font-semibold uppercase"
-      style={{ background: info.background, color: info.text }}
-    >
-      {info.label}
+    <span className="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap">
+      {icon}
+      {name}
     </span>
   );
 }
 
 /**
- * Where a Pokémon's picture goes. pokemon-go-api doesn't serve image URLs yet, so this shows the
- * dex number until it does.
+ * Where a Pokémon's picture goes: its trimmed game icon from Cloudinary (shiny when `shiny` is
+ * set and a shiny icon is uploaded), or the dex number if neither is uploaded or the image fails
+ * to load.
  */
 export function PokemonAvatar({
   pokemon,
   size = 36,
+  shiny = false,
 }: {
-  pokemon: Pick<PokemonFieldsFragment, "dex" | "imageUrl" | "name">;
+  pokemon: Pick<PokemonFieldsFragment, "dex" | "imageUrl" | "shinyImageUrl" | "name">;
   size?: number;
+  /** Show the shiny icon when one is uploaded (falls back to the normal icon otherwise). */
+  shiny?: boolean;
 }) {
-  if (pokemon.imageUrl) {
-    // eslint-disable-next-line @next/next/no-img-element -- remote sprites, sized by the caller
-    return <img src={pokemon.imageUrl} alt="" width={size} height={size} className="shrink-0" />;
+  const [failed, setFailed] = useState(false);
+  const src = (shiny && pokemon.shinyImageUrl) || pokemon.imageUrl;
+  if (src && !failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- Cloudinary sizes it (src/lib/game-images.ts)
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        className="shrink-0 object-contain"
+        onError={() => setFailed(true)}
+      />
+    );
   }
   return (
     <span

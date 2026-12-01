@@ -4,9 +4,9 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { Clover, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { TEAM_INFO } from "@/lib/teams";
 import { LuckyChartQuery, SetLuckyMutation } from "../operations";
 import { NotesDialog } from "./Notes";
+import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
 
 /** The key of a pair, the same whichever way round: "<id>:<id>" sorted, as the server stores it. */
@@ -165,11 +165,7 @@ export function LuckyChart() {
                       className="bg-surface sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap"
                     >
                       <span className="flex items-center gap-2">
-                        <span
-                          aria-hidden
-                          className="size-2.5 shrink-0 rounded-full"
-                          style={{ background: TEAM_INFO[row.team].background }}
-                        />
+                        <TeamEmblem team={row.team} />
                         <span className="max-w-40 truncate">{row.name}</span>
                         {notesButton({ account: row })}
                       </span>
@@ -225,11 +221,7 @@ export function LuckyChart() {
                   .filter((other) => other.id !== selected.id)
                   .map((other) => (
                     <li key={other.id} className="flex items-center gap-3 px-3 py-2">
-                      <span
-                        aria-hidden
-                        className="size-2.5 shrink-0 rounded-full"
-                        style={{ background: TEAM_INFO[other.team].background }}
-                      />
+                      <TeamEmblem team={other.team} />
                       <span className="min-w-0 flex-1 truncate">{other.name}</span>
                       {toggleButton({
                         a: selected,

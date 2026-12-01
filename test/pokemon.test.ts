@@ -267,7 +267,7 @@ describe("GraphQL", () => {
 
   it("searches, looks up one Pokémon and lists a species' forms", async () => {
     const search = await run(
-      `query ($q: String!, $type: PokemonType) { pokemonSearch(query: $q, type: $type, limit: 3) { id name form types legendary mythical ultraBeast costume imageUrl } }`,
+      `query ($q: String!, $type: PokemonType) { pokemonSearch(query: $q, type: $type, limit: 3) { id name form types legendary mythical ultraBeast costume imageUrl shinyImageUrl } }`,
       { q: "mew" },
     );
     expect(search.data!.pokemonSearch).toEqual([
@@ -280,7 +280,10 @@ describe("GraphQL", () => {
         mythical: true,
         ultraBeast: false,
         costume: false,
-        imageUrl: null,
+        imageUrl:
+          "https://res.cloudinary.com/dqhd5slcy/image/upload/e_trim/c_fit,w_96,h_96,f_auto,q_auto/Pokemon/pm151.icon.png",
+        shinyImageUrl:
+          "https://res.cloudinary.com/dqhd5slcy/image/upload/e_trim/c_fit,w_96,h_96,f_auto,q_auto/Pokemon/pm151.s.icon.png",
       },
       expect.objectContaining({ id: "MEWTWO", legendary: true }),
     ]);

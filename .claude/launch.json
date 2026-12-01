@@ -2,21 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "celadon (memory db)",
+      "name": "dev-memory",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:memory"],
-      "port": 3000
-    },
-    {
-      "name": "celadon (memory db, live Pokémon)",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:memory:pokemon"],
-      "port": 3000
-    },
-    {
-      "name": "celadon",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
       "port": 3000
     }
   ]

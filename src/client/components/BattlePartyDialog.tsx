@@ -3,11 +3,13 @@
 import { useMutation } from "@apollo/client/react";
 import { ArrowDown, ArrowUp, ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
+import type { NoteFieldsFragment } from "@/gql/graphql";
 import { BATTLE_RATINGS, PARTY_MAX, RATING_INFO, type BattleRating } from "@/lib/battle";
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
 import { TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
 import { SetBattlePartyMutation } from "../operations";
 import { Dialog } from "./Dialog";
+import { AddNoteForm, NoteItem } from "./Notes";
 import {
   baseName,
   FlagToggles,
@@ -26,6 +28,7 @@ export type PartyTarget = {
   type: PokemonType;
   members: OwnedPokemonView[];
   rating: BattleRating | null;
+  notes: NoteFieldsFragment[];
 };
 
 /**
@@ -290,6 +293,22 @@ function PartyEditor({
       )}
 
       {problem && <Alert tone="error">{problem}</Alert>}
+
+      <section className="flex flex-col gap-3" aria-labelledby="party-notes-heading">
+        <h3 id="party-notes-heading" className="text-sm font-medium">
+          Notes
+        </h3>
+        <AddNoteForm accountId={target.account.id} tab="BATTLE" />
+        {target.notes.length > 0 ? (
+          <ul className="flex flex-col gap-2" aria-label="Notes">
+            {target.notes.map((note) => (
+              <NoteItem key={note.id} note={note} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted text-sm">No notes on this tab yet.</p>
+        )}
+      </section>
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { StickyNote } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import type { UnownFieldsFragment, UnownQuery as UnownData } from "@/gql/graphql";
-import { TEAM_INFO } from "@/lib/teams";
 import {
   hasLetter,
   missingCount,
@@ -19,6 +18,7 @@ import {
 import { SetUnownMutation, UnownQuery } from "../operations";
 import { Dialog } from "./Dialog";
 import { NotesDialog } from "./Notes";
+import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
 
 type Account = UnownData["me"]["accounts"][number];
@@ -124,13 +124,7 @@ export function UnownTracker() {
     );
   };
 
-  const teamDot = (account: Account) => (
-    <span
-      aria-hidden
-      className="size-2.5 shrink-0 rounded-full"
-      style={{ background: TEAM_INFO[account.team].background }}
-    />
-  );
+  const teamDot = (account: Account) => <TeamEmblem team={account.team} />;
 
   return (
     <div className="flex flex-col gap-6">

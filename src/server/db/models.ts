@@ -3,7 +3,14 @@ import { BATTLE_RATINGS, type BattleRating } from "../../lib/battle";
 import { OWNED_POKEMON_FLAGS, type OwnedPokemon } from "../../lib/owned-pokemon";
 import type { PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES, type PokemonType } from "../../lib/pokemon-types";
-import { NOTE_PRIORITIES, NOTE_TABS, type NotePriority, type NoteTab } from "../../lib/notes";
+import {
+  NOTE_CATEGORIES,
+  NOTE_PRIORITIES,
+  NOTE_TABS,
+  type NoteCategory,
+  type NotePriority,
+  type NoteTab,
+} from "../../lib/notes";
 import { TEAMS, type Team } from "../../lib/teams";
 import { UNOWN_VARIANTS, type UnownVariant } from "../../lib/unown";
 import type { MedalTargets } from "../../lib/medals";
@@ -81,8 +88,10 @@ export interface GoAccountDoc extends Timestamps {
   raidPasses: number;
   remoteRaidPasses: number;
   maxParticles: number;
-  /** Fractional-index key for the owner's own order (see src/lib/position.ts). */
-  position: string;
+  /** Fractional-index key for the owner's order (src/lib/position.ts) on each dashboard tab,
+   * so dragging on one tab doesn't reorder the others. Unset until the account is dragged on
+   * that tab; GENERAL is always set and is what every other tab falls back to until then. */
+  positions: Partial<Record<NoteTab, string>>;
 }
 
 /** A note on one account, for one dashboard tab. Private to the account's owner. */
@@ -93,7 +102,13 @@ export interface NoteDoc extends Timestamps {
   tab: NoteTab;
   text: string;
   priority: NotePriority;
+  // Optional because notes saved before categories existed don't have one yet; resolvers fall
+  // back to "OTHER".
+  category?: NoteCategory;
   done: boolean;
+  /** The one Pokémon this note is about (its own stable id, not its species), or null for a
+   * note on the whole account/tab. */
+  ownedPokemonId: string | null;
 }
 
 /**
@@ -227,11 +242,18 @@ const goAccountSchema = new Schema<GoAccountDoc>(
     raidPasses: { type: Number, required: true, default: 0 },
     remoteRaidPasses: { type: Number, required: true, default: 0 },
     maxParticles: { type: Number, required: true, default: 0 },
-    position: { type: String, required: true },
+    positions: {
+      type: new Schema(
+        Object.fromEntries(NOTE_TABS.map((t) => [t, { type: String, default: null }])),
+        { _id: false },
+      ),
+      required: true,
+      default: {},
+    },
   },
   { timestamps: true },
 );
-goAccountSchema.index({ ownerId: 1, position: 1 });
+goAccountSchema.index({ ownerId: 1 });
 
 const noteSchema = new Schema<NoteDoc>(
   {
@@ -240,7 +262,9 @@ const noteSchema = new Schema<NoteDoc>(
     tab: { type: String, enum: NOTE_TABS, required: true },
     text: { type: String, required: true },
     priority: { type: String, enum: NOTE_PRIORITIES, required: true, default: "NORMAL" },
+    category: { type: String, enum: NOTE_CATEGORIES, required: true, default: "OTHER" },
     done: { type: Boolean, required: true, default: false },
+    ownedPokemonId: { type: String, default: null, index: true },
   },
   { timestamps: true },
 );
@@ -270,6 +294,9 @@ luckyPairSchema.index({ accountIds: 1 });
 export const ownedPokemonSchema = new Schema<OwnedPokemon>(
   {
     pokemonId: { type: String, required: true },
+    // A stable id for this particular kept Pokémon, set by the client, so notes can attach to
+    // it. Null for ones kept before this existed.
+    id: { type: String, default: null },
     ...Object.fromEntries(
       OWNED_POKEMON_FLAGS.map((f) => [f, { type: Boolean, required: true, default: false }]),
     ),

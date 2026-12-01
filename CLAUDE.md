@@ -144,7 +144,15 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   "Mr. Mime", form labels like "Alola" or Unown "?", search). Type colors are in
   `src/lib/pokemon-types.ts` (contrast tested).
 - GraphQL: `pokemonSearch(query, type, limit)`, `pokemon(id)`, `pokemonForms(species)`.
-  `imageUrl` is null until pokemon-go-api returns image URLs.
+- `imageUrl`/`shinyImageUrl` build straight from the game icon file names (`icon`/`shinyIcon`,
+  e.g. "pm890.icon.png") via `pokemonImage()` in `src/lib/game-images.ts`, which trims the empty
+  space around the icon and fits it into a square. This only works because the owner's Cloudinary
+  "Pokemon" folder keeps those exact file names (uploaded, or kept, with "Unique filename" off);
+  if Cloudinary ever adds its random suffix to one, run `npm run images:fix-names` (dry run first,
+  then `-- --apply`; `scripts/cloudinary-strip-suffixes.mts`, needs `CLOUDINARY_API_KEY`/`SECRET`
+  in `.env.local`) to strip it. Either field is null only when the game data has no file name;
+  `PokemonAvatar` (`src/client/components/PokemonBadges.tsx`) shows the dex number if there's no
+  URL or the image fails to load (most Pokémon aren't uploaded, so this is the common case).
 - `PokemonPicker` is the shared search box; `/dev/pokemon` tries it (development only, 404 in
   production).
 - Medals come from a curated list in `src/lib/medals.ts`, since the API doesn't serve them.

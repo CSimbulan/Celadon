@@ -7,12 +7,13 @@ import { useState } from "react";
 import type { BattlePartiesQuery as BattlePartiesData } from "@/gql/graphql";
 import { BATTLE_RATINGS, needsWork, PARTY_MAX, RATING_INFO, type BattleRating } from "@/lib/battle";
 import { POKEMON_TYPES, TYPE_INFO, typeSlug, type PokemonType } from "@/lib/pokemon-types";
-import { TEAM_INFO } from "@/lib/teams";
+import { sortByPosition } from "@/lib/position";
 import { BattlePartiesQuery } from "../operations";
 import { BattlePartyDialog, partySummary, type PartyTarget } from "./BattlePartyDialog";
 import { NotesDialog } from "./Notes";
 import { toView } from "./OwnedPokemon";
 import { TypeBadge } from "./PokemonBadges";
+import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
 
 type Account = BattlePartiesData["me"]["accounts"][number];
@@ -25,6 +26,7 @@ function partyOf(account: Account, type: PokemonType): PartyTarget {
     type,
     members: saved?.members.map(toView) ?? [],
     rating: saved?.rating ?? null,
+    notes: account.notes.filter((n) => n.tab === "BATTLE"),
   };
 }
 
@@ -61,7 +63,7 @@ export function BattleParties() {
   const [onlyNeedsWork, setOnlyNeedsWork] = useState(false);
 
   const me = data?.me;
-  const accounts = me?.accounts ?? [];
+  const accounts = sortByPosition(me?.accounts ?? []);
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
   const editingAccount = editing && accounts.find((a) => a.id === editing.accountId);
@@ -85,13 +87,7 @@ export function BattleParties() {
     );
   };
 
-  const teamDot = (account: Account) => (
-    <span
-      aria-hidden
-      className="size-2.5 shrink-0 rounded-full"
-      style={{ background: TEAM_INFO[account.team].background }}
-    />
-  );
+  const teamEmblem = (account: Account) => <TeamEmblem team={account.team} />;
 
   const open = (p: PartyTarget) => setEditing({ accountId: p.account.id, type: p.type });
 
@@ -103,7 +99,7 @@ export function BattleParties() {
       title={`Compare ${TYPE_INFO[type].label} parties`}
       className="inline-block rounded ring-offset-1 hover:ring-2 hover:ring-foreground/40"
     >
-      <TypeBadge type={type} />
+      <TypeBadge type={type} size={22} />
     </Link>
   );
 
@@ -190,7 +186,7 @@ export function BattleParties() {
                       className="bg-surface sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap"
                     >
                       <span className="flex items-center gap-2">
-                        {teamDot(account)}
+                        {teamEmblem(account)}
                         <span className="max-w-40 truncate">{account.name}</span>
                         {notesButton(account)}
                       </span>
@@ -269,7 +265,7 @@ export function BattleParties() {
                           className="hover:bg-highlight flex w-full items-center gap-3 px-3 py-2.5 text-left"
                         >
                           <span className="w-20 shrink-0">
-                            <TypeBadge type={party.type} />
+                            <TypeBadge type={party.type} label />
                           </span>
                           <span className="text-muted min-w-0 flex-1 truncate text-sm">
                             {party.members.length > 0 ? partySummary(party.members) : "Empty"}

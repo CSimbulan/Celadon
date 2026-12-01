@@ -6,10 +6,13 @@ import { BATTLE_RATINGS, battlePartySchema } from "../../lib/battle";
 import { ACCOUNT_DEFAULTS, accountPatchSchema, newAccountSchema } from "../../lib/accounts";
 import {
   compareNotes,
+  NOTE_CATEGORIES,
   NOTE_PRIORITIES,
   NOTE_TABS,
   noteTextSchema,
+  type NoteCategory,
   type NotePriority,
+  type NoteTab,
 } from "../../lib/notes";
 import {
   OWNED_POKEMON_FLAGS,
@@ -17,6 +20,7 @@ import {
   ownedPokemonSchema,
   type OwnedPokemon,
 } from "../../lib/owned-pokemon";
+import { pokemonImage } from "../../lib/game-images";
 import { moveName, searchPokemon, type PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES } from "../../lib/pokemon-types";
 import { insertIndex, planInsert, positionsAfter } from "../../lib/position";
@@ -91,7 +95,15 @@ async function me(ctx: Context): Promise<UserDoc> {
 }
 
 const accountsOf = (ownerId: Types.ObjectId) =>
-  GoAccountModel.find({ ownerId }).sort({ position: 1 }).lean<GoAccountDoc[]>();
+  GoAccountModel.find({ ownerId }).sort({ "positions.GENERAL": 1 }).lean<GoAccountDoc[]>();
+
+/** `a`'s order on `tab`, falling back to its GENERAL order until it's been dragged on `tab`
+ * itself. Legacy accounts from before per-tab order existed fall back once more, to their
+ * old flat `position` (not in the current schema, but still in some stored documents). */
+function positionOn(a: GoAccountDoc, tab: NoteTab): string {
+  const legacy = (a as unknown as { position?: string }).position;
+  return a.positions?.[tab] ?? a.positions?.GENERAL ?? legacy ?? "";
+}
 
 /** Fresh copies after a write (the per-request loaders may hold the old ones). */
 function forget(ctx: Context, accountId: Types.ObjectId) {
@@ -210,6 +222,10 @@ function buildSchema() {
     values: NOTE_TABS,
   });
   const NotePriorityEnum = builder.enumType("NotePriority", { values: NOTE_PRIORITIES });
+  const NoteCategoryEnum = builder.enumType("NoteCategory", {
+    description: "What kind of action a note is about, for grouping on the dashboard.",
+    values: NOTE_CATEGORIES,
+  });
 
   const UserRef = builder.objectRef<UserDoc>("User");
   const AccountRef = builder.objectRef<GoAccountDoc>("GoAccount");
@@ -263,8 +279,15 @@ function buildSchema() {
       costume: t.exposeBoolean("costume"),
       imageUrl: t.string({
         nullable: true,
-        description: "Not available yet (pokemon-go-api will add image URLs).",
-        resolve: () => null,
+        description:
+          "The game icon from the owner's Cloudinary, or null if the game data has none " +
+          "(may still fail to load if that file hasn't been uploaded).",
+        resolve: (p) => (p.icon ? pokemonImage(p.icon) : null),
+      }),
+      shinyImageUrl: t.string({
+        nullable: true,
+        description: "The shiny game icon, or null if the game data has none.",
+        resolve: (p) => (p.shinyIcon ? pokemonImage(p.shinyIcon) : null),
       }),
       baseAttack: t.int({ nullable: true, resolve: (p) => p.stats?.attack ?? null }),
       baseDefense: t.int({ nullable: true, resolve: (p) => p.stats?.defense ?? null }),
@@ -302,6 +325,13 @@ function buildSchema() {
       "A Pokémon an account owns, with its tags. Shared by the trackers (battle parties first).",
     fields: (t) => ({
       pokemonId: t.exposeID("pokemonId", { description: "The Pokémon's id (species or form)." }),
+      id: t.string({
+        nullable: true,
+        description:
+          "A stable id for this particular kept Pokémon, so notes can attach to it. Null for " +
+          "ones kept before this existed.",
+        resolve: (p) => p.id ?? null,
+      }),
       ...(Object.fromEntries(
         OWNED_POKEMON_FLAGS.map((f) => [f, t.boolean({ resolve: (p) => !!p[f] })]),
       ) as Record<(typeof OWNED_POKEMON_FLAGS)[number], ReturnType<typeof t.boolean>>),
@@ -451,7 +481,14 @@ function buildSchema() {
       raidPasses: t.exposeInt("raidPasses"),
       remoteRaidPasses: t.exposeInt("remoteRaidPasses"),
       maxParticles: t.exposeInt("maxParticles"),
-      position: t.exposeString("position"),
+      position: t.string({
+        description:
+          "This account's order on one dashboard tab (GENERAL by default), as a fractional-" +
+          "index key: sort accounts by it to get that tab's order. Falls back to the GENERAL " +
+          "order until the account is dragged on `tab` itself.",
+        args: { tab: t.arg({ type: NoteTabEnum, defaultValue: "GENERAL" }) },
+        resolve: (a, { tab }) => positionOn(a, (tab ?? "GENERAL") as NoteTab),
+      }),
       createdAt: t.string({ resolve: (a) => iso(a.createdAt) }),
       notes: t.field({
         type: [NoteRef],
@@ -485,6 +522,12 @@ function buildSchema() {
       tab: t.field({ type: NoteTabEnum, resolve: (n) => n.tab }),
       text: t.exposeString("text"),
       priority: t.field({ type: NotePriorityEnum, resolve: (n) => n.priority }),
+      category: t.field({ type: NoteCategoryEnum, resolve: (n) => n.category ?? "OTHER" }),
+      ownedPokemonId: t.string({
+        nullable: true,
+        description: "The one Pokémon this note is about, or null for a note on the whole tab.",
+        resolve: (n) => n.ownedPokemonId ?? null,
+      }),
       done: t.exposeBoolean("done"),
       createdAt: t.string({ resolve: (n) => iso(n.createdAt) }),
       accountId: t.id({ resolve: (n) => n.accountId.toString() }),
@@ -531,6 +574,9 @@ function buildSchema() {
   const OwnedPokemonInput = builder.inputType("OwnedPokemonInput", {
     fields: (t) => ({
       pokemonId: t.id({ required: true }),
+      id: t.string({
+        description: "This Pokémon's own stable id, kept as-is when editing an existing one.",
+      }),
       ...(Object.fromEntries(OWNED_POKEMON_FLAGS.map((f) => [f, t.boolean()])) as Record<
         (typeof OWNED_POKEMON_FLAGS)[number],
         ReturnType<typeof t.boolean>
@@ -600,11 +646,16 @@ function buildSchema() {
           const ownerId = requireUserId(ctx);
           const fields = parse(newAccountSchema, given(input));
           const last = await GoAccountModel.findOne({ ownerId })
-            .sort({ position: -1 })
-            .select({ position: 1 })
-            .lean<Pick<GoAccountDoc, "position">>();
-          const [position] = positionsAfter(last?.position ?? null, 1);
-          await GoAccountModel.create({ ...ACCOUNT_DEFAULTS, ...fields, ownerId, position });
+            .sort({ "positions.GENERAL": -1 })
+            .select({ positions: 1 })
+            .lean<Pick<GoAccountDoc, "positions">>();
+          const [position] = positionsAfter(last?.positions?.GENERAL ?? null, 1);
+          await GoAccountModel.create({
+            ...ACCOUNT_DEFAULTS,
+            ...fields,
+            ownerId,
+            positions: { GENERAL: position },
+          });
           return me(ctx);
         },
       }),
@@ -632,29 +683,34 @@ function buildSchema() {
       moveAccount: t.field({
         type: UserRef,
         description:
-          "Put an account between two others in the owner's order: `beforeId` is the one " +
-          "directly above it, `afterId` the one directly below (neither: the end). Returns the owner.",
+          "Put an account between two others in its order on one dashboard tab (GENERAL by " +
+          "default): `beforeId` is the one directly above it, `afterId` the one directly below " +
+          "(neither: the end). Only that tab's order changes. Returns the owner.",
         args: {
           id: t.arg.id({ required: true }),
           beforeId: t.arg.id(),
           afterId: t.arg.id(),
+          tab: t.arg({ type: NoteTabEnum, defaultValue: "GENERAL" }),
         },
-        resolve: async (_root, { id, beforeId, afterId }, ctx) => {
+        resolve: async (_root, { id, beforeId, afterId, tab }, ctx) => {
+          const onTab = (tab ?? "GENERAL") as NoteTab;
           const account = await ownedAccount(ctx, id);
           const siblings = (await accountsOf(account.ownerId))
             .filter((a) => !a._id.equals(account._id))
-            .map((a) => ({ id: a._id.toString(), position: a.position }));
+            .map((a) => ({ id: a._id.toString(), position: positionOn(a, onTab) }))
+            .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
           const index = insertIndex(siblings, beforeId, afterId);
           if (index === -1) throw badInput("Can't move next to an account that isn't in the list");
           const plan = planInsert(siblings, index);
+          const field = `positions.${onTab}`;
           await GoAccountModel.bulkWrite([
             ...plan.rebalance.map((r) => ({
-              updateOne: { filter: { _id: r.id }, update: { $set: { position: r.position } } },
+              updateOne: { filter: { _id: r.id }, update: { $set: { [field]: r.position } } },
             })),
             {
               updateOne: {
                 filter: { _id: account._id },
-                update: { $set: { position: plan.position } },
+                update: { $set: { [field]: plan.position } },
               },
             },
           ]);
@@ -986,6 +1042,10 @@ function buildSchema() {
           tab: t.arg({ type: NoteTabEnum, required: true }),
           text: t.arg.string({ required: true }),
           priority: t.arg({ type: NotePriorityEnum }),
+          category: t.arg({ type: NoteCategoryEnum }),
+          ownedPokemonId: t.arg.string({
+            description: "Attach this note to one Pokémon instead of the whole tab.",
+          }),
         },
         resolve: async (_root, args, ctx) => {
           const account = await ownedAccount(ctx, args.accountId);
@@ -995,6 +1055,8 @@ function buildSchema() {
             tab: args.tab,
             text: parse(noteTextSchema, args.text),
             priority: (args.priority ?? "NORMAL") as NotePriority,
+            category: (args.category ?? "OTHER") as NoteCategory,
+            ownedPokemonId: args.ownedPokemonId ?? null,
           });
           forget(ctx, account._id);
           return { account, me: await me(ctx) };
@@ -1003,18 +1065,21 @@ function buildSchema() {
 
       updateNote: t.field({
         type: NotePayloadRef,
-        description: "Change a note's text, priority or done state (leave out what stays).",
+        description:
+          "Change a note's text, priority, category or done state (leave out what stays).",
         args: {
           id: t.arg.id({ required: true }),
           text: t.arg.string(),
           priority: t.arg({ type: NotePriorityEnum }),
+          category: t.arg({ type: NoteCategoryEnum }),
           done: t.arg.boolean(),
         },
-        resolve: async (_root, { id, text, priority, done }, ctx) => {
+        resolve: async (_root, { id, text, priority, category, done }, ctx) => {
           const note = await ownedNote(ctx, id);
           const $set: Partial<NoteDoc> = {};
           if (text != null) $set.text = parse(noteTextSchema, text);
           if (priority != null) $set.priority = priority;
+          if (category != null) $set.category = category;
           if (done != null) $set.done = parse(z.boolean(), done);
           await NoteModel.updateOne({ _id: note._id }, { $set });
           forget(ctx, note.accountId);

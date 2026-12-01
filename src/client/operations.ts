@@ -13,7 +13,6 @@ export const AccountFields = graphql(`
     raidPasses
     remoteRaidPasses
     maxParticles
-    position
   }
 `);
 
@@ -24,6 +23,8 @@ export const NoteFields = graphql(`
     tab
     text
     priority
+    category
+    ownedPokemonId
     done
     createdAt
   }
@@ -36,6 +37,7 @@ export const DashboardQuery = graphql(`
       id
       accounts {
         ...AccountFields
+        position(tab: GENERAL)
         notes {
           ...NoteFields
         }
@@ -53,6 +55,7 @@ export const CreateAccountMutation = graphql(`
       id
       accounts {
         ...AccountFields
+        position(tab: GENERAL)
         notes {
           ...NoteFields
         }
@@ -70,11 +73,12 @@ export const UpdateAccountMutation = graphql(`
 `);
 
 export const MoveAccountMutation = graphql(`
-  mutation MoveAccount($id: ID!, $beforeId: ID, $afterId: ID) {
-    moveAccount(id: $id, beforeId: $beforeId, afterId: $afterId) {
+  mutation MoveAccount($id: ID!, $beforeId: ID, $afterId: ID, $tab: NoteTab) {
+    moveAccount(id: $id, beforeId: $beforeId, afterId: $afterId, tab: $tab) {
       id
       accounts {
         ...AccountFields
+        position(tab: $tab)
       }
     }
   }
@@ -86,6 +90,7 @@ export const DeleteAccountMutation = graphql(`
       id
       accounts {
         ...AccountFields
+        position(tab: GENERAL)
       }
       notes {
         ...NoteFields
@@ -116,16 +121,36 @@ export const NoteChangeFields = graphql(`
 `);
 
 export const CreateNoteMutation = graphql(`
-  mutation CreateNote($accountId: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {
-    createNote(accountId: $accountId, tab: $tab, text: $text, priority: $priority) {
+  mutation CreateNote(
+    $accountId: ID!
+    $tab: NoteTab!
+    $text: String!
+    $priority: NotePriority
+    $category: NoteCategory
+    $ownedPokemonId: String
+  ) {
+    createNote(
+      accountId: $accountId
+      tab: $tab
+      text: $text
+      priority: $priority
+      category: $category
+      ownedPokemonId: $ownedPokemonId
+    ) {
       ...NoteChangeFields
     }
   }
 `);
 
 export const UpdateNoteMutation = graphql(`
-  mutation UpdateNote($id: ID!, $text: String, $priority: NotePriority, $done: Boolean) {
-    updateNote(id: $id, text: $text, priority: $priority, done: $done) {
+  mutation UpdateNote(
+    $id: ID!
+    $text: String
+    $priority: NotePriority
+    $category: NoteCategory
+    $done: Boolean
+  ) {
+    updateNote(id: $id, text: $text, priority: $priority, category: $category, done: $done) {
       ...NoteChangeFields
     }
   }
@@ -152,6 +177,7 @@ export const PokemonFields = graphql(`
     ultraBeast
     costume
     imageUrl
+    shinyImageUrl
     baseAttack
     baseDefense
     baseStamina
@@ -212,6 +238,7 @@ export const SetLuckyMutation = graphql(`
 export const OwnedPokemonFields = graphql(`
   fragment OwnedPokemonFields on OwnedPokemon {
     pokemonId
+    id
     shiny
     lucky
     shadow
@@ -254,6 +281,7 @@ export const BattlePartiesQuery = graphql(`
         id
         name
         team
+        position(tab: BATTLE)
         notes {
           ...NoteFields
         }

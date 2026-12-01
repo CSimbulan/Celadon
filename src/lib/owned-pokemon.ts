@@ -90,7 +90,12 @@ export const IV_MAX = 15;
 export const CP_LIMIT = 10000;
 export const MOVE_MAX = 40;
 
-export type OwnedPokemon = { pokemonId: string } & Record<OwnedPokemonFlag, boolean> &
+export type OwnedPokemon = {
+  pokemonId: string;
+  /** A stable id for this particular kept Pokémon (a client-generated UUID), so notes can be
+   * attached to it. Null for ones kept before this existed. */
+  id: string | null;
+} & Record<OwnedPokemonFlag, boolean> &
   PokemonDetails;
 
 /** Whether any detail has been entered. */
@@ -116,6 +121,7 @@ const CONFLICTS: Record<OwnedPokemonFlag, OwnedPokemonFlag[]> = {
 export function ownedPokemon(pokemonId: string): OwnedPokemon {
   return {
     pokemonId,
+    id: null,
     ...(Object.fromEntries(OWNED_POKEMON_FLAGS.map((f) => [f, false])) as Record<
       OwnedPokemonFlag,
       boolean
@@ -187,6 +193,7 @@ export const ownedPokemonSchema = z
       .string()
       .trim()
       .regex(/^[A-Z0-9_]{1,80}$/, "Pick a Pokémon from the list"),
+    id: z.string().trim().min(1).max(100).nullable().default(null),
     ...(Object.fromEntries(
       OWNED_POKEMON_FLAGS.map((f) => [f, z.boolean().default(false)]),
     ) as Record<OwnedPokemonFlag, z.ZodDefault<z.ZodBoolean>>),

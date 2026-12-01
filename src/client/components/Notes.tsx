@@ -7,7 +7,15 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
 import { formatShortDate } from "@/lib/format-date";
-import { NOTE_MAX, NOTE_TAB_INFO, noteTextSchema, type NoteTab } from "@/lib/notes";
+import {
+  NOTE_CATEGORIES,
+  NOTE_CATEGORY_INFO,
+  NOTE_MAX,
+  NOTE_TAB_INFO,
+  noteTextSchema,
+  type NoteCategory,
+  type NoteTab,
+} from "@/lib/notes";
 import { DASHBOARD_TABS } from "@/lib/tabs";
 import { CreateNoteMutation, DeleteNoteMutation, UpdateNoteMutation } from "../operations";
 import { ConfirmDelete, Dialog } from "./Dialog";
@@ -22,10 +30,23 @@ const tabReady = (tab: NoteTab) =>
 const textareaClass =
   "border-border bg-field focus:border-brand-text focus:ring-brand/30 w-full rounded-lg border px-3 py-2 text-base outline-none focus:ring-2 sm:text-sm";
 
-/** A form to write a new note on `accountId` for `tab`. */
-export function AddNoteForm({ accountId, tab }: { accountId: string; tab: NoteTab }) {
+const selectClass =
+  "border-border bg-field focus:border-brand-text focus:ring-brand/30 rounded-lg border px-2 py-1.5 text-sm outline-none focus:ring-2";
+
+/** A form to write a new note on `accountId` for `tab`, or on one Pokémon if `ownedPokemonId` is
+ * given. */
+export function AddNoteForm({
+  accountId,
+  tab,
+  ownedPokemonId,
+}: {
+  accountId: string;
+  tab: NoteTab;
+  ownedPokemonId?: string;
+}) {
   const [text, setText] = useState("");
   const [high, setHigh] = useState(false);
+  const [category, setCategory] = useState<NoteCategory>("OTHER");
   const [problem, setProblem] = useState<string | null>(null);
   const [create, { loading }] = useMutation(CreateNoteMutation);
 
@@ -44,7 +65,16 @@ export function AddNoteForm({ accountId, tab }: { accountId: string; tab: NoteTa
     setText("");
     setHigh(false);
     try {
-      await create({ variables: { accountId, tab, text: parsed.data, priority } });
+      await create({
+        variables: {
+          accountId,
+          tab,
+          text: parsed.data,
+          priority,
+          category,
+          ownedPokemonId: ownedPokemonId ?? null,
+        },
+      });
     } catch (err) {
       setText((current) => current || text);
       setHigh((current) => current || priority === "HIGH");
@@ -71,15 +101,35 @@ export function AddNoteForm({ accountId, tab }: { accountId: string; tab: NoteTa
       />
       {problem && <Alert tone="error">{problem}</Alert>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={high}
-            onChange={(e) => setHigh(e.target.checked)}
-            className="size-4"
-          />
-          High priority
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={high}
+              onChange={(e) => setHigh(e.target.checked)}
+              className="size-4"
+            />
+            High priority
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            Category
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as NoteCategory)}
+              style={{
+                background: NOTE_CATEGORY_INFO[category].background,
+                color: NOTE_CATEGORY_INFO[category].text,
+              }}
+              className={`white-options ${selectClass}`}
+            >
+              {NOTE_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {NOTE_CATEGORY_INFO[c].label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <button type="submit" className={button.save} disabled={loading}>
           Add Note
         </button>
@@ -104,7 +154,12 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
   const [doneShown, setDoneShown] = useState<boolean | null>(null);
   const tab = NOTE_TAB_INFO[note.tab];
 
-  const change = (variables: { text?: string; priority?: "HIGH" | "NORMAL"; done?: boolean }) => {
+  const change = (variables: {
+    text?: string;
+    priority?: "HIGH" | "NORMAL";
+    category?: NoteCategory;
+    done?: boolean;
+  }) => {
     setProblem(null);
     return update({ variables: { id: note.id, ...variables } }).catch((err: Error) => {
       setProblem(err.message);
@@ -198,7 +253,25 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
             {note.text}
           </p>
         )}
-        <p className="text-muted mt-1 flex items-center gap-2 text-xs">
+        <p className="text-muted mt-1 flex flex-wrap items-center gap-2 text-xs">
+          <select
+            value={note.category}
+            onChange={(e) =>
+              void change({ category: e.target.value as NoteCategory }).catch(() => {})
+            }
+            aria-label="Category"
+            style={{
+              background: NOTE_CATEGORY_INFO[note.category].background,
+              color: NOTE_CATEGORY_INFO[note.category].text,
+            }}
+            className="white-options rounded-full border-transparent px-2 py-0.5 text-xs font-medium"
+          >
+            {NOTE_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {NOTE_CATEGORY_INFO[c].label}
+              </option>
+            ))}
+          </select>
           {high && (
             <span className="inline-flex items-center gap-1 font-semibold text-danger-text">
               <Flag size={12} aria-hidden />

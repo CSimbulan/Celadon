@@ -49,7 +49,11 @@ type GoAccount {
   This account's notes on every tab: open first, High first, newest first.
   """
   notes: [Note!]!
-  position: String!
+
+  """
+  This account's order on one dashboard tab (GENERAL by default), as a fractional-index key: sort accounts by it to get that tab's order. Falls back to the GENERAL order until the account is dragged on `tab` itself.
+  """
+  position(tab: NoteTab = GENERAL): String!
   raidPasses: Int!
   referralCode: String!
   remoteRaidPasses: Int!
@@ -130,7 +134,16 @@ type Mutation {
 
   """Add an account at the end of the owner's order. Returns the owner."""
   createAccount(input: AccountInput!): User!
-  createNote(accountId: ID!, priority: NotePriority, tab: NoteTab!, text: String!): NoteChangePayload!
+  createNote(
+    accountId: ID!
+    category: NoteCategory
+
+    """Attach this note to one Pokémon instead of the whole tab."""
+    ownedPokemonId: String
+    priority: NotePriority
+    tab: NoteTab!
+    text: String!
+  ): NoteChangePayload!
 
   """Delete an account and everything tracked for it. Returns the owner."""
   deleteAccount(id: ID!): User!
@@ -143,9 +156,9 @@ type Mutation {
   deleteTradeFodder(id: ID!): User!
 
   """
-  Put an account between two others in the owner's order: `beforeId` is the one directly above it, `afterId` the one directly below (neither: the end). Returns the owner.
+  Put an account between two others in its order on one dashboard tab (GENERAL by default): `beforeId` is the one directly above it, `afterId` the one directly below (neither: the end). Only that tab's order changes. Returns the owner.
   """
-  moveAccount(afterId: ID, beforeId: ID, id: ID!): User!
+  moveAccount(afterId: ID, beforeId: ID, id: ID!, tab: NoteTab = GENERAL): User!
 
   """
   Without a key, add a medal of the owner's own. With a built-in key, change its targets (the built-in name stays). With the key of their own medal, change it. Returns the owner.
@@ -182,8 +195,10 @@ type Mutation {
   """Change some of an account's fields (one cell at a time, or several)."""
   updateAccount(id: ID!, input: AccountInput!): GoAccount!
 
-  """Change a note's text, priority or done state (leave out what stays)."""
-  updateNote(done: Boolean, id: ID!, priority: NotePriority, text: String): NoteChangePayload!
+  """
+  Change a note's text, priority, category or done state (leave out what stays).
+  """
+  updateNote(category: NoteCategory, done: Boolean, id: ID!, priority: NotePriority, text: String): NoteChangePayload!
 
   """
   Change an entry's tags, quantity or note (leave out what stays). Changing the tags to match another entry of the same account merges the two. Returns the owner.
@@ -194,12 +209,29 @@ type Mutation {
 type Note {
   account: GoAccount!
   accountId: ID!
+  category: NoteCategory!
   createdAt: String!
   done: Boolean!
   id: ID!
+
+  """
+  The one Pokémon this note is about, or null for a note on the whole tab.
+  """
+  ownedPokemonId: String
   priority: NotePriority!
   tab: NoteTab!
   text: String!
+}
+
+"""What kind of action a note is about, for grouping on the dashboard."""
+enum NoteCategory {
+  MEDAL
+  OTHER
+  POWER_UP
+  SPECIAL_RESEARCH
+  TRADE
+  TRADE_TO_ALT
+  TRADE_TO_MAIN
 }
 
 """
@@ -236,6 +268,11 @@ type OwnedPokemon {
   dynamax: Boolean!
   fastMove: String
   gigantamax: Boolean!
+
+  """
+  A stable id for this particular kept Pokémon, so notes can attach to it. Null for ones kept before this existed.
+  """
+  id: String
   ivAttack: Int
   ivDefense: Int
   ivStamina: Int
@@ -267,6 +304,9 @@ input OwnedPokemonInput {
   """A move id ("FIRE_SPIN_FAST"), or free text."""
   fastMove: String
   gigantamax: Boolean
+
+  """This Pokémon's own stable id, kept as-is when editing an existing one."""
+  id: String
 
   """0 to 15, like each IV."""
   ivAttack: Int
@@ -305,7 +345,9 @@ type Pokemon {
   """The form ("RATTATA_ALOLA") or species ("RATTATA")."""
   id: ID!
 
-  """Not available yet (pokemon-go-api will add image URLs)."""
+  """
+  The game icon from the owner's Cloudinary, or null if it isn't uploaded.
+  """
   imageUrl: String
   legendary: Boolean!
   mythical: Boolean!
@@ -314,6 +356,9 @@ type Pokemon {
   "Rattata"
   """
   name: String!
+
+  """The shiny game icon, or null if it isn't uploaded."""
+  shinyImageUrl: String
   species: String!
   types: [PokemonType!]!
   ultraBeast: Boolean!

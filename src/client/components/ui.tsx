@@ -64,3 +64,16 @@ export function Divider({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/**
+ * The celadon gradient: a thin bar going deep green → celadon blue → gold (first seen along the top
+ * of the sign-in card). Decorative.
+ */
+export function CeladonGradient({ className = "" }: { className?: string }) {
+  return (
+    <div
+      aria-hidden
+      className={`from-brand via-celadon-blue to-gold h-1.5 shrink-0 bg-linear-to-r ${className}`}
+    />
+  );
+}

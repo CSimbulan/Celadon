@@ -126,12 +126,12 @@ export function PokemonPicker({
               value={pokemon}
               className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 data-focus:bg-highlight"
             >
-              <PokemonAvatar pokemon={pokemon} />
+              <PokemonAvatar pokemon={pokemon} size={44} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{displayName(pokemon)}</p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-1">
                   {pokemon.types.map((t) => (
-                    <TypeBadge key={t} type={t} />
+                    <TypeBadge key={t} type={t} label size={16} />
                   ))}
                   <PokemonTags pokemon={pokemon} />
                 </p>
