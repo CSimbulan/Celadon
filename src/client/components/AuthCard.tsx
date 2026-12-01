@@ -18,7 +18,10 @@ export function AuthCard({
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-8">
       <div className="border-border bg-surface relative w-full max-w-sm overflow-hidden rounded-2xl border p-6 shadow-sm sm:p-8">
-        <div className="bg-brand absolute inset-x-0 top-0 h-1.5" aria-hidden />
+        <div
+          className="from-brand via-celadon-blue to-gold absolute inset-x-0 top-0 h-1.5 bg-linear-to-r"
+          aria-hidden
+        />
         <div className="flex flex-col gap-6">
           <div className="flex flex-col items-center gap-2 text-center">
             <Link href="/" aria-label="Celadon home">
@@ -50,7 +53,7 @@ export function AuthLinks({ children }: { children: ReactNode }) {
 
 export function AuthLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="text-brand-text font-medium hover:underline">
+    <Link href={href} className="text-blue-text font-medium hover:underline">
       {children}
     </Link>
   );

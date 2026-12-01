@@ -3,15 +3,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Mongoose must run as a normal Node module, not bundled.
   serverExternalPackages: ["mongoose"],
-  // Tailwind v4 runs as a Turbopack CSS loader (set up by create-next-app).
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
   // Safety headers on every response. A full Content-Security-Policy would need nonces for
   // Next's inline scripts; for now it only stops other sites framing us.
   async headers() {

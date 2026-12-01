@@ -6,7 +6,7 @@ import { NOTE_TAB_INFO, NOTE_TABS, type NoteTab } from "@/lib/notes";
 import { NoteItem } from "./Notes";
 
 const selectClass =
-  "border-border bg-surface focus:border-brand rounded-lg border px-2 py-1.5 text-sm outline-none";
+  "border-border bg-surface focus:border-brand-text rounded-lg border px-2 py-1.5 text-sm outline-none";
 
 /**
  * Every note on every account and tab (already sorted: open first, High first, newest first),
@@ -70,7 +70,7 @@ export function NotesFeed({
               type="checkbox"
               checked={showDone}
               onChange={(e) => setShowDone(e.target.checked)}
-              className="accent-brand size-4"
+              className="size-4"
             />
             Show done
           </label>

@@ -74,8 +74,8 @@ export function LuckyChart() {
         className={
           className +
           (on
-            ? " border-brand bg-brand text-white"
-            : " border-border text-muted hover:border-brand hover:text-brand-text")
+            ? " border-gold bg-gold text-on-gold"
+            : " border-border text-muted hover:border-gold hover:text-gold-text")
         }
       >
         <Clover size={16} aria-hidden className={on ? "" : "opacity-40"} />

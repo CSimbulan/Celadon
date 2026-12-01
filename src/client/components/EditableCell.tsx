@@ -76,7 +76,7 @@ export function EditableCell({
         onClick={start}
         aria-label={`${label}: ${value || "empty"}. Edit`}
         className={
-          "hover:border-border focus-visible:border-brand -mx-1 block w-[calc(100%+0.5rem)] min-w-0 truncate rounded-md border border-transparent px-1 py-1 outline-none " +
+          "hover:border-border focus-visible:border-brand-text -mx-1 block w-[calc(100%+0.5rem)] min-w-0 truncate rounded-md border border-transparent px-1 py-1 outline-none " +
           (numeric ? "text-right tabular-nums" : "text-left")
         }
       >
@@ -118,9 +118,9 @@ export function EditableCell({
           if (commit()) stop(false);
         }}
         className={
-          "bg-surface -mx-1 w-[calc(100%+0.5rem)] min-w-16 rounded-md border px-1 py-1 outline-none focus:ring-2 " +
+          "bg-field -mx-1 w-[calc(100%+0.5rem)] min-w-16 rounded-md border px-1 py-1 outline-none focus:ring-2 " +
           (numeric ? "text-right tabular-nums " : "") +
-          (error ? "border-red-600 focus:ring-red-600/30" : "border-brand focus:ring-brand/30")
+          (error ? "border-red-600 focus:ring-red-600/30" : "border-brand-text focus:ring-brand/30")
         }
       />
       {error && (
@@ -128,7 +128,7 @@ export function EditableCell({
           id={errorId}
           role="alert"
           // In the flow (not floating): the table scrolls sideways, which would clip a popup.
-          className="mt-1 max-w-48 min-w-28 text-left text-xs font-medium whitespace-normal text-red-700 dark:text-red-300"
+          className="mt-1 max-w-48 min-w-28 text-left text-xs font-medium whitespace-normal text-danger-text"
         >
           {error}
         </p>

@@ -20,7 +20,7 @@ const tabReady = (tab: NoteTab) =>
   DASHBOARD_TABS.some((t) => t.href === NOTE_TAB_INFO[tab].href && t.ready);
 
 const textareaClass =
-  "border-border bg-surface focus:border-brand focus:ring-brand/30 w-full rounded-lg border px-3 py-2 text-base outline-none focus:ring-2 sm:text-sm";
+  "border-border bg-field focus:border-brand-text focus:ring-brand/30 w-full rounded-lg border px-3 py-2 text-base outline-none focus:ring-2 sm:text-sm";
 
 /** A form to write a new note on `accountId` for `tab`. */
 export function AddNoteForm({ accountId, tab }: { accountId: string; tab: NoteTab }) {
@@ -76,7 +76,7 @@ export function AddNoteForm({ accountId, tab }: { accountId: string; tab: NoteTa
             type="checkbox"
             checked={high}
             onChange={(e) => setHigh(e.target.checked)}
-            className="accent-brand size-4"
+            className="size-4"
           />
           High priority
         </label>
@@ -144,7 +144,7 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
             .finally(() => setDoneShown(null));
         }}
         aria-label="Done"
-        className="accent-brand mt-0.5 size-4 shrink-0"
+        className="mt-0.5 size-4 shrink-0"
       />
       <div className="min-w-0 flex-1">
         {accountName && (
@@ -200,7 +200,7 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
         )}
         <p className="text-muted mt-1 flex items-center gap-2 text-xs">
           {high && (
-            <span className="inline-flex items-center gap-1 font-semibold text-red-700 dark:text-red-300">
+            <span className="inline-flex items-center gap-1 font-semibold text-danger-text">
               <Flag size={12} aria-hidden />
               High priority
             </span>
@@ -231,7 +231,7 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
                 setDraft(note.text);
                 setEditing(true);
               }}
-              className="flex w-full rounded-md px-3 py-2 data-focus:bg-black/5 dark:data-focus:bg-white/10"
+              className="flex w-full rounded-md px-3 py-2 data-focus:bg-highlight"
             >
               Edit
             </button>
@@ -240,7 +240,7 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
             <button
               type="button"
               onClick={() => void change({ priority: high ? "NORMAL" : "HIGH" }).catch(() => {})}
-              className="flex w-full rounded-md px-3 py-2 data-focus:bg-black/5 dark:data-focus:bg-white/10"
+              className="flex w-full rounded-md px-3 py-2 data-focus:bg-highlight"
             >
               {high ? "Mark Normal Priority" : "Mark High Priority"}
             </button>
@@ -249,7 +249,7 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="flex w-full rounded-md px-3 py-2 text-red-700 data-focus:bg-red-50 dark:text-red-300 dark:data-focus:bg-red-950"
+              className="flex w-full rounded-md px-3 py-2 text-danger-text data-focus:bg-red-100 dark:data-focus:bg-red-950"
             >
               Delete
             </button>

@@ -1,33 +1,96 @@
 @import "tailwindcss";
 
-/* Brand tokens: keep in step with src/brand.ts. */
+/* Tailwind's dark: follows the theme chosen in the account menu (src/lib/theme.ts), not only the
+   system setting. Light is the default. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme="system"], [data-theme="system"] *) {
+      @slot;
+    }
+  }
+}
+
+/* Theme tokens: keep in step with src/brand.ts (contrast is tested in src/brand.test.ts). */
 @theme {
-  --color-brand: #1f6b4f;
-  --color-brand-hover: #185a42;
+  /* The celadon green itself, as a fill (badges). */
   --color-brand-tint: #ace1af;
+  /* Celadon blue (#A3D5E4): dialog save buttons; dark on-blue text on it, never white. */
+  --color-celadon-blue: #a3d5e4;
+  --color-celadon-blue-hover: #8ccbdf;
+  --color-on-blue: #0f2a36;
+  /* Gold: accents only (active tab, lucky friends); dark text on it, never white. */
+  --color-gold: #d4af37;
+  --color-on-gold: #2a1f00;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 :root {
-  --background: #f6faf6;
-  --foreground: #14201a;
-  --surface: #ffffff;
-  --muted: #52615a;
-  --border: #d6e2da;
-  /* Brand-colored text: deep green on light, pale green on dark (both ≥4.5:1). */
-  --brand-text: #1f6b4f;
+  /* Light mode (the default). The page is celadon green; everything on it (top bar, tables,
+     cards, dialogs, menus, dropdowns) is a deeper sage green; text boxes are white. */
+  --background: #ace1af;
+  --foreground: #13201c;
+  --surface: #8cb88e;
+  --field: #ffffff;
+  --muted: #2c3d36;
+  --border: #5d8a60;
+  /* Main buttons: deep celadon green, so they stand out from the page. */
+  --brand: #2c6e5a;
+  --brand-hover: #245c4b;
+  --on-brand: #ffffff;
+  /* Colored text and focus outlines, each ≥4.5:1 on both the page and the surface. */
+  --brand-text: #123d30;
+  --blue-text: #0f3b50;
+  --gold-text: #463504;
+  --danger-text: #701a1a;
+  /* The highlighted item in menus and open dropdown lists. */
+  --highlight: #a3d5e4;
   color-scheme: light;
 }
 
+/* Dark mode: chosen in the account menu (data-theme="dark"), or "System" while the system is dark.
+   Keep the two blocks the same. */
+:root[data-theme="dark"] {
+  /* A dark celadon page; the top bar, tables, cards and dialogs a step darker. */
+  --background: #173229;
+  --foreground: #e5efeb;
+  --surface: #10211c;
+  --field: #10211c;
+  --muted: #a8bcb4;
+  --border: #2a4a40;
+  /* On dark pages the pale celadon green itself makes the main buttons. */
+  --brand: #ace1af;
+  --brand-hover: #94d398;
+  --on-brand: #14301f;
+  --brand-text: #ace1af;
+  --blue-text: #a3d5e4;
+  --gold-text: #e3c46a;
+  --danger-text: #fca5a5;
+  --highlight: rgb(163 213 228 / 0.2);
+  color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0d1512;
-    --foreground: #e6efe9;
-    --surface: #15211c;
-    --muted: #9db0a6;
-    --border: #26362f;
-    --brand-text: #7fd1a0;
+  :root[data-theme="system"] {
+    /* A dark celadon page; the top bar, tables, cards and dialogs a step darker. */
+    --background: #173229;
+    --foreground: #e5efeb;
+    --surface: #10211c;
+    --field: #10211c;
+    --muted: #a8bcb4;
+    --border: #2a4a40;
+    /* On dark pages the pale celadon green itself makes the main buttons. */
+    --brand: #ace1af;
+    --brand-hover: #94d398;
+    --on-brand: #14301f;
+    --brand-text: #ace1af;
+    --blue-text: #a3d5e4;
+    --gold-text: #e3c46a;
+    --danger-text: #fca5a5;
+    --highlight: rgb(163 213 228 / 0.2);
     color-scheme: dark;
   }
 }
@@ -36,12 +99,139 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
+  --color-field: var(--field);
   --color-muted: var(--muted);
   --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
   --color-brand-text: var(--brand-text);
+  --color-blue-text: var(--blue-text);
+  --color-gold-text: var(--gold-text);
+  --color-danger-text: var(--danger-text);
+  --color-highlight: var(--highlight);
+}
+
+:root {
+  /* Scrollbars (the page, the tables' sideways scroll) in theme colors, not the browser's white. */
+  scrollbar-color: var(--border) transparent;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* The open list of a native <select> (Team, Account, the note filters) takes the theme too,
+   instead of the browser's white. */
+select option {
+  background-color: var(--surface);
+  color: var(--foreground);
+}
+
+/* The team dropdowns (Add Account, the table's team chips) open white lists instead. Keep this
+   before the rules below, so the highlighted option still wins. */
+select.white-options option {
+  background-color: var(--field);
+}
+
+/* Customizable select (Chrome and Edge): the open list looks like the app's menus, with the
+   highlighted option in --highlight. Other browsers keep their own list (styled as above). */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    font: inherit;
+    white-space: nowrap;
+  }
+  select::picker-icon {
+    color: currentColor;
+    opacity: 0.7;
+  }
+  ::picker(select) {
+    margin-block: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background-color: var(--surface);
+    color: var(--foreground);
+    box-shadow:
+      0 10px 15px -3px rgb(0 0 0 / 0.1),
+      0 4px 6px -4px rgb(0 0 0 / 0.1);
+  }
+  select.white-options::picker(select) {
+    background-color: var(--field);
+  }
+  /* The table's team chips keep room on the right for the browser's own arrow (pr-6); this
+     dropdown draws its arrow inside instead, so that room isn't needed. */
+  select.team-chip-select {
+    padding-right: 0.5rem;
+  }
+  select option {
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.375rem;
+    background-color: transparent;
+    font-size: 0.875rem;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background-color: var(--highlight);
+    outline: none;
+  }
+  select option::checkmark {
+    color: var(--brand-text);
+  }
+}
+
+@layer base {
+  /* Checkboxes drawn in theme colors (a native one is always white inside). Size comes from the
+     element's classes (size-4). */
+  input[type="checkbox"] {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    width: 1rem;
+    height: 1rem;
+    border: 1.5px solid var(--muted);
+    border-radius: 0.25rem;
+    background-color: var(--surface);
+    cursor: pointer;
+  }
+  input[type="checkbox"]::before {
+    content: "";
+    width: 0.6rem;
+    height: 0.6rem;
+    background-color: var(--surface);
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    transform: scale(0);
+  }
+  input[type="checkbox"]:checked {
+    border-color: var(--brand-text);
+    background-color: var(--brand-text);
+  }
+  input[type="checkbox"]:checked::before {
+    transform: scale(1);
+  }
+  input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--brand-text);
+    outline-offset: 2px;
+  }
+  input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  /* Browser autofill (saved emails and passwords) keeps the theme instead of a white or pale
+     blue box: the long transition stops the browser's color from ever showing. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
+    transition:
+      background-color 600000s 0s,
+      color 600000s 0s;
+  }
 }

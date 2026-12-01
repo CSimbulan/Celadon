@@ -67,24 +67,24 @@ function linkEmail(
   url: string,
   outro: string,
 ): Email {
-  const muted = "font-size:13px;line-height:1.5;color:#52615a";
+  const muted = "font-size:13px;line-height:1.5;color:#2c3d36";
   return {
     to,
     subject,
     text: `Celadon\n\n${intro}\n\n${action}: ${url}\n\n${outro}`,
     html: `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
-<body style="margin:0;padding:0;background:#f6faf6">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6faf6">
+<body style="margin:0;padding:0;background:#ace1af">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ace1af">
 <tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:8px;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#14201a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#8cb88e;border-radius:8px;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#13201c">
 <tr><td style="height:6px;line-height:6px;font-size:0;background:${BRAND.primary}">&nbsp;</td></tr>
 <tr><td align="center" style="padding:28px 32px 8px">
-<div style="font-size:24px;font-weight:700;color:${BRAND.primary}">Celadon</div>
+<div style="font-size:24px;font-weight:700;color:${BRAND.primaryText}">Celadon</div>
 </td></tr>
 <tr><td style="padding:16px 32px 28px;font-size:15px;line-height:1.5">
 <p style="margin:0 0 20px">${escapeHtml(intro)}</p>
-<p style="margin:0 0 20px;text-align:center"><a href="${escapeHtml(url)}" style="display:inline-block;padding:11px 22px;background:${BRAND.primary};color:#ffffff;border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(action)}</a></p>
+<p style="margin:0 0 20px;text-align:center"><a href="${escapeHtml(url)}" style="display:inline-block;padding:11px 22px;background:${BRAND.primary};color:${BRAND.onPrimary};border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(action)}</a></p>
 <p style="margin:0 0 12px;${muted}">Or paste this link into your browser:<br><span style="word-break:break-all">${escapeHtml(url)}</span></p>
 <p style="margin:0;${muted}">${escapeHtml(outro)}</p>
 </td></tr>

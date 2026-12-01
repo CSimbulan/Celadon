@@ -9,10 +9,10 @@ export function LogoMark({ size = 32, label }: { size?: number; label?: string }
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <rect width="32" height="32" rx="8" fill="#1f6b4f" />
+      <rect width="32" height="32" rx="8" fill="#2c6e5a" />
       <circle cx="16" cy="16" r="9" fill="none" stroke="#ace1af" strokeWidth="3" />
       <path d="M7 16h18" stroke="#ace1af" strokeWidth="3" />
-      <circle cx="16" cy="16" r="3.5" fill="#1f6b4f" stroke="#ace1af" strokeWidth="2.5" />
+      <circle cx="16" cy="16" r="3.5" fill="#d4af37" stroke="#ace1af" strokeWidth="2.5" />
     </svg>
   );
 }

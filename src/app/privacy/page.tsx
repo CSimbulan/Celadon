@@ -69,6 +69,11 @@ export default function PrivacyPage() {
         the sign-in forms. The site can&apos;t work without them. There are no advertising or
         third-party tracking cookies.
       </p>
+      <p>
+        Your browser also remembers two display choices on each device: light or dark mode, and how
+        the accounts table is sorted. They stay in your browser&apos;s storage and are never sent
+        to us.
+      </p>
 
       <LegalHeading>How we use it</LegalHeading>
       <ul>

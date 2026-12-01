@@ -1,5 +1,5 @@
-// Small shared pieces of UI: button styles, text fields and alerts. Every color behind white text
-// keeps at least 4.5:1 contrast.
+// Small shared pieces of UI: button styles, text fields and alerts. Every button's text keeps at
+// least 4.5:1 contrast (see src/brand.ts and its test).
 
 import type { ReactNode } from "react";
 
@@ -11,13 +11,13 @@ const BASE =
 /** Button classes by role. Dialogs: save/create is `save`, cancel/exit is `cancel`. */
 export const button = {
   /** The main action on a signed-out page (Sign In, Create Account). */
-  brand: `${BASE} bg-brand text-white hover:bg-brand-hover focus-visible:outline-brand`,
+  brand: `${BASE} bg-brand text-on-brand hover:bg-brand-hover focus-visible:outline-brand-text`,
   /** Save or create, in dialogs and settings forms. */
-  save: `${BASE} bg-blue-600 text-white hover:bg-blue-700 focus-visible:outline-blue-600`,
+  save: `${BASE} border border-blue-text/40 bg-celadon-blue text-on-blue hover:bg-celadon-blue-hover focus-visible:outline-blue-text`,
   /** Cancel or exit. */
   cancel:
-    `${BASE} border border-blue-600 text-blue-700 hover:bg-blue-50 focus-visible:outline-blue-600 ` +
-    "dark:border-blue-400 dark:text-blue-300 dark:hover:bg-blue-950",
+    `${BASE} border border-blue-text text-blue-text hover:bg-celadon-blue/20 ` +
+    "focus-visible:outline-blue-text",
   /** A destructive confirm, labelled just "Delete". */
   danger: `${BASE} bg-red-700 text-white hover:bg-red-800 focus-visible:outline-red-700`,
   /** A plain bordered button (Continue with Google, Sign In (Dev)). */
@@ -28,11 +28,11 @@ export const button = {
 
 const ALERT = {
   error:
-    "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100",
+    "border-red-300 bg-red-100 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100",
   success:
-    "border-green-300 bg-green-50 text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-100",
+    "border-green-300 bg-green-100 text-green-900 dark:border-green-900 dark:bg-green-950 dark:text-green-100",
   warning:
-    "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100",
+    "border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100",
 } as const;
 
 export function Alert({

@@ -234,7 +234,7 @@ export function AccountsTable({
           className={
             "rounded-full border px-3 py-1 font-medium " +
             (custom
-              ? "border-brand bg-brand text-white"
+              ? "border-brand bg-brand text-on-brand"
               : "border-border text-muted hover:text-foreground")
           }
         >
@@ -523,7 +523,7 @@ function AccountRow({
               <button
                 type="button"
                 onClick={onOpenNotes}
-                className="flex w-full rounded-md px-3 py-2 data-focus:bg-black/5 dark:data-focus:bg-white/10"
+                className="flex w-full rounded-md px-3 py-2 data-focus:bg-highlight"
               >
                 Notes
               </button>
@@ -532,7 +532,7 @@ function AccountRow({
               <button
                 type="button"
                 onClick={onDelete}
-                className="flex w-full rounded-md px-3 py-2 text-red-700 data-focus:bg-red-50 dark:text-red-300 dark:data-focus:bg-red-950"
+                className="flex w-full rounded-md px-3 py-2 text-danger-text data-focus:bg-red-100 dark:data-focus:bg-red-950"
               >
                 Delete Account
               </button>
@@ -559,11 +559,11 @@ function TeamSelect({
       aria-label={`Team for ${name}`}
       value={team}
       onChange={(e) => onChange(e.target.value as Team)}
-      className="focus-visible:outline-brand cursor-pointer rounded-full border-0 py-0.5 pr-6 pl-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+      className="white-options team-chip-select focus-visible:outline-brand-text cursor-pointer rounded-full border-0 py-0.5 pr-6 pl-2text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
       style={{ background: info.background, color: info.text }}
     >
       {TEAMS.map((t) => (
-        <option key={t} value={t} style={{ background: "Canvas", color: "CanvasText" }}>
+        <option key={t} value={t}>
           {TEAM_INFO[t].label}
         </option>
       ))}

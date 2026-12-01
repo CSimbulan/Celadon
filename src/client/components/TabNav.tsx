@@ -22,7 +22,7 @@ export function TabNav() {
             className={
               "flex shrink-0 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap " +
               (current
-                ? "border-brand text-brand-text"
+                ? "border-gold text-brand-text"
                 : "text-muted hover:text-foreground border-transparent")
             }
           >

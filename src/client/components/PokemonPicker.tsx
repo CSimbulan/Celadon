@@ -104,7 +104,7 @@ export function PokemonPicker({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={placeholder}
             autoComplete="off"
-            className="border-border bg-surface focus:border-brand focus:ring-brand/30 w-full rounded-lg border py-2.5 pr-9 pl-9 text-base outline-none focus:ring-2 sm:text-sm"
+            className="border-border bg-field focus:border-brand-text focus:ring-brand/30 w-full rounded-lg border py-2.5 pr-9 pl-9 text-base outline-none focus:ring-2 sm:text-sm"
           />
           {value && (
             <button
@@ -124,7 +124,7 @@ export function PokemonPicker({
             <ComboboxOption
               key={pokemon.id}
               value={pokemon}
-              className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 data-focus:bg-black/5 dark:data-focus:bg-white/10"
+              className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 data-focus:bg-highlight"
             >
               <PokemonAvatar pokemon={pokemon} />
               <div className="min-w-0 flex-1">
@@ -141,10 +141,7 @@ export function PokemonPicker({
         </ComboboxOptions>
       </Combobox>
       {status && (
-        <p
-          role="status"
-          className={`text-xs ${error ? "text-red-700 dark:text-red-300" : "text-muted"}`}
-        >
+        <p role="status" className={`text-xs ${error ? "text-danger-text" : "text-muted"}`}>
           {status}
         </p>
       )}

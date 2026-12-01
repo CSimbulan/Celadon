@@ -49,7 +49,25 @@ pages to it.
 
 - `src/server/` is server-only; `src/server/graphql/` (coming) stays framework-free (no `next/*`).
 - `src/lib/` is shared by client and server (constants such as `teams.ts`, pure helpers).
-- `src/brand.ts` and the `--color-brand*` tokens in `src/app/globals.css` hold the brand colors.
+- `src/brand.ts` and the tokens in `src/app/globals.css` hold the theme. Light mode: the page is
+  celadon green #ACE1AF and everything on it (top bar, tables, cards, dialogs, menus, native
+  dropdown lists) is sage green #8CB88E (`bg-surface`); text boxes are white (`bg-field`). Main buttons are
+  deep green #2C6E5A (white text). Dark mode: a dark celadon page with #ACE1AF main buttons (dark
+  text). Save buttons are celadon blue #A3D5E4 with dark `on-blue` text and a thin border; gold
+  (`gold`, dark `on-gold` text) marks the active tab, avatar ring and lucky friends. Text uses
+  `brand-text`/`blue-text`/`gold-text`/`danger-text`/`muted` (never Tailwind's `text-red-700`
+  and the like, too faint on sage), dark enough for both the page and the surface. Checkboxes,
+  autofill, scrollbars and native dropdown lists are themed in `globals.css`; `not-found.tsx` and
+  `error.tsx` replace Next's white built-in pages.
+  Contrast is tested in `src/brand.test.ts`; keep the two files in step.
+- Tailwind runs through PostCSS (`postcss.config.mjs`, `@tailwindcss/postcss`), as Next's CSS
+  guide sets it up. The `@tailwindcss/turbopack` loader it replaced served every `globals.css`
+  change one save late in `next dev`, so CSS edits seemed to need a restart.
+- Light / Dark / System is chosen per device in the account menu (`src/lib/theme.ts`,
+  `src/client/theme.ts`, localStorage `celadon.theme`); **light is the default**, whatever the
+  system setting. An inline script in the root layout sets `data-theme` on `<html>` before the
+  first paint (Next's "preventing flash" guide); `globals.css` keys the dark tokens and Tailwind's
+  `dark:` variant on it, so use `dark:` as usual.
 - `next.config.ts` has `cacheComponents` off on purpose (matches Maple Flow).
 
 ## Sign-in (`src/server/auth/`, `src/app/auth-actions.ts`)

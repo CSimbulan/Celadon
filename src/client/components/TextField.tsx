@@ -19,8 +19,8 @@ export function TextField({
         id={id}
         aria-describedby={help ? `${id}-help` : undefined}
         className={
-          "border-border bg-surface rounded-lg border px-3 py-2.5 text-base outline-none " +
-          "focus:border-brand focus:ring-brand/30 focus:ring-2 sm:text-sm"
+          "border-border bg-field rounded-lg border px-3 py-2.5 text-base outline-none " +
+          "focus:border-brand-text focus:ring-brand/30 focus:ring-2 sm:text-sm"
         }
         {...input}
       />

@@ -99,11 +99,7 @@ export function AddAccountDialog({ open, onClose }: { open: boolean; onClose: ()
       label={label}
       value={draft[key]}
       onChange={set(key)}
-      help={
-        errors[key] ? (
-          <span className="text-red-700 dark:text-red-300">{errors[key]}</span>
-        ) : undefined
-      }
+      help={errors[key] ? <span className="text-danger-text">{errors[key]}</span> : undefined}
       aria-invalid={!!errors[key]}
       {...extra}
     />
@@ -167,7 +163,8 @@ export function AddAccountDialog({ open, onClose }: { open: boolean; onClose: ()
               id="add-account-team"
               value={draft.team}
               onChange={(e) => setDraft((d) => ({ ...d, team: e.target.value as Team }))}
-              className="border-border bg-surface focus:border-brand focus:ring-brand/30 rounded-lg border px-3 py-2.5 text-base outline-none focus:ring-2 sm:text-sm"
+              // White, list included, like the text boxes beside it (other dropdowns stay sage).
+              className="white-options border-border bg-field focus:border-brand-text focus:ring-brand/30 rounded-lg border px-3 py-2.5 text-base outline-none focus:ring-2 sm:text-sm"
             >
               {TEAMS.map((team) => (
                 <option key={team} value={team}>
