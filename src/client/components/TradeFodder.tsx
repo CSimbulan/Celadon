@@ -3,8 +3,9 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { Minus, Pencil, Plus, StickyNote, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FLAG_LABELS, TRADE_FLAGS } from "@/lib/owned-pokemon";
+import { sortByPosition } from "@/lib/position";
 import {
   DATA_FILTER_LABELS,
   DATA_FILTERS,
@@ -18,6 +19,15 @@ import {
   UpdateTradeFodderMutation,
 } from "../operations";
 import { ConfirmDelete } from "./Dialog";
+import {
+  GroupedAccountList,
+  GroupFilterBar,
+  isGroupFilterOn,
+  nameWithGroup,
+  NO_GROUP_FILTER,
+  passesGroupFilter,
+  useGroupInfo,
+} from "./Groups";
 import { NotesDialog } from "./Notes";
 import { detailsSummary, FlagBadges, OwnedPokemonLabel, ownedName, toView } from "./OwnedPokemon";
 import { PokemonTags, TypeBadge } from "./PokemonBadges";
@@ -60,9 +70,12 @@ export function TradeFodder() {
   const [search, setSearch] = useState("");
   const [accountFilter, setAccountFilter] = useState("");
   const [tagFilter, setTagFilter] = useState<TradeFilter>(null);
+  const [groupFilter, setGroupFilter] = useState(NO_GROUP_FILTER);
 
   const me = data?.me;
-  const accounts = me?.accounts ?? [];
+  const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  // In the owner's own Trade order (dragged here), falling back to the General order.
+  const accounts = useMemo(() => sortByPosition(me?.accounts ?? []), [me]);
   const accountIds = new Set(accounts.map((a) => a.id));
   const entries: TradeEntry[] = (me?.tradeFodder ?? [])
     .filter((e) => accountIds.has(e.accountId))
@@ -89,11 +102,12 @@ export function TradeFodder() {
     )
     .sort(compareEntries);
   const total = shown.reduce((sum, e) => sum + e.quantity, 0);
-  const groups = accounts
+  const itemsOf = (accountId: string) => shown.filter((e) => e.accountId === accountId);
+  const sections = accounts
     .filter((a) => !accountFilter || a.id === accountFilter)
-    .map((account) => ({ account, items: shown.filter((e) => e.accountId === account.id) }))
+    .filter((a) => passesGroupFilter(groupFilter, a.groupId ? groupInfo.get(a.groupId) : undefined))
     // While filtering, accounts with nothing that matches are left out.
-    .filter((g) => !filtering || g.items.length > 0 || g.account.id === accountFilter);
+    .filter((a) => !filtering || itemsOf(a.id).length > 0 || a.id === accountFilter);
 
   function changeQuantity(entry: TradeEntry, by: number) {
     if (!me) return;
@@ -219,7 +233,7 @@ export function TradeFodder() {
                 <option value="">All accounts</option>
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.name}
+                    {nameWithGroup(a.name, a.groupId ? groupInfo.get(a.groupId) : undefined)}
                   </option>
                 ))}
               </select>
@@ -249,105 +263,136 @@ export function TradeFodder() {
             </div>
           </div>
 
+          <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
+
           <p className="text-sm" role="status">
             <span className="font-semibold">{total}</span>{" "}
             {filtering ? "matching Pokémon" : "Pokémon to trade"}
           </p>
 
-          {groups.length === 0 && (
+          {sections.length === 0 && (
             <p className="text-muted border-border rounded-xl border border-dashed p-6 text-center text-sm">
               Nothing matches. Try another search or filter.
             </p>
           )}
 
-          {groups.map(({ account, items }) => (
-            <section
-              key={account.id}
-              aria-labelledby={`trade-${account.id}`}
-              className="border-border bg-surface overflow-hidden rounded-xl border"
-            >
-              <TeamBanner team={account.team} size="section" />
-              <CeladonGradient />
-              <div className="border-border flex items-center gap-2 border-b px-3 py-2">
-                <TeamEmblem team={account.team} />
-                <h2 id={`trade-${account.id}`} className="min-w-0 truncate font-semibold">
-                  {account.name}
-                </h2>
-                <span className="text-muted text-sm tabular-nums">
-                  {items.reduce((sum, e) => sum + e.quantity, 0)}
-                </span>
-                <span className="flex-1" />
-                {notesButton(account)}
-              </div>
-              {items.length > 0 ? (
-                <ul className="divide-border divide-y">
-                  {items.map((entry) => {
-                    const name = ownedName(entry.pokemon, TRADE_FLAGS);
-                    return (
-                      <li
-                        key={entry.id}
-                        aria-label={name}
-                        className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
-                      >
-                        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-                          <OwnedPokemonLabel pokemon={entry.pokemon} types={false} />
-                          <p className="flex flex-wrap items-center gap-1 pl-10">
-                            {entry.pokemon.pokemon?.types.map((t) => (
-                              <TypeBadge key={t} type={t} label size={16} />
-                            ))}
-                            <FlagBadges pokemon={entry.pokemon} flags={TRADE_FLAGS} />
-                            {entry.pokemon.pokemon && (
-                              <PokemonTags pokemon={entry.pokemon.pokemon} />
-                            )}
-                          </p>
-                          {detailsSummary(entry.pokemon) && (
-                            <p className="text-muted pl-10 text-xs">
-                              {detailsSummary(entry.pokemon)}
-                            </p>
-                          )}
-                          {entry.note && (
-                            <p className="text-muted pl-10 text-sm break-words">{entry.note}</p>
-                          )}
-                        </div>
-                        <div className="ml-auto flex items-center">
-                          {iconButton(
-                            `Fewer ${name}`,
-                            () => changeQuantity(entry, -1),
-                            <Minus size={15} aria-hidden />,
-                            entry.quantity <= 1,
-                          )}
-                          <span
-                            className="min-w-8 text-center font-semibold tabular-nums"
-                            aria-label={`Quantity ${entry.quantity}`}
-                          >
-                            ×{entry.quantity}
-                          </span>
-                          {iconButton(
-                            `More ${name}`,
-                            () => changeQuantity(entry, 1),
-                            <Plus size={15} aria-hidden />,
-                            entry.quantity >= QUANTITY_MAX,
-                          )}
-                          {iconButton(
-                            `Edit ${name}`,
-                            () => setDialog({ kind: "edit", entry }),
-                            <Pencil size={15} aria-hidden />,
-                          )}
-                          {iconButton(
-                            `Delete ${name}`,
-                            () => setToDelete(entry),
-                            <Trash2 size={15} aria-hidden />,
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="text-muted px-3 py-4 text-sm">Nothing to trade yet.</p>
-              )}
-            </section>
-          ))}
+          <GroupedAccountList
+            accounts={sections}
+            groups={groupInfo}
+            tab="TRADE"
+            layout="stack"
+            label="Accounts"
+            disabled={filtering || isGroupFilterOn(groupFilter)}
+            onProblem={setProblem}
+            renderCard={(account, { setNode, style, isDragging, setHandle, handleProps }) => {
+              const items = itemsOf(account.id);
+              return (
+                <li
+                  key={account.id}
+                  ref={setNode}
+                  style={style}
+                  className={isDragging ? "relative z-10 rounded-xl shadow-lg" : undefined}
+                >
+                  <section
+                    aria-labelledby={`trade-${account.id}`}
+                    className="border-border bg-surface overflow-hidden rounded-xl border"
+                  >
+                    <TeamBanner team={account.team} size="section" />
+                    <CeladonGradient />
+                    <div
+                      ref={setHandle}
+                      {...handleProps}
+                      className={
+                        "border-border flex touch-none items-center gap-2 border-b px-3 py-2 " +
+                        (filtering || isGroupFilterOn(groupFilter)
+                          ? ""
+                          : "cursor-grab active:cursor-grabbing")
+                      }
+                    >
+                      <TeamEmblem team={account.team} />
+                      <h2 id={`trade-${account.id}`} className="min-w-0 truncate font-semibold">
+                        {account.name}
+                      </h2>
+                      <span className="text-muted text-sm tabular-nums">
+                        {items.reduce((sum, e) => sum + e.quantity, 0)}
+                      </span>
+                      <span className="flex-1" />
+                      {notesButton(account)}
+                    </div>
+                    {items.length > 0 ? (
+                      <ul className="divide-border divide-y">
+                        {items.map((entry) => {
+                          const name = ownedName(entry.pokemon, TRADE_FLAGS);
+                          return (
+                            <li
+                              key={entry.id}
+                              aria-label={name}
+                              className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
+                            >
+                              <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+                                <OwnedPokemonLabel pokemon={entry.pokemon} types={false} />
+                                <p className="flex flex-wrap items-center gap-1 pl-10">
+                                  {entry.pokemon.pokemon?.types.map((t) => (
+                                    <TypeBadge key={t} type={t} label size={16} />
+                                  ))}
+                                  <FlagBadges pokemon={entry.pokemon} flags={TRADE_FLAGS} />
+                                  {entry.pokemon.pokemon && (
+                                    <PokemonTags pokemon={entry.pokemon.pokemon} />
+                                  )}
+                                </p>
+                                {detailsSummary(entry.pokemon) && (
+                                  <p className="text-muted pl-10 text-xs">
+                                    {detailsSummary(entry.pokemon)}
+                                  </p>
+                                )}
+                                {entry.note && (
+                                  <p className="text-muted pl-10 text-sm break-words">
+                                    {entry.note}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="ml-auto flex items-center">
+                                {iconButton(
+                                  `Fewer ${name}`,
+                                  () => changeQuantity(entry, -1),
+                                  <Minus size={15} aria-hidden />,
+                                  entry.quantity <= 1,
+                                )}
+                                <span
+                                  className="min-w-8 text-center font-semibold tabular-nums"
+                                  aria-label={`Quantity ${entry.quantity}`}
+                                >
+                                  ×{entry.quantity}
+                                </span>
+                                {iconButton(
+                                  `More ${name}`,
+                                  () => changeQuantity(entry, 1),
+                                  <Plus size={15} aria-hidden />,
+                                  entry.quantity >= QUANTITY_MAX,
+                                )}
+                                {iconButton(
+                                  `Edit ${name}`,
+                                  () => setDialog({ kind: "edit", entry }),
+                                  <Pencil size={15} aria-hidden />,
+                                )}
+                                {iconButton(
+                                  `Delete ${name}`,
+                                  () => setToDelete(entry),
+                                  <Trash2 size={15} aria-hidden />,
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="text-muted px-3 py-4 text-sm">Nothing to trade yet.</p>
+                    )}
+                  </section>
+                </li>
+              );
+            }}
+          />
         </>
       ) : null}
 

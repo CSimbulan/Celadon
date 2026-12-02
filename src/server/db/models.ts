@@ -11,6 +11,7 @@ import {
   type NotePriority,
   type NoteTab,
 } from "../../lib/notes";
+import { GROUP_COLORS, type GroupColor } from "../../lib/groups";
 import { TEAMS, type Team } from "../../lib/teams";
 import { UNOWN_VARIANTS, type UnownVariant } from "../../lib/unown";
 import type { MedalTargets } from "../../lib/medals";
@@ -92,6 +93,21 @@ export interface GoAccountDoc extends Timestamps {
    * so dragging on one tab doesn't reorder the others. Unset until the account is dragged on
    * that tab; GENERAL is always set and is what every other tab falls back to until then. */
   positions: Partial<Record<NoteTab, string>>;
+  /** The owner's group this account is in (at most one), or null. */
+  groupId?: Types.ObjectId | null;
+}
+
+/** A named group of the owner's accounts (src/lib/groups.ts). Private to its owner. */
+export interface AccountGroupDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  name: string;
+  /** Lowercase name, unique per owner, so "Alts" and "alts" can't both exist. */
+  nameKey: string;
+  tags: string[];
+  favorite: boolean;
+  /** A picked box color, or null for the default (team or neutral). */
+  color: GroupColor | null;
 }
 
 /** A note on one account, for one dashboard tab. Private to the account's owner. */
@@ -242,6 +258,7 @@ const goAccountSchema = new Schema<GoAccountDoc>(
     raidPasses: { type: Number, required: true, default: 0 },
     remoteRaidPasses: { type: Number, required: true, default: 0 },
     maxParticles: { type: Number, required: true, default: 0 },
+    groupId: { type: ObjectId, ref: "AccountGroup", default: null, index: true },
     positions: {
       type: new Schema(
         Object.fromEntries(NOTE_TABS.map((t) => [t, { type: String, default: null }])),
@@ -380,6 +397,19 @@ const medalProgressSchema = new Schema<MedalProgressDoc>(
 medalProgressSchema.index({ accountId: 1, medalKey: 1 }, { unique: true });
 medalProgressSchema.index({ ownerId: 1, medalKey: 1 });
 
+const accountGroupSchema = new Schema<AccountGroupDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    name: { type: String, required: true, trim: true },
+    nameKey: { type: String, required: true },
+    tags: { type: [String], required: true, default: [] },
+    favorite: { type: Boolean, required: true, default: false },
+    color: { type: String, enum: [...GROUP_COLORS, null], default: null },
+  },
+  { timestamps: true },
+);
+accountGroupSchema.index({ ownerId: 1, nameKey: 1 }, { unique: true });
+
 function model<T>(name: string, schema: Schema<T>): Model<T> {
   // This file runs more than once in one server: Next.js dev reloads it, and the page code and the
   // API code each load their own copy. Replace an existing model rather than reuse it (a reused
@@ -394,6 +424,7 @@ export const EmailTokenModel = model("EmailToken", emailTokenSchema);
 export const SignInFailureModel = model("SignInFailure", signInFailureSchema);
 export const RateLimitModel = model("RateLimit", rateLimitSchema);
 export const GoAccountModel = model("GoAccount", goAccountSchema);
+export const AccountGroupModel = model("AccountGroup", accountGroupSchema);
 export const NoteModel = model("Note", noteSchema);
 export const PokemonCacheModel = model("PokemonCache", pokemonCacheSchema);
 export const LuckyPairModel = model("LuckyPair", luckyPairSchema);

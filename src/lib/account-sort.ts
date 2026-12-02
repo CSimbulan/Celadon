@@ -6,6 +6,7 @@ export const ACCOUNT_SORT_KEYS = [
   "custom",
   "name",
   "team",
+  "group",
   "level",
   "raidPasses",
   "remoteRaidPasses",
@@ -20,6 +21,7 @@ export const SORT_LABELS: Record<AccountSortKey, string> = {
   custom: "Your Order",
   name: "Name",
   team: "Team",
+  group: "Group",
   level: "Level",
   raidPasses: "Raid Passes",
   remoteRaidPasses: "Remote Raid Passes",
@@ -49,9 +51,24 @@ const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 const byPosition = (a: Sortable, b: Sortable) =>
   a.position < b.position ? -1 : a.position > b.position ? 1 : 0;
 
-/** A sorted copy. Ties fall back to the owner's order, so equal values keep a stable order. */
-export function sortAccounts<T extends Sortable>(accounts: readonly T[], sort: AccountSort): T[] {
+/**
+ * A sorted copy. Ties fall back to the owner's order, so equal values keep a stable order.
+ * Sorting by group uses `groupNameOf`; accounts in no group come last either way.
+ */
+export function sortAccounts<T extends Sortable>(
+  accounts: readonly T[],
+  sort: AccountSort,
+  groupNameOf: (account: T) => string | null = () => null,
+): T[] {
   const sign = sort.dir === "asc" ? 1 : -1;
+  if (sort.key === "group") {
+    return [...accounts].sort((a, b) => {
+      const [x, y] = [groupNameOf(a), groupNameOf(b)];
+      if (x === null || y === null)
+        return (x === null ? 1 : 0) - (y === null ? 1 : 0) || byPosition(a, b);
+      return sign * byName.compare(x, y) || byPosition(a, b);
+    });
+  }
   const compare = (a: T, b: T): number => {
     switch (sort.key) {
       case "custom":
@@ -60,6 +77,8 @@ export function sortAccounts<T extends Sortable>(accounts: readonly T[], sort: A
         return byName.compare(a.name, b.name);
       case "team":
         return TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team);
+      case "group":
+        return 0; // handled above
       default:
         return a[sort.key] - b[sort.key];
     }

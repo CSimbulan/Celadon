@@ -121,6 +121,16 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - Cells edit in place (`EditableCell`): Enter or leaving saves, Escape cancels, an invalid value
   stays open with its error shown inside the cell (a floating one was clipped by the table's
   sideways scroll).
+- Account groups (`src/lib/groups.ts`, `AccountGroup` model, `GoAccount.groupId`): an account is
+  in at most one group; names are unique per owner ignoring case (`nameKey`). Groups are edited
+  only on the General tab (Group column, `GroupDialogs.tsx`); deleting one leaves its accounts in
+  no group. Box color: the picked `GROUP_COLORS` swatch, else a darker team color when every
+  member shares a team, else neutral (`groupColor`). Card pages (battle type pages, Trade Fodder)
+  draw through `GroupedAccountList` (`Groups.tsx`): `groupRuns` splits the ordered accounts into
+  runs of one group (a labelled box, even for one account) and single accounts; dragging a box's
+  label sends `moveAccounts` (the run as one block), a card moves only inside its box. Trade now
+  has its own order (`positions.TRADE`). Dragging is off while a filter hides accounts. Tables
+  show `GroupChip` plus a 3px color strip (`groupStripStyle`).
 - Note categories (`src/lib/notes.ts`): new notes default to `NONE`, a blank white chip; notes
   saved before categories existed read as `OTHER`. Adding a Pokémon from an empty battle slot can
   include a note (`NoteDraftFields`), created right after the Pokémon is saved.

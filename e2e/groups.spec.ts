@@ -1,0 +1,92 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Account groups on dev:memory: made on the General tab, shown as boxes on the battle type pages.
+
+async function signIn(page: Page, project: string) {
+  await page.goto("/signin?next=%2Faccounts");
+  await page
+    .getByLabel("Dev Email")
+    .fill(`groups-${project}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`);
+  await page.getByRole("button", { name: "Sign In (Dev)" }).click();
+  await expect(page.getByRole("heading", { name: "General" })).toBeVisible();
+}
+
+async function addAccount(page: Page, name: string) {
+  await page.getByRole("button", { name: "Add Account" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Add Account" });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByRole("button", { name: "Add Account" }).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** The accessible names of the battle page's top-level cards and group boxes, in order. */
+const units = (page: Page) =>
+  page
+    .getByRole("list", { name: "Accounts", exact: true })
+    .evaluate((list) => [...list.children].map((li) => li.getAttribute("aria-label") ?? ""));
+
+test("group accounts, see and move them as a box, favorite and filter", async ({
+  page,
+}, testInfo) => {
+  await signIn(page, testInfo.project.name);
+  await addAccount(page, "Ash");
+  await addAccount(page, "Brock");
+  await addAccount(page, "Misty");
+
+  // A new group from Ash's Group dropdown; Ash joins it.
+  await page.getByLabel("Group for Ash").selectOption("__new__");
+  const dialog = page.getByRole("dialog", { name: "New Group" });
+  await dialog.getByLabel("Name").fill("Raid Team");
+  await dialog.getByRole("button", { name: "Create Group" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Group for Ash")).toHaveValue(/.+/);
+  await page.getByLabel("Group for Brock").selectOption({ label: "Raid Team" });
+
+  // Duplicate names are refused.
+  await page.getByRole("button", { name: "Manage Groups" }).click();
+  const manage = page.getByRole("dialog", { name: "Manage Groups" });
+  await manage.getByLabel("New Group").fill("raid team");
+  await manage.getByRole("button", { name: "Create Group" }).click();
+  await expect(manage.getByText("A group with that name already exists")).toBeVisible();
+
+  // Favorite it and tag it.
+  await manage.getByRole("button", { name: "Favorite Raid Team" }).click();
+  await expect(manage.getByRole("button", { name: "Favorite Raid Team" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await manage.getByLabel("Add a tag to Raid Team").fill("Raids");
+  await page.keyboard.press("Enter");
+  await expect(manage.getByRole("list", { name: "Raid Team tags" })).toContainText("Raids");
+  await manage.getByRole("button", { name: "Exit" }).click();
+
+  // On a battle type page, Ash and Brock share one box; Misty is on her own.
+  await page.goto("/battle/fire");
+  const box = page.getByRole("listitem", { name: "Raid Team group" });
+  await expect(box.getByRole("listitem", { name: "Ash", exact: true })).toBeVisible();
+  await expect(box.getByRole("listitem", { name: "Brock", exact: true })).toBeVisible();
+  await expect.poll(() => units(page)).toEqual(["Raid Team group", "Misty"]);
+
+  // Move the whole group after Misty with the keyboard, by its label.
+  // Each card's party slots have their own drag area (and live region): use the one that speaks.
+  const announcement = page
+    .locator("[role=status][aria-live=assertive]")
+    .filter({ hasText: "Raid Team" });
+  await page.getByRole("button", { name: "Drag the Raid Team group" }).focus();
+  await page.keyboard.press("Space");
+  await expect(announcement).toContainText("Raid Team");
+  await page.keyboard.press("ArrowDown");
+  await expect(announcement).toHaveText("the Raid Team group moved to position 2 of 2.");
+  await page.keyboard.press("Space");
+  await expect(announcement).toHaveText("Dropped the Raid Team group at position 2 of 2.");
+  await expect.poll(() => units(page)).toEqual(["Misty", "Raid Team group"]);
+  await page.reload();
+  await expect.poll(() => units(page)).toEqual(["Misty", "Raid Team group"]);
+
+  // Favorites Only hides Misty, who's in no group.
+  await page.getByRole("button", { name: "Favorites Only" }).click();
+  await expect(page.getByRole("listitem", { name: "Misty", exact: true })).toBeHidden();
+  await expect(box).toBeVisible();
+  await page.getByLabel("Group tag").selectOption("Raids");
+  await expect(box).toBeVisible();
+});

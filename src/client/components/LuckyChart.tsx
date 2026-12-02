@@ -7,6 +7,7 @@ import { useState } from "react";
 import { LuckyChartQuery, SetLuckyMutation } from "../operations";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
+import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { Alert, button } from "./ui";
 
 /** The key of a pair, the same whichever way round: "<id>:<id>" sorted, as the server stores it. */
@@ -26,6 +27,9 @@ export function LuckyChart() {
 
   const me = data?.me;
   const accounts = me?.accounts ?? [];
+  const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const infoOf = (a: { groupId: string | null }) =>
+    a.groupId ? groupInfo.get(a.groupId) : undefined;
   const lucky = new Set(
     (me?.luckyPairs ?? []).map((p) => pairKey(p.accountIds[0]!, p.accountIds[1]!)),
   );
@@ -147,7 +151,8 @@ export function LuckyChart() {
                       key={col.id}
                       scope="col"
                       className="text-muted max-w-24 px-1 py-2 text-xs font-semibold"
-                      title={col.name}
+                      style={groupStripStyle(infoOf(col), "top")}
+                      title={infoOf(col) ? `${col.name} (${infoOf(col)!.group.name})` : col.name}
                     >
                       <span className="block truncate">{col.name}</span>
                     </th>
@@ -162,11 +167,13 @@ export function LuckyChart() {
                   <tr key={row.id} className="border-border border-t">
                     <th
                       scope="row"
+                      style={groupStripStyle(infoOf(row))}
                       className="bg-surface sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap"
                     >
                       <span className="flex items-center gap-2">
                         <TeamEmblem team={row.team} />
                         <span className="max-w-40 truncate">{row.name}</span>
+                        {infoOf(row) && <GroupChip info={infoOf(row)!} className="max-w-28" />}
                         {notesButton({ account: row })}
                       </span>
                     </th>
@@ -209,7 +216,7 @@ export function LuckyChart() {
                   >
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name} ({countFor(a.id)} lucky)
+                        {nameWithGroup(a.name, infoOf(a))} ({countFor(a.id)} lucky)
                       </option>
                     ))}
                   </select>

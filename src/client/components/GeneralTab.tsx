@@ -1,11 +1,13 @@
 "use client";
 
 import { useQuery } from "@apollo/client/react";
-import { Plus } from "lucide-react";
+import { Plus, Tags } from "lucide-react";
 import { useState } from "react";
 import { DashboardQuery } from "../operations";
 import { AccountsTable } from "./AccountsTable";
 import { AddAccountDialog } from "./AddAccountDialog";
+import { ManageGroupsDialog } from "./GroupDialogs";
+import { useGroupInfo } from "./Groups";
 import { NotesDialog } from "./Notes";
 import { NotesFeed } from "./NotesFeed";
 import { Alert, button } from "./ui";
@@ -15,9 +17,11 @@ export function GeneralTab() {
   const { data, loading, error } = useQuery(DashboardQuery);
   const [adding, setAdding] = useState(false);
   const [notesFor, setNotesFor] = useState<string | null>(null);
+  const [managing, setManaging] = useState(false);
 
   const me = data?.me;
   const accounts = me?.accounts ?? [];
+  const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   // Looked up by id on every render, so the dialog shows notes as they change.
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
@@ -30,10 +34,18 @@ export function GeneralTab() {
             Every account at a glance. Click any value to change it.
           </p>
         </div>
-        <button type="button" className={button.save} onClick={() => setAdding(true)}>
-          <Plus size={16} aria-hidden />
-          Add Account
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {accounts.length > 0 && (
+            <button type="button" className={button.cancel} onClick={() => setManaging(true)}>
+              <Tags size={16} aria-hidden />
+              Manage Groups
+            </button>
+          )}
+          <button type="button" className={button.save} onClick={() => setAdding(true)}>
+            <Plus size={16} aria-hidden />
+            Add Account
+          </button>
+        </div>
       </div>
 
       {error && <Alert tone="error">Couldn&apos;t load your accounts: {error.message}</Alert>}
@@ -57,6 +69,8 @@ export function GeneralTab() {
         <AccountsTable
           meId={me.id}
           accounts={accounts}
+          groups={me.groups}
+          groupInfo={groupInfo}
           onOpenNotes={(account) => setNotesFor(account.id)}
         />
       ) : null}
@@ -64,6 +78,13 @@ export function GeneralTab() {
       {me && accounts.length > 0 && <NotesFeed notes={me.notes} accounts={accounts} />}
 
       <AddAccountDialog open={adding} onClose={() => setAdding(false)} />
+      <ManageGroupsDialog
+        open={managing}
+        groups={me?.groups ?? []}
+        accounts={accounts}
+        infoOf={(id) => groupInfo.get(id)}
+        onClose={() => setManaging(false)}
+      />
       <NotesDialog account={notesAccount} tab="GENERAL" onClose={() => setNotesFor(null)} />
     </div>
   );

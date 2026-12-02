@@ -1,4 +1,4 @@
-import { generateKeyBetween, generateNKeysBetween } from "fractional-indexing";
+import { generateNKeysBetween } from "fractional-indexing";
 
 export type Positioned = { id: string; position: string };
 
@@ -32,15 +32,35 @@ export function insertIndex(
  * (sorted by position, not including the item being moved).
  */
 export function planInsert(siblings: readonly Positioned[], index: number): InsertPlan {
+  const plan = planInsertMany(siblings, index, 1);
+  return { position: plan.positions[0], rebalance: plan.rebalance };
+}
+
+export type InsertManyPlan = {
+  /** Consecutive, increasing positions for the inserted items, in order. */
+  positions: string[];
+  /** Sibling positions to rewrite; empty unless the existing keys had to be rebalanced. */
+  rebalance: Positioned[];
+};
+
+/**
+ * Plan positions for `n` items inserted together at `index` among `siblings`
+ * (sorted by position, not including the items being moved), so they stay side by side.
+ */
+export function planInsertMany(
+  siblings: readonly Positioned[],
+  index: number,
+  n: number,
+): InsertManyPlan {
   const a = siblings[index - 1]?.position ?? null;
   const b = siblings[index]?.position ?? null;
   if (a === null || b === null || a < b) {
-    return { position: generateKeyBetween(a, b), rebalance: [] };
+    return { positions: generateNKeysBetween(a, b, n), rebalance: [] };
   }
   // Keys collided or are out of order (e.g. two concurrent inserts): renumber the whole list.
-  const keys = generateNKeysBetween(null, null, siblings.length + 1);
-  const rebalance = siblings.map((s, i) => ({ id: s.id, position: keys[i < index ? i : i + 1] }));
-  return { position: keys[index], rebalance };
+  const keys = generateNKeysBetween(null, null, siblings.length + n);
+  const rebalance = siblings.map((s, i) => ({ id: s.id, position: keys[i < index ? i : i + n] }));
+  return { positions: keys.slice(index, index + n), rebalance };
 }
 
 export function sortByPosition<T extends { position: string }>(items: readonly T[]): T[] {

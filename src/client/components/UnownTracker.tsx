@@ -19,6 +19,7 @@ import { SetUnownMutation, UnownQuery } from "../operations";
 import { Dialog } from "./Dialog";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
+import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { Alert, button } from "./ui";
 
 type Account = UnownData["me"]["accounts"][number];
@@ -48,6 +49,9 @@ export function UnownTracker() {
 
   const me = data?.me;
   const accounts = me?.accounts ?? [];
+  const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const infoOf = (a: { groupId: string | null }) =>
+    a.groupId ? groupInfo.get(a.groupId) : undefined;
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
   const openAccount = open && accounts.find((a) => a.id === open.accountId);
@@ -204,11 +208,15 @@ export function UnownTracker() {
                   <tr key={account.id} className="border-border border-t">
                     <th
                       scope="row"
+                      style={groupStripStyle(infoOf(account))}
                       className="bg-surface sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap"
                     >
                       <span className="flex items-center gap-2">
                         {teamDot(account)}
                         <span className="max-w-40 truncate">{account.name}</span>
+                        {infoOf(account) && (
+                          <GroupChip info={infoOf(account)!} className="max-w-28" />
+                        )}
                         {notesButton(account)}
                       </span>
                     </th>
@@ -240,7 +248,7 @@ export function UnownTracker() {
                   >
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name} ({missingCount(a.unown, view)} missing)
+                        {nameWithGroup(a.name, infoOf(a))} ({missingCount(a.unown, view)} missing)
                       </option>
                     ))}
                   </select>

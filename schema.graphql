@@ -1,3 +1,13 @@
+"""A named group of the owner's accounts, with tags and a favorite star."""
+type AccountGroup {
+  """The picked box color, or null for the default (team color or neutral)."""
+  color: GroupColor
+  favorite: Boolean!
+  id: ID!
+  name: String!
+  tags: [String!]!
+}
+
 """
 Account fields. Leave a field out to keep it (or, when creating, to use its default).
 """
@@ -66,6 +76,9 @@ type GoAccount {
 
   """12 digits, or an empty string."""
   friendCode: String!
+
+  """The group it's in (see User.groups), or null."""
+  groupId: ID
   id: ID!
   level: Int!
   maxParticles: Int!
@@ -90,6 +103,28 @@ type GoAccount {
 
   """Which Unown letters it has, per kind."""
   unown: UnownCollection!
+}
+
+"""A color picked for a group's box."""
+enum GroupColor {
+  AMBER
+  BLUE
+  GREEN
+  PINK
+  PURPLE
+  RED
+  SLATE
+  TEAL
+}
+
+"""
+Group fields. Leave a field out to keep it; send color null for the default.
+"""
+input GroupInput {
+  color: GroupColor
+  favorite: Boolean
+  name: String
+  tags: [String!]
 }
 
 """Two of the owner's accounts that are lucky friends."""
@@ -163,6 +198,9 @@ type Mutation {
 
   """Add an account at the end of the owner's order. Returns the owner."""
   createAccount(input: AccountInput!): User!
+
+  """Add an account group. Returns the owner (with `groups`)."""
+  createGroup(input: GroupInput!): User!
   createNote(
     accountId: ID!
     category: NoteCategory
@@ -177,6 +215,9 @@ type Mutation {
   """Delete an account and everything tracked for it. Returns the owner."""
   deleteAccount(id: ID!): User!
 
+  """Delete a group; its accounts stay, in no group. Returns the owner."""
+  deleteGroup(id: ID!): User!
+
   """
   Delete one of the owner's own medals and every account's progress on it, or put a built-in medal's targets back. Returns the owner.
   """
@@ -190,9 +231,19 @@ type Mutation {
   moveAccount(afterId: ID, beforeId: ID, id: ID!, tab: NoteTab = GENERAL): User!
 
   """
+  Move several accounts (a group's run) together, side by side in the given order, between two others in one tab's order: `beforeId` directly above the block, `afterId` directly below (neither: the end). Returns the owner.
+  """
+  moveAccounts(afterId: ID, beforeId: ID, ids: [ID!]!, tab: NoteTab = GENERAL): User!
+
+  """
   Without a key, add a medal of the owner's own. With a built-in key, change its targets (the built-in name stays). With the key of their own medal, change it. Returns the owner.
   """
   saveMedal(input: MedalInput!, key: ID): User!
+
+  """
+  Put an account in one of the owner's groups, or in none (groupId null).
+  """
+  setAccountGroup(accountId: ID!, groupId: ID): GoAccount!
 
   """
   Replace an account's party for one type (members in order, at most 6) and its rating. An empty, unrated party is removed. Returns the account with its parties.
@@ -223,6 +274,9 @@ type Mutation {
 
   """Change some of an account's fields (one cell at a time, or several)."""
   updateAccount(id: ID!, input: AccountInput!): GoAccount!
+
+  """Change some of a group's fields: name, tags, favorite or color."""
+  updateGroup(id: ID!, input: GroupInput!): AccountGroup!
 
   """
   Change a note's text, priority, category or done state (leave out what stays).
@@ -486,6 +540,9 @@ type User {
   """Their Pokémon GO accounts, in their own order."""
   accounts: [GoAccount!]!
   email: String!
+
+  """Their account groups: favorites first, then by name."""
+  groups: [AccountGroup!]!
   id: ID!
 
   """Pairs of their accounts that are lucky friends."""

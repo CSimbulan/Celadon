@@ -29,7 +29,7 @@ import {
   GripVertical,
   StickyNote,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { AccountFieldsFragment, NoteFieldsFragment } from "@/gql/graphql";
 import {
   DEFAULT_SORT,
@@ -51,6 +51,8 @@ import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { DeleteAccountMutation, MoveAccountMutation, UpdateAccountMutation } from "../operations";
 import { ConfirmDelete } from "./Dialog";
 import { EditableCell } from "./EditableCell";
+import { GroupSelect, NewGroupDialog } from "./GroupDialogs";
+import { groupStripStyle, type Group, type GroupInfo } from "./Groups";
 import { TeamEmblem } from "./TeamChip";
 import { Alert } from "./ui";
 
@@ -106,6 +108,7 @@ type Column = {
 const COLUMNS: Column[] = [
   { key: "name", label: "Name", sortKey: "name", className: "min-w-36" },
   { key: "team", label: "Team", sortKey: "team", className: "w-32" },
+  { key: "group", label: "Group", sortKey: "group", className: "min-w-36" },
   { key: "level", label: "Level", sortKey: "level", numeric: true, className: "w-20" },
   { key: "friendCode", label: "Friend Code", className: "min-w-44" },
   { key: "referralCode", label: "Referral Code", className: "min-w-32" },
@@ -139,10 +142,14 @@ const COLUMNS: Column[] = [
 export function AccountsTable({
   meId,
   accounts,
+  groups,
+  groupInfo,
   onOpenNotes,
 }: {
   meId: string;
   accounts: DashboardAccount[];
+  groups: readonly Group[];
+  groupInfo: Map<string, GroupInfo>;
   onOpenNotes: (account: DashboardAccount) => void;
 }) {
   const [sort, setSort] = useSavedSort();
@@ -151,18 +158,23 @@ export function AccountsTable({
   const [remove, { loading: deleting }] = useMutation(DeleteAccountMutation);
   const [problem, setProblem] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<DashboardAccount | null>(null);
+  const [newGroupFor, setNewGroupFor] = useState<DashboardAccount | null>(null);
   // While a move is saving, keep showing the dropped order.
   const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
 
   const custom = sort.key === "custom";
   const rows = useMemo(() => {
-    if (!custom) return sortAccounts(accounts, sort);
+    if (!custom) {
+      return sortAccounts(accounts, sort, (a) =>
+        a.groupId ? (groupInfo.get(a.groupId)?.group.name ?? null) : null,
+      );
+    }
     if (!pendingOrder) return accounts;
     const byId = new Map(accounts.map((a) => [a.id, a]));
     const ordered = pendingOrder.flatMap((id) => byId.get(id) ?? []);
     // Accounts added meanwhile go at the end.
     return [...ordered, ...accounts.filter((a) => !pendingOrder.includes(a.id))];
-  }, [accounts, sort, custom, pendingOrder]);
+  }, [accounts, sort, custom, pendingOrder, groupInfo]);
 
   const sensors = useSensors(
     useSensor(MouseSensor, MOUSE),
@@ -307,6 +319,10 @@ export function AccountsTable({
                     key={account.id}
                     account={account}
                     draggable={custom}
+                    groups={groups}
+                    groupInfo={account.groupId ? groupInfo.get(account.groupId) : undefined}
+                    onNewGroup={() => setNewGroupFor(account)}
+                    onProblem={setProblem}
                     onSave={(patch) => save(account, patch)}
                     onOpenNotes={() => onOpenNotes(account)}
                     onDelete={() => setToDelete(account)}
@@ -335,6 +351,11 @@ export function AccountsTable({
       >
         This deletes the account and all its notes and tracker entries. It can&apos;t be undone.
       </ConfirmDelete>
+      <NewGroupDialog
+        open={!!newGroupFor}
+        account={newGroupFor}
+        onClose={() => setNewGroupFor(null)}
+      />
     </div>
   );
 }
@@ -375,12 +396,20 @@ function SortButton({
 function AccountRow({
   account,
   draggable,
+  groups,
+  groupInfo,
+  onNewGroup,
+  onProblem,
   onSave,
   onOpenNotes,
   onDelete,
 }: {
   account: DashboardAccount;
   draggable: boolean;
+  groups: readonly Group[];
+  groupInfo: GroupInfo | undefined;
+  onNewGroup: () => void;
+  onProblem: (message: string | null) => void;
   onSave: (patch: AccountPatch) => void;
   onOpenNotes: () => void;
   onDelete: () => void;
@@ -404,8 +433,10 @@ function AccountRow({
       fieldError(key, raw.trim() === "" ? NaN : Number(raw.replace(/,/g, "")));
   const toNumber = (raw: string) => Number(raw.replace(/,/g, ""));
 
-  const cell = (children: ReactNode, extra = "") => (
-    <td className={`px-3 py-1.5 align-middle ${extra}`}>{children}</td>
+  const cell = (children: ReactNode, extra = "", style?: CSSProperties) => (
+    <td className={`px-3 py-1.5 align-middle ${extra}`} style={style}>
+      {children}
+    </td>
   );
 
   return (
@@ -441,8 +472,20 @@ function AccountRow({
           display={<span className="font-medium">{account.name}</span>}
         />,
         "bg-surface sticky left-0 z-[1]",
+        groupStripStyle(groupInfo),
       )}
       {cell(<TeamSelect name={name} team={account.team} onChange={(team) => onSave({ team })} />)}
+      {cell(
+        <GroupSelect
+          accountId={account.id}
+          accountName={name}
+          groupId={account.groupId}
+          groups={groups}
+          info={groupInfo}
+          onNewGroup={onNewGroup}
+          onProblem={onProblem}
+        />,
+      )}
       {cell(
         <EditableCell
           label={`Level for ${name}`}

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 export const dynamic = "force-dynamic";
 
 /** Bump when the text changes in substance (shown under the title). */
-const UPDATED = "November 30, 2026";
+const UPDATED = "December 2, 2026";
 
 /**
  * What Celadon stores, why, who else handles it, and people's rights under Canada's PIPEDA.
@@ -35,9 +35,10 @@ export default function PrivacyPage() {
       </p>
       <p>
         <strong>What you enter.</strong> The Pokémon GO account details you add to Celadon, such as
-        trainer names, teams, levels, friend codes, referral codes and item counts, and your notes
-        and tracker entries. Celadon never asks for your Pokémon GO passwords; please don&apos;t put
-        them in notes.
+        trainer names, teams, levels, friend codes, referral codes and item counts, the groups you
+        put them in (with their names, tags, colors and favorites), and your notes and tracker
+        entries. Celadon never asks for your Pokémon GO passwords; please don&apos;t put them in
+        notes.
       </p>
       <p>
         <strong>Security records.</strong> To keep accounts safe we briefly keep:

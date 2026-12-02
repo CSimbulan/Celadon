@@ -8,7 +8,6 @@ import {
   TouchSensor,
   useSensor,
   useSensors,
-  type Announcements,
   type DragEndEvent,
 } from "@dnd-kit/core";
 import {
@@ -35,7 +34,7 @@ import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { locationCardLabel, locationCardUrl } from "@/lib/location-cards";
 import { MOVE_TYPES } from "@/lib/move-types";
 import { sortByPosition } from "@/lib/position";
-import { BattlePartiesQuery, MoveAccountMutation, SetBattlePartyMutation } from "../operations";
+import { BattlePartiesQuery, SetBattlePartyMutation } from "../operations";
 import { BattlePartyDialog, type PartyTarget } from "./BattlePartyDialog";
 import {
   baseName,
@@ -47,6 +46,15 @@ import {
 } from "./OwnedPokemon";
 import { PartyTypeBadge, PokemonAvatar, TypeBadge } from "./PokemonBadges";
 import { workedOutCp } from "./OwnedPokemonDetails";
+import {
+  GroupedAccountList,
+  GroupFilterBar,
+  isGroupFilterOn,
+  NO_GROUP_FILTER,
+  passesGroupFilter,
+  useGroupInfo,
+  type CardSortable,
+} from "./Groups";
 import { PokemonDetailsDialog } from "./PokemonDetailsDialog";
 import { RatingLetter } from "./RatingLetter";
 import { BANNER_INK, TeamBanner } from "./TeamBanner";
@@ -60,11 +68,6 @@ const MOUSE = { activationConstraint: { distance: 4 } };
 // On touch, dragging starts after a short press so swipes still scroll the page.
 const TOUCH = { activationConstraint: { delay: 200, tolerance: 6 } };
 const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates };
-const SCREEN_READER_HELP = {
-  draggable:
-    "To reorder, press Space to pick up the account, use the up and down arrow keys to move " +
-    "it, then Space again to drop it, or Escape to cancel.",
-};
 
 function partyOf(account: Account, type: PartyType): PartyTarget {
   const saved = account.battleParties.find((p) => p.type === type);
@@ -85,66 +88,24 @@ export function BattleTypeView({ type }: { type: PartyType }) {
   const { data, loading, error } = useQuery(BattlePartiesQuery);
   const [editing, setEditing] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ accountId: string; index: number } | null>(null);
-  const [move] = useMutation(MoveAccountMutation);
   const [problem, setProblem] = useState<string | null>(null);
-  // While a move is saving, keep showing the dropped order.
-  const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
+  const [filter, setFilter] = useState(NO_GROUP_FILTER);
 
   const me = data?.me;
-  const accounts = useMemo(() => {
-    const all = sortByPosition(me?.accounts ?? []);
-    if (!pendingOrder) return all;
-    const byId = new Map(all.map((a) => [a.id, a]));
-    const ordered = pendingOrder.flatMap((id) => byId.get(id) ?? []);
-    // Accounts added meanwhile go at the end.
-    return [...ordered, ...all.filter((a) => !pendingOrder.includes(a.id))];
-  }, [me, pendingOrder]);
+  const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const accounts = useMemo(() => sortByPosition(me?.accounts ?? []), [me]);
+  const shown = useMemo(
+    () =>
+      accounts.filter((a) =>
+        passesGroupFilter(filter, a.groupId ? groupInfo.get(a.groupId) : undefined),
+      ),
+    [accounts, filter, groupInfo],
+  );
   const label = partyTypeLabel(type);
   const editingAccount = accounts.find((a) => a.id === editing);
   const viewingAccount = accounts.find((a) => a.id === viewing?.accountId);
   const viewingTarget =
     viewingAccount && viewing ? { ...partyOf(viewingAccount, type), index: viewing.index } : null;
-
-  const sensors = useSensors(
-    useSensor(MouseSensor, MOUSE),
-    useSensor(TouchSensor, TOUCH),
-    useSensor(KeyboardSensor, KEYBOARD),
-  );
-
-  function onDragEnd({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
-    const ids = accounts.map((a) => a.id);
-    const from = ids.indexOf(String(active.id));
-    const to = ids.indexOf(String(over.id));
-    const next = [...ids];
-    next.splice(to, 0, ...next.splice(from, 1));
-    const index = next.indexOf(String(active.id));
-    setPendingOrder(next);
-    setProblem(null);
-    move({
-      variables: {
-        id: String(active.id),
-        beforeId: next[index - 1] ?? null,
-        afterId: next[index + 1] ?? null,
-        tab: "BATTLE",
-      },
-    })
-      .catch((err: Error) => setProblem(`Couldn't move the account: ${err.message}`))
-      .finally(() => setPendingOrder(null));
-  }
-
-  // What screen readers hear while reordering, by account name and position.
-  const nameOf = (id: string | number) => accounts.find((a) => a.id === id)?.name ?? "Account";
-  const place = (id: string | number) =>
-    `position ${accounts.findIndex((a) => a.id === id) + 1} of ${accounts.length}`;
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
-    onDragOver: ({ active, over }) =>
-      over ? `${nameOf(active.id)} moved to ${place(over.id)}.` : undefined,
-    onDragEnd: ({ active, over }) =>
-      over ? `Dropped ${nameOf(active.id)} at ${place(over.id)}.` : `Dropped ${nameOf(active.id)}.`,
-    onDragCancel: ({ active }) => `Moving ${nameOf(active.id)} was cancelled.`,
-  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -182,6 +143,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
         </nav>
       </div>
 
+      {me && <GroupFilterBar groups={me.groups} value={filter} onChange={setFilter} />}
       {error && <Alert tone="error">Couldn&apos;t load the parties: {error.message}</Alert>}
       {problem && <Alert tone="error">{problem}</Alert>}
 
@@ -200,30 +162,30 @@ export function BattleTypeView({ type }: { type: PartyType }) {
           </Link>
         </div>
       ) : me ? (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={onDragEnd}
-          accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_HELP }}
-        >
-          <SortableContext items={accounts.map((a) => a.id)} strategy={rectSortingStrategy}>
-            <ul
-              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,27rem),1fr))] gap-3"
-              aria-label="Accounts"
-            >
-              {accounts.map((account) => (
-                <AccountCard
-                  key={account.id}
-                  account={account}
-                  type={type}
-                  label={label}
-                  onEdit={() => setEditing(account.id)}
-                  onViewSlot={(index) => setViewing({ accountId: account.id, index })}
-                />
-              ))}
-            </ul>
-          </SortableContext>
-        </DndContext>
+        shown.length === 0 ? (
+          <p className="text-muted p-8 text-center text-sm">No accounts match the filters.</p>
+        ) : (
+          <GroupedAccountList
+            accounts={shown}
+            groups={groupInfo}
+            tab="BATTLE"
+            layout="grid"
+            label="Accounts"
+            disabled={isGroupFilterOn(filter)}
+            onProblem={setProblem}
+            renderCard={(account, sortable) => (
+              <AccountCard
+                key={account.id}
+                account={account}
+                sortable={sortable}
+                type={type}
+                label={label}
+                onEdit={() => setEditing(account.id)}
+                onViewSlot={(index) => setViewing({ accountId: account.id, index })}
+              />
+            )}
+          />
+        )
       ) : null}
 
       <BattlePartyDialog
@@ -241,26 +203,19 @@ type Member = OwnedPokemonView & { key: string };
  * inside are separately draggable, to reorder the party itself. */
 function AccountCard({
   account,
+  sortable: { setNode, style, isDragging, setHandle, handleProps },
   type,
   label,
   onEdit,
   onViewSlot,
 }: {
   account: Account;
+  sortable: CardSortable;
   type: PartyType;
   label: string;
   onEdit: () => void;
   onViewSlot: (index: number) => void;
 }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: account.id });
   const party = partyOf(account, type);
   const [saveParty] = useMutation(SetBattlePartyMutation);
   const [slotProblem, setSlotProblem] = useState<string | null>(null);
@@ -304,8 +259,8 @@ function AccountCard({
 
   return (
     <li
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
+      ref={setNode}
+      style={style}
       aria-label={account.name}
       className={
         "border-border bg-surface flex flex-col overflow-hidden rounded-xl border " +
@@ -315,10 +270,8 @@ function AccountCard({
       {/* Header: the team background, with the account's emblem, name and buttons on it. Drag
           it by the header to reorder; the slots below aren't part of the drag handle. */}
       <div
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-        aria-label={`Drag ${account.name}`}
+        ref={setHandle}
+        {...handleProps}
         className={`relative flex min-h-14 cursor-grab items-center gap-2 px-3 py-2 touch-none active:cursor-grabbing ${
           BANNER_INK[account.team] === "white" ? "text-white" : "text-[#111827]"
         }`}

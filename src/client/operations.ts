@@ -13,6 +13,17 @@ export const AccountFields = graphql(`
     raidPasses
     remoteRaidPasses
     maxParticles
+    groupId
+  }
+`);
+
+export const GroupFields = graphql(`
+  fragment GroupFields on AccountGroup {
+    id
+    name
+    tags
+    favorite
+    color
   }
 `);
 
@@ -35,6 +46,9 @@ export const DashboardQuery = graphql(`
   query Dashboard {
     me {
       id
+      groups {
+        ...GroupFields
+      }
       accounts {
         ...AccountFields
         position(tab: GENERAL)
@@ -80,6 +94,61 @@ export const MoveAccountMutation = graphql(`
         ...AccountFields
         position(tab: $tab)
       }
+    }
+  }
+`);
+
+export const MoveAccountsMutation = graphql(`
+  mutation MoveAccounts($ids: [ID!]!, $beforeId: ID, $afterId: ID, $tab: NoteTab) {
+    moveAccounts(ids: $ids, beforeId: $beforeId, afterId: $afterId, tab: $tab) {
+      id
+      accounts {
+        ...AccountFields
+        position(tab: $tab)
+      }
+    }
+  }
+`);
+
+export const CreateGroupMutation = graphql(`
+  mutation CreateGroup($input: GroupInput!) {
+    createGroup(input: $input) {
+      id
+      groups {
+        ...GroupFields
+      }
+    }
+  }
+`);
+
+export const UpdateGroupMutation = graphql(`
+  mutation UpdateGroup($id: ID!, $input: GroupInput!) {
+    updateGroup(id: $id, input: $input) {
+      ...GroupFields
+    }
+  }
+`);
+
+export const DeleteGroupMutation = graphql(`
+  mutation DeleteGroup($id: ID!) {
+    deleteGroup(id: $id) {
+      id
+      groups {
+        ...GroupFields
+      }
+      accounts {
+        id
+        groupId
+      }
+    }
+  }
+`);
+
+export const SetAccountGroupMutation = graphql(`
+  mutation SetAccountGroup($accountId: ID!, $groupId: ID) {
+    setAccountGroup(accountId: $accountId, groupId: $groupId) {
+      id
+      groupId
     }
   }
 `);
@@ -207,10 +276,14 @@ export const LuckyChartQuery = graphql(`
   query LuckyChart {
     me {
       id
+      groups {
+        ...GroupFields
+      }
       accounts {
         id
         name
         team
+        groupId
         notes {
           ...NoteFields
         }
@@ -278,10 +351,14 @@ export const BattlePartiesQuery = graphql(`
   query BattleParties {
     me {
       id
+      groups {
+        ...GroupFields
+      }
       accounts {
         id
         name
         team
+        groupId
         position(tab: BATTLE)
         notes {
           ...NoteFields
@@ -328,10 +405,15 @@ export const TradeFodderQuery = graphql(`
   query TradeFodder {
     me {
       id
+      groups {
+        ...GroupFields
+      }
       accounts {
         id
         name
         team
+        groupId
+        position(tab: TRADE)
         notes {
           ...NoteFields
         }
@@ -397,10 +479,14 @@ export const UnownQuery = graphql(`
   query Unown {
     me {
       id
+      groups {
+        ...GroupFields
+      }
       accounts {
         id
         name
         team
+        groupId
         notes {
           ...NoteFields
         }
@@ -443,10 +529,14 @@ export const MedalsQuery = graphql(`
       medals {
         ...MedalFields
       }
+      groups {
+        ...GroupFields
+      }
       accounts {
         id
         name
         team
+        groupId
         notes {
           ...NoteFields
         }

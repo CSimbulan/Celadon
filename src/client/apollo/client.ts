@@ -12,6 +12,7 @@ function makeCache() {
           luckyPairs: { merge: false },
           tradeFodder: { merge: false },
           medals: { merge: false },
+          groups: { merge: false },
         },
       },
       GoAccount: {
@@ -21,6 +22,7 @@ function makeCache() {
           medalProgress: { merge: false },
         },
       },
+      AccountGroup: { fields: { tags: { merge: false } } },
       BattleParty: { fields: { members: { merge: false } } },
       UnownCollection: {
         fields: Object.fromEntries(

@@ -18,6 +18,7 @@ import { EditableCell } from "./EditableCell";
 import { formatNumber, MedalDialog } from "./MedalDialog";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
+import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { Alert, button } from "./ui";
 
 type Account = MedalsData["me"]["accounts"][number];
@@ -85,6 +86,9 @@ export function MedalsTracker() {
 
   const me = data?.me;
   const accounts = me?.accounts ?? [];
+  const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const infoOf = (a: { groupId: string | null }) =>
+    a.groupId ? groupInfo.get(a.groupId) : undefined;
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
   const q = search.trim().toLowerCase();
@@ -281,6 +285,7 @@ export function MedalsTracker() {
                       <th
                         key={account.id}
                         scope="col"
+                        style={groupStripStyle(infoOf(account), "top")}
                         className="bg-surface sticky top-0 z-[2] px-2 py-2 text-left"
                       >
                         <span className="flex items-center gap-1.5">
@@ -288,6 +293,9 @@ export function MedalsTracker() {
                           <span className="max-w-32 truncate font-medium">{account.name}</span>
                           {notesButton(account)}
                         </span>
+                        {infoOf(account) && (
+                          <GroupChip info={infoOf(account)!} className="mt-1 max-w-36" />
+                        )}
                       </th>
                     ))}
                   </tr>
@@ -344,7 +352,7 @@ export function MedalsTracker() {
                   >
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name}
+                        {nameWithGroup(a.name, infoOf(a))}
                       </option>
                     ))}
                   </select>

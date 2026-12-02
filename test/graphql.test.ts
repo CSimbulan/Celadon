@@ -196,6 +196,121 @@ describe("accounts", () => {
   });
 });
 
+describe("groups", () => {
+  const GROUP_FIELDS = `id name tags favorite color`;
+  const CREATE = `mutation ($input: GroupInput!) { createGroup(input: $input) { groups { ${GROUP_FIELDS} } } }`;
+  const UPDATE = `mutation ($id: ID!, $input: GroupInput!) { updateGroup(id: $id, input: $input) { ${GROUP_FIELDS} } }`;
+  const SET = `mutation ($a: ID!, $g: ID) { setAccountGroup(accountId: $a, groupId: $g) { id groupId } }`;
+
+  async function addGroup(userId: string, input: object) {
+    const data = await run(userId, CREATE, { input });
+    return data.createGroup.groups.find(
+      (g: { name: string }) => g.name === (input as { name: string }).name.trim(),
+    ) as { id: string; name: string };
+  }
+
+  it("are created, cleaned up, listed favorites first, and refuse duplicate names", async () => {
+    await addGroup(ann, { name: "Zeta" });
+    const raid = await addGroup(ann, {
+      name: " Raid Team ",
+      tags: [" raids ", "Raids", "", "alts"],
+      favorite: true,
+      color: "TEAL",
+    });
+    expect(raid).toMatchObject({
+      name: "Raid Team",
+      tags: ["raids", "alts"],
+      favorite: true,
+      color: "TEAL",
+    });
+    await addGroup(ann, { name: "Alpha" });
+    const list = (await run(ann, `{ me { groups { name } } }`)).me.groups;
+    expect(list.map((g: { name: string }) => g.name)).toEqual(["Raid Team", "Alpha", "Zeta"]);
+
+    expect(await errorCode(ann, CREATE, { input: { name: "raid team" } })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, CREATE, { input: { name: "" } })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, CREATE, { input: { name: "x".repeat(31) } })).toBe(
+      "BAD_USER_INPUT",
+    );
+    // Bob can use the same name: names are unique per owner.
+    await addGroup(bob, { name: "Raid Team" });
+  });
+
+  it("update one field at a time; a null color goes back to the default", async () => {
+    const g = await addGroup(ann, { name: "Alts", color: "RED" });
+    await addGroup(ann, { name: "Mains" });
+    const data = await run(ann, UPDATE, { id: g.id, input: { favorite: true } });
+    expect(data.updateGroup).toMatchObject({ name: "Alts", favorite: true, color: "RED" });
+    const reset = await run(ann, UPDATE, { id: g.id, input: { color: null, tags: ["a"] } });
+    expect(reset.updateGroup).toMatchObject({ color: null, tags: ["a"], favorite: true });
+    expect(await errorCode(ann, UPDATE, { id: g.id, input: { name: "MAINS" } })).toBe(
+      "BAD_USER_INPUT",
+    );
+    const renamed = await run(ann, UPDATE, { id: g.id, input: { name: "ALTS" } });
+    expect(renamed.updateGroup.name).toBe("ALTS");
+  });
+
+  it("hold accounts, and deleting one leaves its accounts in no group", async () => {
+    const a = await addAccount(ann, { name: "A" });
+    const b = await addAccount(ann, { name: "B" });
+    const g = await addGroup(ann, { name: "Alts" });
+    expect((await run(ann, SET, { a: a.id, g: g.id })).setAccountGroup.groupId).toBe(g.id);
+    await run(ann, SET, { a: b.id, g: g.id });
+    expect((await run(ann, SET, { a: b.id, g: null })).setAccountGroup.groupId).toBeNull();
+
+    const data = await run(
+      ann,
+      `mutation ($id: ID!) { deleteGroup(id: $id) { groups { id } accounts { name groupId } } }`,
+      { id: g.id },
+    );
+    expect(data.deleteGroup.groups).toEqual([]);
+    expect(data.deleteGroup.accounts).toEqual([
+      { name: "A", groupId: null },
+      { name: "B", groupId: null },
+    ]);
+  });
+
+  it("are private to their owner", async () => {
+    const g = await addGroup(ann, { name: "Alts" });
+    const mine = await addAccount(ann, { name: "A" });
+    const bobs = await addAccount(bob, { name: "B" });
+    expect((await run(bob, `{ me { groups { id } } }`)).me.groups).toEqual([]);
+    expect(await errorCode(bob, UPDATE, { id: g.id, input: { favorite: true } })).toBe("NOT_FOUND");
+    expect(await errorCode(bob, SET, { a: bobs.id, g: g.id })).toBe("NOT_FOUND");
+    expect(await errorCode(bob, SET, { a: mine.id, g: null })).toBe("NOT_FOUND");
+    expect(
+      await errorCode(bob, `mutation ($id: ID!) { deleteGroup(id: $id) { id } }`, { id: g.id }),
+    ).toBe("NOT_FOUND");
+  });
+
+  it("move as one block, side by side, on one tab only", async () => {
+    const added: { id: string }[] = [];
+    for (const name of ["A", "B", "C", "D", "E"]) added.push(await addAccount(ann, { name }));
+    const [a, b, c, d, e] = added;
+    expect(await names(ann)).toEqual(["A", "B", "C", "D", "E"]);
+    const move = `mutation ($ids: [ID!]!, $before: ID, $after: ID, $tab: NoteTab) {
+      moveAccounts(ids: $ids, beforeId: $before, afterId: $after, tab: $tab) {
+        accounts { name position(tab: $tab) }
+      }
+    }`;
+    const order = (accounts: { name: string; position: string }[]) =>
+      [...accounts].sort((x, y) => (x.position < y.position ? -1 : 1)).map((x) => x.name);
+
+    // D and E to the top on BATTLE, E first.
+    let data = await run(ann, move, { ids: [e.id, d.id], after: a.id, tab: "BATTLE" });
+    expect(order(data.moveAccounts.accounts)).toEqual(["E", "D", "A", "B", "C"]);
+    // A and B between C and the end on TRADE.
+    data = await run(ann, move, { ids: [a.id, b.id], before: c.id, after: d.id, tab: "TRADE" });
+    expect(order(data.moveAccounts.accounts)).toEqual(["C", "A", "B", "D", "E"]);
+    expect(await names(ann)).toEqual(["A", "B", "C", "D", "E"]);
+
+    expect(await errorCode(ann, move, { ids: [], tab: "BATTLE" })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, move, { ids: [a.id, b.id], before: a.id })).toBe("BAD_USER_INPUT");
+    const bobs = await addAccount(bob, { name: "X" });
+    expect(await errorCode(bob, move, { ids: [bobs.id, a.id] })).toBe("NOT_FOUND");
+  });
+});
+
 describe("notes", () => {
   const CREATE = `mutation ($id: ID!, $tab: NoteTab!, $text: String!, $priority: NotePriority) {
     createNote(accountId: $id, tab: $tab, text: $text, priority: $priority) {

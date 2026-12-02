@@ -25,6 +25,7 @@ import { RatingLetter } from "./RatingLetter";
 import { toView } from "./OwnedPokemon";
 import { PartyTypeBadge, PokemonAvatar } from "./PokemonBadges";
 import { TeamEmblem } from "./TeamChip";
+import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { Alert, button } from "./ui";
 
 type Account = BattlePartiesData["me"]["accounts"][number];
@@ -344,6 +345,9 @@ export function BattleParties() {
 
   const me = data?.me;
   const accounts = sortByPosition(me?.accounts ?? []);
+  const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const infoOf = (a: { groupId: string | null }) =>
+    a.groupId ? groupInfo.get(a.groupId) : undefined;
   const fitted = useFitIconSize(fitRef, nameColRef, view !== "compact" && accounts.length > 0);
   // Party Icons Large doubles the size that fills the page, so its table scrolls sideways.
   const iconSize = view === "large" ? fitted * 2 : fitted;
@@ -530,6 +534,11 @@ export function BattleParties() {
                         scope="row"
                         onMouseEnter={() => setHovered({ row: account.id })}
                         onMouseLeave={() => setHovered(null)}
+                        style={groupStripStyle(
+                          infoOf(account),
+                          "left",
+                          "inset -1px 0 0 var(--border)",
+                        )}
                         className={`sticky left-0 z-[1] py-1.5 pr-8 pl-3 text-left font-medium whitespace-nowrap ${NAME_DIVIDER} ${hovered?.row === account.id ? HEADER_HIGHLIGHT : "bg-surface"}`}
                       >
                         {view !== "compact" ? (
@@ -541,6 +550,9 @@ export function BattleParties() {
                                 name={account.name}
                                 max={view === "small" ? 8 : NAME_MAX}
                               />
+                              {view === "large" && infoOf(account) && (
+                                <GroupChip info={infoOf(account)!} className="max-w-32" />
+                              )}
                               <span className="-ml-1.5">{notesButton(account)}</span>
                             </span>
                           </span>
@@ -548,6 +560,9 @@ export function BattleParties() {
                           <span className="flex items-center gap-2">
                             {teamEmblem(account)}
                             <AccountName name={account.name} />
+                            {infoOf(account) && (
+                              <GroupChip info={infoOf(account)!} className="max-w-28" />
+                            )}
                             {notesButton(account)}
                           </span>
                         )}
@@ -626,7 +641,7 @@ export function BattleParties() {
                   >
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name}
+                        {nameWithGroup(a.name, infoOf(a))}
                       </option>
                     ))}
                   </select>

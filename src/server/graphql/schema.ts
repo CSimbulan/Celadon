@@ -24,7 +24,8 @@ import {
 import { pokemonImage } from "../../lib/game-images";
 import { moveName, searchPokemon, type PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES } from "../../lib/pokemon-types";
-import { insertIndex, planInsert, positionsAfter } from "../../lib/position";
+import { GROUP_COLORS, groupPatchSchema, newGroupSchema, sortGroups } from "../../lib/groups";
+import { insertIndex, planInsertMany, positionsAfter } from "../../lib/position";
 import { TEAMS } from "../../lib/teams";
 import {
   BUILT_IN_KEYS,
@@ -38,6 +39,7 @@ import {
 import { sortLetters, unownLetterSchema, UNOWN_VARIANTS } from "../../lib/unown";
 import { isTradeFlag, QUANTITY_MAX, quantitySchema, tradeNoteSchema } from "../../lib/trade";
 import {
+  AccountGroupModel,
   BattlePartyModel,
   GoAccountModel,
   LuckyPairModel,
@@ -47,6 +49,7 @@ import {
   TradeFodderModel,
   UnownModel,
   UserModel,
+  type AccountGroupDoc,
   type BattlePartyDoc,
   type GoAccountDoc,
   type LuckyPairDoc,
@@ -104,6 +107,58 @@ const accountsOf = (ownerId: Types.ObjectId) =>
 function positionOn(a: GoAccountDoc, tab: NoteTab): string {
   const legacy = (a as unknown as { position?: string }).position;
   return a.positions?.[tab] ?? a.positions?.GENERAL ?? legacy ?? "";
+}
+
+/** The caller's group with this id, or NOT_FOUND. */
+async function ownedGroup(ctx: Context, id: string): Promise<AccountGroupDoc> {
+  const ownerId = requireUserId(ctx);
+  const group = await AccountGroupModel.findOne({
+    _id: objectId(id, "Group"),
+    ownerId,
+  }).lean<AccountGroupDoc>();
+  if (!group) throw notFound("Group");
+  return group;
+}
+
+const groupsOf = async (ownerId: Types.ObjectId) =>
+  sortGroups(await AccountGroupModel.find({ ownerId }).lean<AccountGroupDoc[]>());
+
+const duplicateGroupName = () => badInput("A group with that name already exists");
+
+/** Turns Mongo's duplicate-key error (the unique name index) into a friendly one. */
+function rethrowDuplicate(err: unknown): never {
+  if ((err as { code?: number }).code === 11000) throw duplicateGroupName();
+  throw err;
+}
+
+/**
+ * Put `ids` (in this order, side by side) between two others in the owner's order on `tab`:
+ * `beforeId` is directly above the block, `afterId` directly below (neither: the end).
+ */
+async function moveBlock(
+  ownerId: Types.ObjectId,
+  ids: Types.ObjectId[],
+  beforeId: string | null | undefined,
+  afterId: string | null | undefined,
+  tab: NoteTab,
+) {
+  const moving = new Set(ids.map(String));
+  const siblings = (await accountsOf(ownerId))
+    .filter((a) => !moving.has(a._id.toString()))
+    .map((a) => ({ id: a._id.toString(), position: positionOn(a, tab) }))
+    .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
+  const index = insertIndex(siblings, beforeId, afterId);
+  if (index === -1) throw badInput("Can't move next to an account that isn't in the list");
+  const plan = planInsertMany(siblings, index, ids.length);
+  const field = `positions.${tab}`;
+  await GoAccountModel.bulkWrite([
+    ...plan.rebalance.map((r) => ({
+      updateOne: { filter: { _id: r.id }, update: { $set: { [field]: r.position } } },
+    })),
+    ...ids.map((id, i) => ({
+      updateOne: { filter: { _id: id }, update: { $set: { [field]: plan.positions[i] } } },
+    })),
+  ]);
 }
 
 /** Fresh copies after a write (the per-request loaders may hold the old ones). */
@@ -235,6 +290,11 @@ function buildSchema() {
   const NotePayloadRef = builder.objectRef<{ account: GoAccountDoc; me: UserDoc }>(
     "NoteChangePayload",
   );
+  const GroupColorEnum = builder.enumType("GroupColor", {
+    description: "A color picked for a group's box.",
+    values: GROUP_COLORS,
+  });
+  const GroupRef = builder.objectRef<AccountGroupDoc>("AccountGroup");
 
   const PokemonTypeEnum = builder.enumType("PokemonType", { values: POKEMON_TYPES });
   const BattlePartyTypeEnum = builder.enumType("BattlePartyType", {
@@ -460,6 +520,11 @@ function buildSchema() {
         resolve: (u) =>
           TradeFodderModel.find({ ownerId: u._id }).sort({ createdAt: 1 }).lean<TradeFodderDoc[]>(),
       }),
+      groups: t.field({
+        type: [GroupRef],
+        description: "Their account groups: favorites first, then by name.",
+        resolve: (u) => groupsOf(u._id),
+      }),
       luckyPairs: t.field({
         type: [LuckyPairRef],
         description: "Pairs of their accounts that are lucky friends.",
@@ -481,6 +546,22 @@ function buildSchema() {
     }),
   });
 
+  GroupRef.implement({
+    description: "A named group of the owner's accounts, with tags and a favorite star.",
+    fields: (t) => ({
+      id: t.id({ resolve: (g) => g._id.toString() }),
+      name: t.exposeString("name"),
+      tags: t.stringList({ resolve: (g) => g.tags ?? [] }),
+      favorite: t.boolean({ resolve: (g) => g.favorite ?? false }),
+      color: t.field({
+        type: GroupColorEnum,
+        nullable: true,
+        description: "The picked box color, or null for the default (team color or neutral).",
+        resolve: (g) => g.color ?? null,
+      }),
+    }),
+  });
+
   AccountRef.implement({
     description: "A Pokémon GO account.",
     fields: (t) => ({
@@ -496,6 +577,11 @@ function buildSchema() {
       raidPasses: t.exposeInt("raidPasses"),
       remoteRaidPasses: t.exposeInt("remoteRaidPasses"),
       maxParticles: t.exposeInt("maxParticles"),
+      groupId: t.id({
+        nullable: true,
+        description: "The group it's in (see User.groups), or null.",
+        resolve: (a) => a.groupId?.toString() ?? null,
+      }),
       position: t.string({
         description:
           "This account's order on one dashboard tab (GENERAL by default), as a fractional-" +
@@ -560,6 +646,22 @@ function buildSchema() {
       account: t.field({ type: AccountRef, resolve: (p) => p.account }),
       me: t.field({ type: UserRef, resolve: (p) => p.me }),
     }),
+  });
+
+  const GroupInput = builder.inputType("GroupInput", {
+    description: "Group fields. Leave a field out to keep it; send color null for the default.",
+    fields: (t) => ({
+      name: t.string(),
+      tags: t.stringList(),
+      favorite: t.boolean(),
+      color: t.field({ type: GroupColorEnum }),
+    }),
+  });
+
+  /** GroupInput → patch: like `given`, but an explicit null color is kept (back to default). */
+  const groupFields = (input: Record<string, unknown>) => ({
+    ...given(input),
+    ...("color" in input ? { color: input.color ?? null } : {}),
   });
 
   const AccountInput = builder.inputType("AccountInput", {
@@ -711,29 +813,119 @@ function buildSchema() {
           tab: t.arg({ type: NoteTabEnum, defaultValue: "GENERAL" }),
         },
         resolve: async (_root, { id, beforeId, afterId, tab }, ctx) => {
-          const onTab = (tab ?? "GENERAL") as NoteTab;
           const account = await ownedAccount(ctx, id);
-          const siblings = (await accountsOf(account.ownerId))
-            .filter((a) => !a._id.equals(account._id))
-            .map((a) => ({ id: a._id.toString(), position: positionOn(a, onTab) }))
-            .sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
-          const index = insertIndex(siblings, beforeId, afterId);
-          if (index === -1) throw badInput("Can't move next to an account that isn't in the list");
-          const plan = planInsert(siblings, index);
-          const field = `positions.${onTab}`;
-          await GoAccountModel.bulkWrite([
-            ...plan.rebalance.map((r) => ({
-              updateOne: { filter: { _id: r.id }, update: { $set: { [field]: r.position } } },
-            })),
-            {
-              updateOne: {
-                filter: { _id: account._id },
-                update: { $set: { [field]: plan.position } },
-              },
-            },
-          ]);
+          await moveBlock(
+            account.ownerId,
+            [account._id],
+            beforeId,
+            afterId,
+            (tab ?? "GENERAL") as NoteTab,
+          );
           ctx.loaders.accountById.clearAll();
           return me(ctx);
+        },
+      }),
+
+      moveAccounts: t.field({
+        type: UserRef,
+        description:
+          "Move several accounts (a group's run) together, side by side in the given order, " +
+          "between two others in one tab's order: `beforeId` directly above the block, " +
+          "`afterId` directly below (neither: the end). Returns the owner.",
+        args: {
+          ids: t.arg.idList({ required: true }),
+          beforeId: t.arg.id(),
+          afterId: t.arg.id(),
+          tab: t.arg({ type: NoteTabEnum, defaultValue: "GENERAL" }),
+        },
+        resolve: async (_root, { ids, beforeId, afterId, tab }, ctx) => {
+          const ownerId = requireUserId(ctx);
+          if (ids.length === 0) throw badInput("Pick at least one account to move");
+          if (new Set(ids).size !== ids.length) throw badInput("An account is listed twice");
+          const accounts = await Promise.all(ids.map((id) => ownedAccount(ctx, id)));
+          if (ids.includes(beforeId ?? "") || ids.includes(afterId ?? "")) {
+            throw badInput("Can't move accounts next to themselves");
+          }
+          await moveBlock(
+            ownerId,
+            accounts.map((a) => a._id),
+            beforeId,
+            afterId,
+            (tab ?? "GENERAL") as NoteTab,
+          );
+          ctx.loaders.accountById.clearAll();
+          return me(ctx);
+        },
+      }),
+
+      createGroup: t.field({
+        type: UserRef,
+        description: "Add an account group. Returns the owner (with `groups`).",
+        args: { input: t.arg({ type: GroupInput, required: true }) },
+        resolve: async (_root, { input }, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const fields = parse(newGroupSchema, groupFields(input));
+          await AccountGroupModel.create({
+            ...fields,
+            ownerId,
+            nameKey: fields.name.toLowerCase(),
+          }).catch(rethrowDuplicate);
+          return me(ctx);
+        },
+      }),
+
+      updateGroup: t.field({
+        type: GroupRef,
+        description: "Change some of a group's fields: name, tags, favorite or color.",
+        args: {
+          id: t.arg.id({ required: true }),
+          input: t.arg({ type: GroupInput, required: true }),
+        },
+        resolve: async (_root, { id, input }, ctx) => {
+          const group = await ownedGroup(ctx, id);
+          const fields = parse(groupPatchSchema, groupFields(input));
+          const set = fields.name ? { ...fields, nameKey: fields.name.toLowerCase() } : fields;
+          const updated = await AccountGroupModel.findByIdAndUpdate(
+            group._id,
+            { $set: set },
+            { returnDocument: "after" },
+          )
+            .lean<AccountGroupDoc>()
+            .catch(rethrowDuplicate);
+          return updated!;
+        },
+      }),
+
+      deleteGroup: t.field({
+        type: UserRef,
+        description: "Delete a group; its accounts stay, in no group. Returns the owner.",
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) => {
+          const group = await ownedGroup(ctx, id);
+          await GoAccountModel.updateMany(
+            { ownerId: group.ownerId, groupId: group._id },
+            { $set: { groupId: null } },
+          );
+          await AccountGroupModel.deleteOne({ _id: group._id });
+          ctx.loaders.accountById.clearAll();
+          return me(ctx);
+        },
+      }),
+
+      setAccountGroup: t.field({
+        type: AccountRef,
+        description: "Put an account in one of the owner's groups, or in none (groupId null).",
+        args: { accountId: t.arg.id({ required: true }), groupId: t.arg.id() },
+        resolve: async (_root, { accountId, groupId }, ctx) => {
+          const account = await ownedAccount(ctx, accountId);
+          const group = groupId ? await ownedGroup(ctx, groupId) : null;
+          const updated = await GoAccountModel.findByIdAndUpdate(
+            account._id,
+            { $set: { groupId: group?._id ?? null } },
+            { returnDocument: "after" },
+          ).lean<GoAccountDoc>();
+          forget(ctx, account._id);
+          return updated!;
         },
       }),
 
