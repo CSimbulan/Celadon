@@ -5,6 +5,7 @@
 // left `next dev`, its `next-server` (which grew to 3 GB) and MongoDB running in the background.
 
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 export type ProcessInfo = { pid: number; ppid: number; name: string; command: string };
 
@@ -80,4 +81,32 @@ export function killTree(pid: number) {
   } catch {
     // Already gone.
   }
+}
+
+/** The project folder (where package.json is). */
+export const projectRoot = fileURLToPath(new URL("..", import.meta.url)).replace(/[\/]$/, "");
+
+/**
+ * Processes started from this project folder that are still running, only the top of each tree
+ * (stopping it stops what it started). Never the calling command itself, what's running it (npm,
+ * tsx) or what it started (tsx's esbuild).
+ */
+export function projectProcesses(): ProcessInfo[] {
+  const inRoot = (command: string) => command.toLowerCase().includes(projectRoot.toLowerCase());
+  const processes = listProcesses();
+  const self = new Set([process.pid, ...ancestorsOf(process.pid, processes)]);
+  const mine = new Set([process.pid]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const p of processes) {
+      if (mine.has(p.ppid) && !mine.has(p.pid)) {
+        mine.add(p.pid);
+        self.add(p.pid);
+        grew = true;
+      }
+    }
+  }
+  const ours = processes.filter((p) => !self.has(p.pid) && inRoot(p.command));
+  const ourPids = new Set(ours.map((p) => p.pid));
+  return ours.filter((p) => !ourPids.has(p.ppid));
 }

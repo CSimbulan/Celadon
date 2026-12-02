@@ -3,9 +3,8 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { Minus, Pencil, Plus, StickyNote, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { FLAG_LABELS, TRADE_FLAGS } from "@/lib/owned-pokemon";
-import { sortByPosition } from "@/lib/position";
 import {
   DATA_FILTER_LABELS,
   DATA_FILTERS,
@@ -20,6 +19,7 @@ import {
 } from "../operations";
 import { ConfirmDelete } from "./Dialog";
 import {
+  GroupChip,
   GroupedAccountList,
   GroupFilterBar,
   isGroupFilterOn,
@@ -32,6 +32,7 @@ import { NotesDialog } from "./Notes";
 import { detailsSummary, FlagBadges, OwnedPokemonLabel, ownedName, toView } from "./OwnedPokemon";
 import { PokemonTags, TypeBadge } from "./PokemonBadges";
 import { TradeFodderDialog, type TradeDialogMode, type TradeEntry } from "./TradeFodderDialog";
+import { SortBy, usePageSort } from "./SortBy";
 import { TeamBanner } from "./TeamBanner";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button, CeladonGradient } from "./ui";
@@ -59,6 +60,8 @@ function compareEntries(a: TradeEntry, b: TradeEntry) {
  * Trade Fodder: the Pokémon each account has to trade, in one list grouped by account. Search,
  * an account filter and a tag filter narrow it; +/− change a quantity in place.
  */
+const NONE: never[] = [];
+
 export function TradeFodder() {
   const { data, loading, error } = useQuery(TradeFodderQuery);
   const [updateEntry] = useMutation(UpdateTradeFodderMutation);
@@ -74,8 +77,21 @@ export function TradeFodder() {
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
-  // In the owner's own Trade order (dragged here), falling back to the General order.
-  const accounts = useMemo(() => sortByPosition(me?.accounts ?? []), [me]);
+  // By default in the owner's own Trade order (dragged here), falling back to the General order.
+  const {
+    sorted: accounts,
+    sort,
+    sortBy,
+  } = usePageSort(me?.accounts ?? NONE, {
+    page: "trade",
+    ownLabel: "Trade Order",
+    extraLabel: "Pokémon Count",
+    extraOf: (a) =>
+      (me?.tradeFodder ?? [])
+        .filter((e) => e.accountId === a.id)
+        .reduce((sum, e) => sum + e.quantity, 0),
+    groupInfo,
+  });
   const accountIds = new Set(accounts.map((a) => a.id));
   const entries: TradeEntry[] = (me?.tradeFodder ?? [])
     .filter((e) => accountIds.has(e.accountId))
@@ -263,7 +279,10 @@ export function TradeFodder() {
             </div>
           </div>
 
-          <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <SortBy {...sortBy} />
+            <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
+          </div>
 
           <p className="text-sm" role="status">
             <span className="font-semibold">{total}</span>{" "}
@@ -282,6 +301,7 @@ export function TradeFodder() {
             tab="TRADE"
             layout="stack"
             label="Accounts"
+            grouped={sort.key === "own"}
             disabled={filtering || isGroupFilterOn(groupFilter)}
             onProblem={setProblem}
             renderCard={(account, { setNode, style, isDragging, setHandle, handleProps }) => {
@@ -313,6 +333,9 @@ export function TradeFodder() {
                       <h2 id={`trade-${account.id}`} className="min-w-0 truncate font-semibold">
                         {account.name}
                       </h2>
+                      {sort.key !== "own" && account.groupId && groupInfo.get(account.groupId) && (
+                        <GroupChip info={groupInfo.get(account.groupId)!} />
+                      )}
                       <span className="text-muted text-sm tabular-nums">
                         {items.reduce((sum, e) => sum + e.quantity, 0)}
                       </span>

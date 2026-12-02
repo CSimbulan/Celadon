@@ -17,6 +17,20 @@ export const AccountFields = graphql(`
   }
 `);
 
+/** What a page needs to sort its accounts, including the same way as General. */
+export const SortFields = graphql(`
+  fragment SortFields on GoAccount {
+    name
+    team
+    level
+    raidPasses
+    remoteRaidPasses
+    maxParticles
+    groupId
+    generalPosition: position(tab: GENERAL)
+  }
+`);
+
 export const GroupFields = graphql(`
   fragment GroupFields on AccountGroup {
     id
@@ -280,6 +294,7 @@ export const LuckyChartQuery = graphql(`
         ...GroupFields
       }
       accounts {
+        ...SortFields
         id
         name
         team
@@ -355,6 +370,7 @@ export const BattlePartiesQuery = graphql(`
         ...GroupFields
       }
       accounts {
+        ...SortFields
         id
         name
         team
@@ -409,6 +425,7 @@ export const TradeFodderQuery = graphql(`
         ...GroupFields
       }
       accounts {
+        ...SortFields
         id
         name
         team
@@ -483,6 +500,7 @@ export const UnownQuery = graphql(`
         ...GroupFields
       }
       accounts {
+        ...SortFields
         id
         name
         team
@@ -533,6 +551,7 @@ export const MedalsQuery = graphql(`
         ...GroupFields
       }
       accounts {
+        ...SortFields
         id
         name
         team

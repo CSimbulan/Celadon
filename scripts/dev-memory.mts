@@ -13,7 +13,10 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { MongoMemoryServer } from "mongodb-memory-server";
+import { warnIfLargeCache } from "./next-cache.mjs";
 import { ancestorsOf, isRunning, killTree } from "./processes.mjs";
+
+warnIfLargeCache();
 
 const port = process.env.PORT ?? "3000";
 const sendEmail = process.argv.includes("--send-email");

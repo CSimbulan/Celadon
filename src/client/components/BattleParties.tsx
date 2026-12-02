@@ -12,12 +12,12 @@ import {
   PARTY_TYPES,
   partyTypeLabel,
   partyTypeSlug,
+  ratingOf,
   type BattleRating,
   type PartyType,
 } from "@/lib/battle";
 import { levelRank, type Rank } from "@/lib/battle-rank";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
-import { sortByPosition } from "@/lib/position";
 import { BattlePartiesQuery } from "../operations";
 import { BattlePartyDialog, partySummary, type PartyTarget } from "./BattlePartyDialog";
 import { NotesDialog } from "./Notes";
@@ -26,9 +26,19 @@ import { toView } from "./OwnedPokemon";
 import { PartyTypeBadge, PokemonAvatar } from "./PokemonBadges";
 import { TeamEmblem } from "./TeamChip";
 import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
 
 type Account = BattlePartiesData["me"]["accounts"][number];
+
+const NONE: never[] = [];
+
+/** How many of an account's parties are rated S or A. */
+const topRatedParties = (account: Account) =>
+  account.battleParties.filter((p) => {
+    const rating = ratingOf(p.rating);
+    return rating === "S" || rating === "A";
+  }).length;
 
 /** An account's party for a type, empty and unrated when there's none saved. */
 function partyOf(account: Account, type: PartyType): PartyTarget {
@@ -344,8 +354,14 @@ export function BattleParties() {
   const gridBoxRef = useRef<HTMLDivElement>(null);
 
   const me = data?.me;
-  const accounts = sortByPosition(me?.accounts ?? []);
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const { sorted: accounts, sortBy } = usePageSort(me?.accounts ?? NONE, {
+    page: "battle",
+    ownLabel: "Battle Order",
+    extraLabel: "Top-Rated Parties",
+    extraOf: topRatedParties,
+    groupInfo,
+  });
   const infoOf = (a: { groupId: string | null }) =>
     a.groupId ? groupInfo.get(a.groupId) : undefined;
   const fitted = useFitIconSize(fitRef, nameColRef, view !== "compact" && accounts.length > 0);
@@ -440,6 +456,7 @@ export function BattleParties() {
       ) : me ? (
         <>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
+            <SortBy {...sortBy} />
             <p className="text-sm" role="status">
               <span className="font-semibold">{needingWork}</span> of {allParties.length}{" "}
               {allParties.length === 1 ? "party needs" : "parties need"} work

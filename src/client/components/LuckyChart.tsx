@@ -8,7 +8,10 @@ import { LuckyChartQuery, SetLuckyMutation } from "../operations";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
 import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
+
+const NONE: never[] = [];
 
 /** The key of a pair, the same whichever way round: "<id>:<id>" sorted, as the server stores it. */
 const pairKey = (a: string, b: string) => [a, b].sort().join(":");
@@ -26,7 +29,6 @@ export function LuckyChart() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const me = data?.me;
-  const accounts = me?.accounts ?? [];
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const infoOf = (a: { groupId: string | null }) =>
     a.groupId ? groupInfo.get(a.groupId) : undefined;
@@ -34,7 +36,14 @@ export function LuckyChart() {
     (me?.luckyPairs ?? []).map((p) => pairKey(p.accountIds[0]!, p.accountIds[1]!)),
   );
   const isLucky = (a: string, b: string) => lucky.has(pairKey(a, b));
-  const countFor = (id: string) => accounts.filter((o) => o.id !== id && isLucky(id, o.id)).length;
+  const countFor = (id: string) =>
+    (me?.accounts ?? []).filter((o) => o.id !== id && isLucky(id, o.id)).length;
+  const { sorted: accounts, sortBy } = usePageSort(me?.accounts ?? NONE, {
+    page: "lucky",
+    extraLabel: "Lucky Friends",
+    extraOf: (a) => countFor(a.id),
+    groupInfo,
+  });
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
@@ -135,6 +144,7 @@ export function LuckyChart() {
         </div>
       ) : me ? (
         <>
+          <SortBy {...sortBy} />
           <p className="text-sm" role="status">
             <span className="font-semibold">{lucky.size}</span>{" "}
             {lucky.size === 1 ? "lucky pair" : "lucky pairs"}

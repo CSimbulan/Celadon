@@ -4,30 +4,9 @@
 // interrupted run. It never touches processes from other folders. `--dry-run` lists what it would
 // stop without stopping anything.
 
-import { fileURLToPath } from "node:url";
-import { ancestorsOf, killTree, listProcesses } from "./processes.mjs";
+import { killTree, projectProcesses } from "./processes.mjs";
 
-const root = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
-const inRoot = (command: string) => command.toLowerCase().includes(root.toLowerCase());
-
-const processes = listProcesses();
-// Never this command itself, what's running it (npm, tsx), or what it started (tsx's esbuild).
-const self = new Set([process.pid, ...ancestorsOf(process.pid, processes)]);
-const mine = new Set([process.pid]);
-for (let grew = true; grew;) {
-  grew = false;
-  for (const p of processes) {
-    if (mine.has(p.ppid) && !mine.has(p.pid)) {
-      mine.add(p.pid);
-      self.add(p.pid);
-      grew = true;
-    }
-  }
-}
-const ours = processes.filter((p) => !self.has(p.pid) && inRoot(p.command));
-const ourPids = new Set(ours.map((p) => p.pid));
-// Only the top of each tree: stopping it stops what it started.
-const tops = ours.filter((p) => !ourPids.has(p.ppid));
+const tops = projectProcesses();
 
 const describe = (command: string) => {
   if (command.includes("@playwright")) return "Playwright test run";

@@ -24,8 +24,12 @@ test("search by name or dex number, filter by type and pick with the keyboard", 
     /Raichu \(Alola\).*Psychic/i,
   ]);
 
-  // A misspelling says so instead of showing nothing.
+  // A small typo still finds the Pokémon.
   await box.fill("rachu");
+  await expect(options).toHaveText([/^(#26)?RaichuElectric$/i, /Raichu \(Alola\).*Psychic/i]);
+
+  // Nothing close says so instead of showing nothing.
+  await box.fill("xyzzy");
   await expect(page.getByText("No Pokémon match.")).toBeVisible();
 
   await box.fill("#26");

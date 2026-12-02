@@ -244,7 +244,8 @@ function useColumns(enabled: boolean) {
 /**
  * A page's account cards in the owner's order for `tab`, each run of one group's accounts in a
  * box labelled with the group. Drag a box by its label to move the whole group; drag a card by
- * its header to move it (cards in a box stay in it). `accounts` must already be in order.
+ * its header to move it (cards in a box stay in it). `accounts` must already be in order; with
+ * `grouped` off (another sort) they're shown in that order with no boxes and no dragging.
  */
 export function GroupedAccountList<A extends GroupedAccount>({
   accounts,
@@ -252,7 +253,8 @@ export function GroupedAccountList<A extends GroupedAccount>({
   tab,
   layout,
   label,
-  disabled = false,
+  disabled: dragOff = false,
+  grouped = true,
   onProblem,
   renderCard,
 }: {
@@ -265,6 +267,8 @@ export function GroupedAccountList<A extends GroupedAccount>({
   label: string;
   /** No dragging (e.g. while a filter hides some accounts). */
   disabled?: boolean;
+  /** Boxes around groups; off when the page is sorted another way than its own order. */
+  grouped?: boolean;
   onProblem: (message: string | null) => void;
   renderCard: (account: A, sortable: CardSortable) => ReactNode;
 }) {
@@ -282,7 +286,12 @@ export function GroupedAccountList<A extends GroupedAccount>({
     const inOrder = pendingOrder.flatMap((id) => byId.get(id) ?? []);
     return [...inOrder, ...accounts.filter((a) => !pendingOrder.includes(a.id))];
   }, [accounts, pendingOrder]);
-  const known = useMemo(() => new Set(groups.keys()), [groups]);
+  // Not grouped: every account is on its own (no boxes), and nothing drags.
+  const disabled = dragOff || !grouped;
+  const known = useMemo(
+    () => (grouped ? new Set(groups.keys()) : new Set<string>()),
+    [groups, grouped],
+  );
   const runs = useMemo(() => groupRuns(ordered, known), [ordered, known]);
 
   const sensors = useSensors(

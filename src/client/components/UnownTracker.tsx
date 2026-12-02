@@ -20,6 +20,7 @@ import { Dialog } from "./Dialog";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
 import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
 
 type Account = UnownData["me"]["accounts"][number];
@@ -32,6 +33,12 @@ const VIEWS: { value: UnownView; label: string }[] = [
 /** The kinds an account has a letter in: ["Normal", "Shiny"]. */
 const kindsOf = (marks: UnownFieldsFragment, letter: string) =>
   UNOWN_VARIANTS.filter((v) => marks[v].includes(letter)).map((v) => VARIANT_LABELS[v]);
+
+const NONE: never[] = [];
+
+/** How many letters an account has in any kind. */
+const lettersCaught = (account: Account) =>
+  UNOWN_LETTERS.length - missingCount(account.unown, "any");
 
 /**
  * The Unown tracker: which of the 28 letters each account has, kept apart for normal, shiny,
@@ -48,8 +55,13 @@ export function UnownTracker() {
   const [open, setOpen] = useState<{ accountId: string; letter: string } | null>(null);
 
   const me = data?.me;
-  const accounts = me?.accounts ?? [];
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const { sorted: accounts, sortBy } = usePageSort(me?.accounts ?? NONE, {
+    page: "unown",
+    extraLabel: "Letters Caught",
+    extraOf: lettersCaught,
+    groupInfo,
+  });
   const infoOf = (a: { groupId: string | null }) =>
     a.groupId ? groupInfo.get(a.groupId) : undefined;
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
@@ -158,6 +170,7 @@ export function UnownTracker() {
         </div>
       ) : me ? (
         <>
+          <SortBy {...sortBy} />
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Show</legend>
             <div className="flex flex-wrap gap-2">

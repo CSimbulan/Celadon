@@ -1,4 +1,5 @@
-// How the General tab orders accounts: the owner's own order, or by a column.
+// How pages order accounts. General: the owner's own order, or by a column. The other pages:
+// the same as General, their own order (battle and trade pages), or a few columns of their own.
 
 import { TEAMS, type Team } from "./teams";
 
@@ -43,24 +44,30 @@ type Sortable = {
   raidPasses: number;
   remoteRaidPasses: number;
   maxParticles: number;
-  position: string;
+};
+
+type SortOptions<T> = {
+  /** The group's name, for sorting by group; accounts in no group come last either way. */
+  groupNameOf?: (account: T) => string | null;
+  /** The owner's order that ties fall back to (and "custom" sorts by). Default: `position`. */
+  positionOf?: (account: T) => string;
 };
 
 const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 // Plain code-unit comparison, matching MongoDB's sort of position keys. Not localeCompare.
-const byPosition = (a: Sortable, b: Sortable) =>
-  a.position < b.position ? -1 : a.position > b.position ? 1 : 0;
+const byKey = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+const ownPosition = (a: unknown) => (a as { position?: string | null }).position ?? "";
 
 /**
  * A sorted copy. Ties fall back to the owner's order, so equal values keep a stable order.
- * Sorting by group uses `groupNameOf`; accounts in no group come last either way.
  */
 export function sortAccounts<T extends Sortable>(
   accounts: readonly T[],
   sort: AccountSort,
-  groupNameOf: (account: T) => string | null = () => null,
+  { groupNameOf = () => null, positionOf = ownPosition }: SortOptions<T> = {},
 ): T[] {
   const sign = sort.dir === "asc" ? 1 : -1;
+  const byPosition = (a: T, b: T) => byKey(positionOf(a), positionOf(b));
   if (sort.key === "group") {
     return [...accounts].sort((a, b) => {
       const [x, y] = [groupNameOf(a), groupNameOf(b)];
@@ -99,4 +106,87 @@ export function parseSort(value: unknown): AccountSort {
   return { key: key as AccountSortKey, dir };
 }
 
-export const serializeSort = (sort: AccountSort) => `${sort.key}:${sort.dir}`;
+export const serializeSort = (sort: { key: string; dir: "asc" | "desc" }) =>
+  `${sort.key}:${sort.dir}`;
+
+// ---- Other pages ----
+
+/**
+ * How a page other than General orders its accounts: `general` follows General's sort (whatever
+ * it is on this device), `own` is the page's own drag order (battle and trade pages only), and
+ * `extra` is the page's own count (lucky friends, letters caught…).
+ */
+export const PAGE_SORT_KEYS = [
+  "general",
+  "own",
+  "name",
+  "team",
+  "group",
+  "level",
+  "extra",
+] as const;
+export type PageSortKey = (typeof PAGE_SORT_KEYS)[number];
+export type PageSort = { key: PageSortKey; dir: "asc" | "desc" };
+
+/** Sorts with no direction of their own. */
+export const FIXED_ORDER: readonly PageSortKey[] = ["general", "own"];
+/** The direction a sort starts in when picked. */
+export const startDir = (key: PageSortKey): "asc" | "desc" =>
+  key === "level" || key === "extra" ? "desc" : "asc";
+
+/** Parse a saved page sort, falling back to `fallback` (also when `own` isn't offered). */
+export function parsePageSort(value: unknown, fallback: PageSort, hasOwn: boolean): PageSort {
+  if (typeof value !== "string") return fallback;
+  const [key, dir] = value.split(":");
+  if (
+    !(PAGE_SORT_KEYS as readonly string[]).includes(key) ||
+    (dir !== "asc" && dir !== "desc") ||
+    (key === "own" && !hasOwn)
+  ) {
+    return fallback;
+  }
+  return { key: key as PageSortKey, dir };
+}
+
+type PageSortable = Sortable & { generalPosition: string; position?: string | null };
+
+/**
+ * A sorted copy for a page. Ties fall back to the page's own order when it has one (`hasOwn`),
+ * else to General's drag order.
+ */
+export function sortForPage<T extends PageSortable>(
+  accounts: readonly T[],
+  sort: PageSort,
+  {
+    general,
+    hasOwn,
+    groupNameOf,
+    extraOf = () => 0,
+  }: {
+    general: AccountSort;
+    hasOwn: boolean;
+    groupNameOf?: (account: T) => string | null;
+    extraOf?: (account: T) => number;
+  },
+): T[] {
+  const generalPosition = (a: T) => a.generalPosition;
+  const base = hasOwn ? ownPosition : generalPosition;
+  switch (sort.key) {
+    case "general":
+      return sortAccounts(accounts, general, { groupNameOf, positionOf: generalPosition });
+    case "own":
+      return sortAccounts(accounts, DEFAULT_SORT, { positionOf: base });
+    case "extra": {
+      const sign = sort.dir === "asc" ? 1 : -1;
+      return [...accounts].sort(
+        (a, b) => sign * (extraOf(a) - extraOf(b)) || byKey(base(a), base(b)),
+      );
+    }
+    default:
+      return sortAccounts(
+        accounts,
+        { key: sort.key, dir: sort.dir },
+        { groupNameOf, positionOf: base },
+      );
+  }
+}

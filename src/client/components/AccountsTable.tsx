@@ -29,15 +29,12 @@ import {
   GripVertical,
   StickyNote,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { AccountFieldsFragment, NoteFieldsFragment } from "@/gql/graphql";
 import {
   DEFAULT_SORT,
   DESCENDING_FIRST,
-  parseSort,
-  serializeSort,
   sortAccounts,
-  type AccountSort,
   type AccountSortKey,
 } from "@/lib/account-sort";
 import {
@@ -53,6 +50,7 @@ import { ConfirmDelete } from "./Dialog";
 import { EditableCell } from "./EditableCell";
 import { GroupSelect, NewGroupDialog } from "./GroupDialogs";
 import { groupStripStyle, type Group, type GroupInfo } from "./Groups";
+import { useGeneralSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
 import { Alert } from "./ui";
 
@@ -60,8 +58,6 @@ export type DashboardAccount = AccountFieldsFragment & {
   notes: NoteFieldsFragment[];
   position: string;
 };
-
-const SORT_STORAGE_KEY = "celadon.accountSort";
 
 // Sensor options at module level, so they aren't new objects on every render.
 const MOUSE = { activationConstraint: { distance: 4 } };
@@ -73,29 +69,6 @@ const SCREEN_READER_HELP = {
     "To reorder, press Space to pick up the account, use the up and down arrow keys to move it, " +
     "then Space again to drop it, or Escape to cancel.",
 };
-
-/** The sort chosen on this device (kept in localStorage, which can be unavailable). */
-function useSavedSort(): [AccountSort, (sort: AccountSort) => void] {
-  const [sort, setSort] = useState<AccountSort>(DEFAULT_SORT);
-  useEffect(() => {
-    try {
-      // Read after mounting, so the server render and the first browser render match.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSort(parseSort(localStorage.getItem(SORT_STORAGE_KEY)));
-    } catch {
-      // Private window or blocked storage: keep the default.
-    }
-  }, []);
-  const save = (next: AccountSort) => {
-    setSort(next);
-    try {
-      localStorage.setItem(SORT_STORAGE_KEY, serializeSort(next));
-    } catch {
-      // Not saved; it still applies until the page is reloaded.
-    }
-  };
-  return [sort, save];
-}
 
 type Column = {
   key: string;
@@ -152,7 +125,7 @@ export function AccountsTable({
   groupInfo: Map<string, GroupInfo>;
   onOpenNotes: (account: DashboardAccount) => void;
 }) {
-  const [sort, setSort] = useSavedSort();
+  const [sort, setSort] = useGeneralSort();
   const [update] = useMutation(UpdateAccountMutation);
   const [move] = useMutation(MoveAccountMutation);
   const [remove, { loading: deleting }] = useMutation(DeleteAccountMutation);
@@ -165,9 +138,9 @@ export function AccountsTable({
   const custom = sort.key === "custom";
   const rows = useMemo(() => {
     if (!custom) {
-      return sortAccounts(accounts, sort, (a) =>
-        a.groupId ? (groupInfo.get(a.groupId)?.group.name ?? null) : null,
-      );
+      return sortAccounts(accounts, sort, {
+        groupNameOf: (a) => (a.groupId ? (groupInfo.get(a.groupId)?.group.name ?? null) : null),
+      });
     }
     if (!pendingOrder) return accounts;
     const byId = new Map(accounts.map((a) => [a.id, a]));

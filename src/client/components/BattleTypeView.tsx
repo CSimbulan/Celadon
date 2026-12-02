@@ -27,13 +27,14 @@ import {
   PARTY_TYPES,
   partyTypeLabel,
   partyTypeSlug,
+  BATTLE_RATINGS,
+  ratingOf,
   type PartyType,
 } from "@/lib/battle";
 import { ivPercent, ivRank, levelRank, percentRank, type Rank } from "@/lib/battle-rank";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { locationCardLabel, locationCardUrl } from "@/lib/location-cards";
 import { MOVE_TYPES } from "@/lib/move-types";
-import { sortByPosition } from "@/lib/position";
 import { BattlePartiesQuery, SetBattlePartyMutation } from "../operations";
 import { BattlePartyDialog, type PartyTarget } from "./BattlePartyDialog";
 import {
@@ -53,9 +54,12 @@ import {
   NO_GROUP_FILTER,
   passesGroupFilter,
   useGroupInfo,
+  GroupChip,
   type CardSortable,
+  type GroupInfo,
 } from "./Groups";
 import { PokemonDetailsDialog } from "./PokemonDetailsDialog";
+import { SortBy, usePageSort } from "./SortBy";
 import { RatingLetter } from "./RatingLetter";
 import { BANNER_INK, TeamBanner } from "./TeamBanner";
 import { TeamEmblem } from "./TeamChip";
@@ -68,6 +72,14 @@ const MOUSE = { activationConstraint: { distance: 4 } };
 // On touch, dragging starts after a short press so swipes still scroll the page.
 const TOUCH = { activationConstraint: { delay: 200, tolerance: 6 } };
 const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates };
+
+const NONE: never[] = [];
+
+/** The party's rank as a number to sort by: S highest, unrated 0. */
+function rankValue(account: Account, type: PartyType) {
+  const rating = ratingOf(account.battleParties.find((p) => p.type === type)?.rating);
+  return rating ? BATTLE_RATINGS.length - BATTLE_RATINGS.indexOf(rating) : 0;
+}
 
 function partyOf(account: Account, type: PartyType): PartyTarget {
   const saved = account.battleParties.find((p) => p.type === type);
@@ -93,7 +105,18 @@ export function BattleTypeView({ type }: { type: PartyType }) {
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
-  const accounts = useMemo(() => sortByPosition(me?.accounts ?? []), [me]);
+  const {
+    sorted: accounts,
+    sort,
+    sortBy,
+  } = usePageSort(me?.accounts ?? NONE, {
+    page: "battleType",
+    ownLabel: "Battle Order",
+    extraLabel: "Party Rank",
+    extraOf: (a) => rankValue(a, type),
+    groupInfo,
+  });
+  const ownOrder = sort.key === "own";
   const shown = useMemo(
     () =>
       accounts.filter((a) =>
@@ -143,7 +166,12 @@ export function BattleTypeView({ type }: { type: PartyType }) {
         </nav>
       </div>
 
-      {me && <GroupFilterBar groups={me.groups} value={filter} onChange={setFilter} />}
+      {me && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <SortBy {...sortBy} />
+          <GroupFilterBar groups={me.groups} value={filter} onChange={setFilter} />
+        </div>
+      )}
       {error && <Alert tone="error">Couldn&apos;t load the parties: {error.message}</Alert>}
       {problem && <Alert tone="error">{problem}</Alert>}
 
@@ -172,6 +200,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
             layout="grid"
             label="Accounts"
             disabled={isGroupFilterOn(filter)}
+            grouped={ownOrder}
             onProblem={setProblem}
             renderCard={(account, sortable) => (
               <AccountCard
@@ -180,6 +209,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
                 sortable={sortable}
                 type={type}
                 label={label}
+                group={!ownOrder && account.groupId ? groupInfo.get(account.groupId) : undefined}
                 onEdit={() => setEditing(account.id)}
                 onViewSlot={(index) => setViewing({ accountId: account.id, index })}
               />
@@ -206,11 +236,14 @@ function AccountCard({
   sortable: { setNode, style, isDragging, setHandle, handleProps },
   type,
   label,
+  group,
   onEdit,
   onViewSlot,
 }: {
   account: Account;
   sortable: CardSortable;
+  /** The account's group, shown as a chip when the cards aren't drawn in group boxes. */
+  group?: GroupInfo;
   type: PartyType;
   label: string;
   onEdit: () => void;
@@ -288,6 +321,7 @@ function AccountCard({
           >
             {account.name}
           </h2>
+          {group && <GroupChip info={group} />}
           {party.rating && (
             <span title={`${party.rating} rank`} className="shrink-0">
               <span className="sr-only">Rank </span>

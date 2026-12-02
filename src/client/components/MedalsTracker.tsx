@@ -19,7 +19,10 @@ import { formatNumber, MedalDialog } from "./MedalDialog";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
 import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
+
+const NONE: never[] = [];
 
 type Account = MedalsData["me"]["accounts"][number];
 type Medal = MedalFieldsFragment;
@@ -85,8 +88,14 @@ export function MedalsTracker() {
   const [editing, setEditing] = useState<{ medal: Medal | null } | null>(null);
 
   const me = data?.me;
-  const accounts = me?.accounts ?? [];
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const { sorted: accounts, sortBy } = usePageSort(me?.accounts ?? NONE, {
+    page: "medals",
+    extraLabel: "Platinum Medals",
+    extraOf: (a) =>
+      (me?.medals ?? []).filter((m) => tierOf(m.targets, progressOf(a, m)) === "PLATINUM").length,
+    groupInfo,
+  });
   const infoOf = (a: { groupId: string | null }) =>
     a.groupId ? groupInfo.get(a.groupId) : undefined;
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
@@ -260,6 +269,7 @@ export function MedalsTracker() {
             >
               Not Platinum Yet
             </button>
+            <SortBy {...sortBy} />
           </div>
 
           {groups.length === 0 && (
