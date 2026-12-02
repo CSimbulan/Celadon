@@ -363,10 +363,25 @@ export function GroupedAccountList<A extends GroupedAccount>({
   const known = useMemo(() => new Set(groups.keys()), [groups]);
   const runs = useMemo(() => groupRuns(ordered, known), [ordered, known]);
   // The keyboard sensor keeps the getter it started with: let it read the latest layout.
-  const latest = useRef({ runs, drag, ordered });
+  const latest = useRef({ runs, drag, ordered, settled, known });
   useEffect(() => {
-    latest.current = { runs, drag, ordered };
+    latest.current = { runs, drag, ordered, settled, known };
   });
+  // Where the dragged item now sits, for screen readers (worked out when the order changes, as
+  // the announcement can come before the list has re-rendered).
+  const movedTo = useRef<string | null>(null);
+
+  /** Shows the dragged item at its new place in `order`, and notes that place. */
+  const reorder = useCallback((order: string[]) => {
+    const { settled, known, drag } = latest.current;
+    const nextRuns = groupRuns(inOrder(order, settled), known);
+    const home = nextRuns.find((r) => r.accounts.some((a) => a.id === drag?.ids[0]));
+    const inBox = drag && isCard(drag.id) && home && home.accounts.length > 1;
+    const items = inBox ? home.accounts.map((a) => a.id) : nextRuns.map((r) => r.id);
+    const at = inBox ? items.indexOf(drag.id) : nextRuns.indexOf(home!);
+    movedTo.current = `position ${at + 1} of ${items.length}`;
+    setDragOrder(order);
+  }, []);
   // Whether the last arrow key moved a card among its box's cards (they slide; the drop puts it
   // there) rather than changing the order itself.
   const keyboardInBox = useRef(false);
@@ -422,16 +437,16 @@ export function GroupedAccountList<A extends GroupedAccount>({
         const past = runs[runs.indexOf(home) + step];
         if (!past) return undefined;
         keyboardInBox.current = false;
-        setDragOrder(placed(past.accounts.map((a) => a.id)));
+        reorder(placed(past.accounts.map((a) => a.id)));
         return onto(past.id);
       }
       const target = runs[runs.indexOf(home) + step];
       if (!target) return undefined;
       keyboardInBox.current = false;
-      setDragOrder(placed(target.accounts.map((a) => a.id)));
+      reorder(placed(target.accounts.map((a) => a.id)));
       return onto(target.id);
     },
-    [],
+    [reorder],
   );
 
   const sensors = useSensors(
@@ -510,6 +525,7 @@ export function GroupedAccountList<A extends GroupedAccount>({
     setDrag({ id, ids: run ? run.accounts.map((a) => a.id) : [id] });
     keyboardInBox.current = false;
     lastMove.current = null;
+    movedTo.current = null;
   }
 
   function endDrag() {
@@ -540,7 +556,7 @@ export function GroupedAccountList<A extends GroupedAccount>({
     rest.splice(at, 0, ...drag.ids);
     if (rest.join() === current.join()) return;
     lastMove.current = aim;
-    setDragOrder(rest);
+    reorder(rest);
   }
 
   function onDragEnd({ active, over, activatorEvent }: DragEndEvent) {
@@ -578,12 +594,22 @@ export function GroupedAccountList<A extends GroupedAccount>({
         : (runs.find((r) => r.id === container)?.accounts.map((a) => a.id) ?? []);
     return `position ${items.indexOf(String(id)) + 1} of ${items.length}`;
   };
+  /** A card sliding among its box's cards is where `over` is; anything else, where it was moved. */
+  const placeNow = (active: UniqueIdentifier, over: UniqueIdentifier | undefined) => {
+    const box = containerOf(active);
+    if (over !== undefined && box && box !== UNITS && containerOf(over) === box) return place(over);
+    return movedTo.current ?? (over !== undefined ? place(over) : null);
+  };
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
-    onDragOver: ({ active, over }) =>
-      over ? `${nameOf(active.id)} moved to ${place(over.id)}.` : undefined,
-    onDragEnd: ({ active, over }) =>
-      over ? `Dropped ${nameOf(active.id)} at ${place(over.id)}.` : `Dropped ${nameOf(active.id)}.`,
+    onDragOver: ({ active, over }) => {
+      const at = over ? placeNow(active.id, over.id) : null;
+      return at ? `${nameOf(active.id)} moved to ${at}.` : undefined;
+    },
+    onDragEnd: ({ active, over }) => {
+      const at = placeNow(active.id, over?.id);
+      return at ? `Dropped ${nameOf(active.id)} at ${at}.` : `Dropped ${nameOf(active.id)}.`;
+    },
     onDragCancel: ({ active }) => `Moving ${nameOf(active.id)} was cancelled.`,
   };
 
