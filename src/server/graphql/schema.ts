@@ -98,8 +98,22 @@ async function me(ctx: Context): Promise<UserDoc> {
   return user;
 }
 
-const accountsOf = (ownerId: Types.ObjectId) =>
-  GoAccountModel.find({ ownerId }).sort({ "positions.GENERAL": 1 }).lean<GoAccountDoc[]>();
+/**
+ * The owner's accounts in their General order. Sorted here by `positionOn`, not by MongoDB on
+ * `positions.GENERAL`: accounts saved before per-tab order only have the old flat `position`,
+ * which MongoDB would sort first (as missing), whatever order they were dragged into.
+ */
+const accountsOf = async (ownerId: Types.ObjectId) =>
+  byPositionOn(await GoAccountModel.find({ ownerId }).lean<GoAccountDoc[]>(), "GENERAL");
+
+/** Accounts sorted by their order on `tab` (plain code-unit comparison, like position keys). */
+function byPositionOn(accounts: GoAccountDoc[], tab: NoteTab): GoAccountDoc[] {
+  const key = new Map(accounts.map((a) => [a, positionOn(a, tab)]));
+  return accounts.sort((x, y) => {
+    const [a, b] = [key.get(x)!, key.get(y)!];
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+}
 
 /** `a`'s order on `tab`, falling back to its GENERAL order until it's been dragged on `tab`
  * itself. Legacy accounts from before per-tab order existed fall back once more, to their
@@ -765,11 +779,8 @@ function buildSchema() {
         resolve: async (_root, { input }, ctx) => {
           const ownerId = requireUserId(ctx);
           const fields = parse(newAccountSchema, given(input));
-          const last = await GoAccountModel.findOne({ ownerId })
-            .sort({ "positions.GENERAL": -1 })
-            .select({ positions: 1 })
-            .lean<Pick<GoAccountDoc, "positions">>();
-          const [position] = positionsAfter(last?.positions?.GENERAL ?? null, 1);
+          const last = (await accountsOf(ownerId)).at(-1);
+          const [position] = positionsAfter(last ? positionOn(last, "GENERAL") : null, 1);
           await GoAccountModel.create({
             ...ACCOUNT_DEFAULTS,
             ...fields,

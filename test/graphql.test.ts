@@ -179,6 +179,37 @@ describe("accounts", () => {
     expect(await cBattlePosition()).toBe(before);
   });
 
+  it("move accounts saved before per-tab order (only the old flat position)", async () => {
+    const ownerId = new mongoose.Types.ObjectId(ann);
+    // Stored the old way: a flat `position`, no `positions.GENERAL`.
+    const { insertedIds } = await GoAccountModel.collection.insertMany(
+      ["A", "B", "C"].map((name, i) => ({
+        ownerId,
+        name,
+        team: "NONE",
+        level: 1,
+        friendCode: "",
+        referralCode: "",
+        raidPasses: 0,
+        remoteRaidPasses: 0,
+        maxParticles: 0,
+        position: `a${i}`,
+      })),
+    );
+    const [a, , c] = Object.values(insertedIds).map(String);
+    const move = `mutation ($id: ID!, $before: ID, $after: ID) { moveAccount(id: $id, beforeId: $before, afterId: $after) { accounts { name } } }`;
+    expect(await names(ann)).toEqual(["A", "B", "C"]);
+    // C to the top, then A to the end.
+    let data = await run(ann, move, { id: c, after: a });
+    expect(data.moveAccount.accounts.map((x: { name: string }) => x.name)).toEqual(["C", "A", "B"]);
+    data = await run(ann, move, { id: a });
+    expect(data.moveAccount.accounts.map((x: { name: string }) => x.name)).toEqual(["C", "B", "A"]);
+    expect(await names(ann)).toEqual(["C", "B", "A"]);
+    // A new account goes after them.
+    await addAccount(ann, { name: "D" });
+    expect(await names(ann)).toEqual(["C", "B", "A", "D"]);
+  });
+
   it("delete with their notes", async () => {
     const a = await addAccount(ann, { name: "A" });
     const b = await addAccount(ann, { name: "B" });
