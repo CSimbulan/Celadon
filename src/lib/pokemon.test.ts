@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_POKEMON } from "../server/pokemon/sample";
 import { contrastRatio } from "./contrast";
-import { displayName, formLabel, searchPokemon, speciesName } from "./pokemon";
+import { displayName, editDistance, formLabel, searchPokemon, speciesName } from "./pokemon";
 import { parseGameType, POKEMON_TYPES, TYPE_INFO, typeFromSlug, typeSlug } from "./pokemon-types";
 
 describe("names", () => {
@@ -23,6 +23,17 @@ describe("names", () => {
     expect(formLabel("UNOWN", "UNOWN_EXCLAMATION_POINT")).toBe("!");
     expect(formLabel("BULBASAUR", "BULBASAUR_NORMAL")).toBeNull();
     expect(formLabel("BULBASAUR", null)).toBeNull();
+    expect(formLabel("MEWTWO", "MEWTWO_A")).toBe("Armored");
+    expect(formLabel("NIDORAN_FEMALE", "NIDORAN_NORMAL")).toBeNull();
+    expect(formLabel("MEOWTH", "MEOWTH_GALARIAN")).toBe("Galar");
+    expect(formLabel("ZYGARDE", "ZYGARDE_COMPLETE_TEN_PERCENT")).toBe("Complete (10%)");
+    expect(formLabel("SPINDA", "SPINDA_00")).toBe("Pattern 1");
+    expect(formLabel("SPINDA", "SPINDA_19")).toBe("Pattern 20");
+    expect(formLabel("PIKACHU", "PIKACHU_GOFEST_2024_STIARA")).toBe("GO Fest 2024 Stiara");
+    expect(formLabel("PIKACHU", "PIKACHU_GOTOUR_2024_A_02")).toBe("GO Tour 2024 A 2");
+    expect(formLabel("PIKACHU", "PIKACHU_WCS_2022")).toBe("Worlds 2022");
+    expect(formLabel("PIKACHU", "PIKACHU_TSHIRT_01")).toBe("T-shirt 1");
+    expect(formLabel("PIKACHU", "PIKACHU_FLYING_5TH_ANNIV")).toBe("Flying 5th Anniversary");
     expect(displayName({ name: "Raichu", form: "Alola" })).toBe("Raichu (Alola)");
   });
 });
@@ -47,6 +58,27 @@ describe("searchPokemon", () => {
     expect(ids("alola")).toEqual(["RAICHU_ALOLA"]);
     expect(ids("#25")).toEqual(["PIKACHU", "PIKACHU_FALL_2019"]);
     expect(ids("6")).toEqual(["CHARIZARD"]);
+  });
+
+  it("forgives typos, after every real match", () => {
+    expect(ids("rachu")).toEqual(["RAICHU", "RAICHU_ALOLA"]);
+    expect(ids("pikahcu")).toEqual(["PIKACHU", "PIKACHU_FALL_2019"]);
+    // Closest first: one typo from Charizard, two from how Charmander begins.
+    expect(ids("charzard")).toEqual(["CHARIZARD", "CHARMANDER"]);
+    expect(ids("groudn")).toEqual(["GROUDON"]);
+    // Names that start with the query come first (nothing else here is one typo away).
+    expect(ids("raich")).toEqual(["RAICHU", "RAICHU_ALOLA"]);
+    // Short queries (under 5 letters) don't guess.
+    expect(ids("mewt")).toEqual(["MEWTWO"]);
+    expect(ids("pik")).toEqual(["PIKACHU", "PIKACHU_FALL_2019"]);
+    expect(ids("xyz")).toEqual([]);
+  });
+
+  it("counts edits, stopping early past the most it cares about", () => {
+    expect(editDistance("rachu", "raichu", 2)).toBe(1);
+    expect(editDistance("pikahcu", "pikachu", 2)).toBe(1);
+    expect(editDistance("abc", "xyz", 1)).toBe(2);
+    expect(editDistance("same", "same", 1)).toBe(0);
   });
 
   it("filters by type and limits the results", () => {

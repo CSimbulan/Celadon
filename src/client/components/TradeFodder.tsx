@@ -240,7 +240,7 @@ export function TradeFodder() {
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="trade-tag-filter" className="text-sm font-medium">
-                Tag
+                Pokémon Tag
               </label>
               <select
                 id="trade-tag-filter"

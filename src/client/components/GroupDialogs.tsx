@@ -25,7 +25,14 @@ import {
 } from "../operations";
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { EditableCell } from "./EditableCell";
-import { FavoriteStar, GroupChip, type Group, type GroupInfo } from "./Groups";
+import {
+  FavoriteStar,
+  GROUP_BORDER,
+  GroupChip,
+  groupBorderVar,
+  type Group,
+  type GroupInfo,
+} from "./Groups";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
 
@@ -320,8 +327,11 @@ function GroupEditor({
   return (
     <li
       aria-label={group.name}
-      className="border-border flex flex-col gap-2 rounded-xl border p-3"
-      style={info?.color ? { borderColor: info.color.background, borderWidth: 2 } : undefined}
+      className={
+        "flex flex-col gap-2 rounded-xl p-3 " +
+        (info?.color ? `border-2 ${GROUP_BORDER}` : "border-border border")
+      }
+      style={groupBorderVar(info?.color)}
     >
       <div className="flex flex-wrap items-center gap-2">
         <button

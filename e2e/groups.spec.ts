@@ -87,6 +87,6 @@ test("group accounts, see and move them as a box, favorite and filter", async ({
   await page.getByRole("button", { name: "Favorites Only" }).click();
   await expect(page.getByRole("listitem", { name: "Misty", exact: true })).toBeHidden();
   await expect(box).toBeVisible();
-  await page.getByLabel("Group tag").selectOption("Raids");
+  await page.getByLabel("Group Tag").selectOption("Raids");
   await expect(box).toBeVisible();
 });

@@ -93,6 +93,17 @@ export function FavoriteStar({ size = 14 }: { size?: number }) {
 }
 
 /**
+ * A group's colored border: its color in light mode, mixed with white in dark mode, where the
+ * deep colors were hard to see against the dark page. Use with `groupBorderVar`.
+ */
+export const GROUP_BORDER =
+  "border-[var(--group-color)] dark:border-[color-mix(in_oklab,var(--group-color),white_45%)]";
+
+export function groupBorderVar(color: GroupColorInfo | null | undefined): CSSProperties {
+  return color ? ({ "--group-color": color.background } as CSSProperties) : {};
+}
+
+/**
  * A 3px strip in the group's color along one edge of an account's name cell (`left` for row
  * headers, `top` for column headers). `extra` keeps a cell's own inset shadow (a divider line).
  */
@@ -165,12 +176,12 @@ export function GroupFilterBar({
       </button>
       {tags.length > 0 && (
         <select
-          aria-label="Group tag"
+          aria-label="Group Tag"
           value={value.tag}
           onChange={(e) => onChange({ ...value, tag: e.target.value })}
           className="border-border bg-field text-foreground rounded-full border px-3 py-1.5 text-sm"
         >
-          <option value="">All Tags</option>
+          <option value="">All group tags</option>
           {tags.map((t) => (
             <option key={t} value={t}>
               {t}
@@ -487,11 +498,11 @@ function GroupBox<A extends GroupedAccount>({
         transform: CSS.Translate.toString(transform),
         transition,
         gridColumn: layout === "grid" ? `span ${span} / span ${span}` : undefined,
-        borderColor: color?.background,
+        ...groupBorderVar(color),
       }}
       className={
         "flex flex-col gap-2 rounded-2xl border-2 p-2 " +
-        (color ? "" : "border-border ") +
+        (color ? `${GROUP_BORDER} ` : "border-border ") +
         (isDragging ? "relative z-10 shadow-lg" : "")
       }
     >

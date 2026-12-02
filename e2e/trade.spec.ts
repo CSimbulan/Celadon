@@ -71,10 +71,10 @@ test("add, combine, change, filter and delete trade fodder, and add a Trade note
   await expect(page.getByText("5 Pokémon to trade")).toBeVisible();
 
   // Filters.
-  await page.getByLabel("Tag", { exact: true }).selectOption({ label: "Lucky" });
+  await page.getByLabel("Pokémon Tag", { exact: true }).selectOption({ label: "Lucky" });
   await expect(page.getByText("2 matching Pokémon")).toBeVisible();
   await expect(page.getByRole("region", { name: "Ash" })).toHaveCount(0);
-  await page.getByLabel("Tag", { exact: true }).selectOption({ label: "All tags" });
+  await page.getByLabel("Pokémon Tag", { exact: true }).selectOption({ label: "All tags" });
   await page.getByLabel("Search", { exact: true }).fill("hundo");
   await expect(page.getByText("3 matching Pokémon")).toBeVisible();
   await page.getByLabel("Search", { exact: true }).fill("");

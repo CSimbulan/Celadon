@@ -74,11 +74,52 @@ const UNOWN_SYMBOLS: Record<string, string> = { EXCLAMATION_POINT: "!", QUESTION
  */
 export function formLabel(species: string, form: string | null | undefined): string | null {
   if (!form) return null;
+  if (FORM_LABELS[form] !== undefined) return FORM_LABELS[form];
   const rest = form.startsWith(`${species}_`) ? form.slice(species.length + 1) : form;
   if (!rest || rest === "NORMAL") return null;
   if (species === "UNOWN") return UNOWN_SYMBOLS[rest] ?? rest;
-  return titleCase(rest);
+  if (REST_LABELS[rest] !== undefined) return REST_LABELS[rest];
+  // Spinda's 20 spot patterns are numbered 00 to 19 in the game data.
+  if (species === "SPINDA" && /^\d+$/.test(rest)) return `Pattern ${Number(rest) + 1}`;
+  return titleCase(
+    rest
+      .split("_")
+      .map((word) => EVENT_WORDS[word] ?? word.replace(/^0+(?=\d)/, ""))
+      .join("_"),
+  ).replace(/\bGo\b/g, "GO");
 }
+
+/** Whole forms whose label can't be worked out from the id. Null: the plain form. */
+const FORM_LABELS: Record<string, string | null> = {
+  MEWTWO_A: "Armored",
+  // Both Nidoran have a plain form named after the shared species.
+  NIDORAN_NORMAL: null,
+  DUDUNSPARCE_TWO: "Two-Segment",
+  DUDUNSPARCE_THREE: "Three-Segment",
+};
+
+/** Form endings that read badly as they are. */
+const REST_LABELS: Record<string, string> = {
+  GALARIAN: "Galar",
+  GALARIAN_STANDARD: "Galar",
+  GALARIAN_ZEN: "Galar Zen",
+  HISUIAN: "Hisui",
+  COPY_2019: "Clone",
+  TEN_PERCENT: "10%",
+  FIFTY_PERCENT: "50%",
+  COMPLETE_TEN_PERCENT: "Complete (10%)",
+  COMPLETE_FIFTY_PERCENT: "Complete (50%)",
+};
+
+/** Event words in costume forms ("GOFEST_2024_STIARA" → "GO Fest 2024 Stiara"). */
+const EVENT_WORDS: Record<string, string> = {
+  GOFEST: "GO_FEST",
+  GOTOUR: "GO_TOUR",
+  WCS: "WORLDS",
+  TSHIRT: "T-SHIRT",
+  ANNIV: "ANNIVERSARY",
+  WILDAREA: "WILD_AREA",
+};
 
 /** "Rattata (Alola)", or just "Rattata". */
 export const displayName = (p: Pick<PokemonEntry, "name" | "form">) =>
@@ -94,8 +135,60 @@ const fold = (s: string) =>
     .trim();
 
 /**
+ * Typos allowed in a query: none under 5 letters (too many short names would match), one for 5
+ * or 6 letters, two from 7.
+ */
+const typosAllowed = (length: number) => (length < 5 ? 0 : length <= 6 ? 1 : 2);
+
+/**
+ * How well a query with typos matches a name, after the exact, prefix and contains matches:
+ * 4 + the typos when it's close to the whole name ("rachu" → Raichu) or to how the name begins
+ * ("pikac" → Pikachu, "charmandr" → Charmander), else -1.
+ */
+function typoScore(q: string, name: string): number {
+  const allowed = typosAllowed(q.length);
+  if (allowed === 0) return -1;
+  const whole = editDistance(q, name, allowed);
+  // The name's start, one letter either side of the query's length (a dropped or extra letter).
+  let start = Infinity;
+  for (let len = q.length - 1; len <= q.length + 1; len++) {
+    if (len < 1 || len > name.length) continue;
+    start = Math.min(start, editDistance(q, name.slice(0, len), allowed));
+  }
+  const best = Math.min(whole, start);
+  return best <= allowed ? 4 + best : -1;
+}
+
+/**
+ * Edits (insert, delete, change, or swap two neighbouring letters) to turn `a` into `b`; any
+ * number above `max` is returned as max + 1.
+ */
+export function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prevPrev: number[] = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let d = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d = Math.min(d, prevPrev[j - 2] + 1);
+      }
+      row.push(d);
+      rowMin = Math.min(rowMin, d);
+    }
+    if (rowMin > max) return max + 1;
+    prevPrev = prev;
+    prev = row;
+  }
+  return Math.min(prev[b.length], max + 1);
+}
+
+/**
  * Entries matching `query` (name, form or dex number) and `type`, best first: exact name, then
- * names starting with it, then names containing it; base forms before other forms, then by dex,
+ * names starting with it, then names containing it, then names a few typos away; base forms before other forms, then by dex,
  * then in the game data's own order (Unown A to Z, then ! and ?).
  */
 export function searchPokemon(
@@ -116,7 +209,7 @@ export function searchPokemon(
     else if (name === q || full === q) score = 0;
     else if (name.startsWith(q)) score = 1;
     else if (full.includes(q)) score = 2;
-    else score = -1;
+    else score = typoScore(q, name);
     if (score >= 0) scored.push({ entry, score });
   }
   scored.sort(
