@@ -19,7 +19,6 @@ import {
 } from "../operations";
 import { ConfirmDelete } from "./Dialog";
 import {
-  GroupChip,
   GroupedAccountList,
   GroupFilterBar,
   isGroupFilterOn,
@@ -301,7 +300,8 @@ export function TradeFodder() {
             tab="TRADE"
             layout="stack"
             label="Accounts"
-            grouped={sort.key === "own"}
+            ownOrder={sort.key === "own"}
+            onUseOwnOrder={() => sortBy.onChange({ key: "own", dir: "asc" })}
             disabled={filtering || isGroupFilterOn(groupFilter)}
             onProblem={setProblem}
             renderCard={(account, { setNode, style, isDragging, setHandle, handleProps }) => {
@@ -333,9 +333,6 @@ export function TradeFodder() {
                       <h2 id={`trade-${account.id}`} className="min-w-0 truncate font-semibold">
                         {account.name}
                       </h2>
-                      {sort.key !== "own" && account.groupId && groupInfo.get(account.groupId) && (
-                        <GroupChip info={groupInfo.get(account.groupId)!} />
-                      )}
                       <span className="text-muted text-sm tabular-nums">
                         {items.reduce((sum, e) => sum + e.quantity, 0)}
                       </span>

@@ -54,9 +54,7 @@ import {
   NO_GROUP_FILTER,
   passesGroupFilter,
   useGroupInfo,
-  GroupChip,
   type CardSortable,
-  type GroupInfo,
 } from "./Groups";
 import { PokemonDetailsDialog } from "./PokemonDetailsDialog";
 import { SortBy, usePageSort } from "./SortBy";
@@ -200,7 +198,8 @@ export function BattleTypeView({ type }: { type: PartyType }) {
             layout="grid"
             label="Accounts"
             disabled={isGroupFilterOn(filter)}
-            grouped={ownOrder}
+            ownOrder={ownOrder}
+            onUseOwnOrder={() => sortBy.onChange({ key: "own", dir: "asc" })}
             onProblem={setProblem}
             renderCard={(account, sortable) => (
               <AccountCard
@@ -209,7 +208,6 @@ export function BattleTypeView({ type }: { type: PartyType }) {
                 sortable={sortable}
                 type={type}
                 label={label}
-                group={!ownOrder && account.groupId ? groupInfo.get(account.groupId) : undefined}
                 onEdit={() => setEditing(account.id)}
                 onViewSlot={(index) => setViewing({ accountId: account.id, index })}
               />
@@ -236,14 +234,11 @@ function AccountCard({
   sortable: { setNode, style, isDragging, setHandle, handleProps },
   type,
   label,
-  group,
   onEdit,
   onViewSlot,
 }: {
   account: Account;
   sortable: CardSortable;
-  /** The account's group, shown as a chip when the cards aren't drawn in group boxes. */
-  group?: GroupInfo;
   type: PartyType;
   label: string;
   onEdit: () => void;
@@ -321,7 +316,6 @@ function AccountCard({
           >
             {account.name}
           </h2>
-          {group && <GroupChip info={group} />}
           {party.rating && (
             <span title={`${party.rating} rank`} className="shrink-0">
               <span className="sr-only">Rank </span>

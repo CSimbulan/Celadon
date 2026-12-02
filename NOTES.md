@@ -87,21 +87,29 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   sort, the default for Lucky, Unown and Medals), the page's own drag order (Battle Order / Trade
   Order, the default where it exists), Name, Team, Group, Level and one page count (Lucky
   Friends, Letters Caught, Platinum Medals, Top-Rated Parties, Party Rank, Pokémon Count). Page
-  queries take `...SortFields` (General's fields and `generalPosition`). Card pages show group
-  boxes and dragging only in their own order (`GroupedAccountList`'s `grouped`).
+  queries take `...SortFields` (General's fields and `generalPosition`). Card pages box each run
+  of one group's accounts in every sort; dragging while sorted another way than the page's own
+  order (`GroupedAccountList`'s `ownOrder`) saves the order shown (with the drag) as the page's
+  own order and switches the Sort By to it (`onUseOwnOrder`).
 - Cells edit in place (`EditableCell`): Enter or leaving saves, Escape cancels, an invalid value
   stays open with its error shown inside the cell (a floating one was clipped by the table's
   sideways scroll).
-- Account groups (`src/lib/groups.ts`, `AccountGroup` model, `GoAccount.groupId`): an account is
-  in at most one group; names are unique per owner ignoring case (`nameKey`). Groups are edited
-  only on the General tab (Group column, `GroupDialogs.tsx`); deleting one leaves its accounts in
-  no group. Box color: the picked `GROUP_COLORS` swatch, else a darker team color when every
-  member shares a team, else neutral (`groupColor`). Card pages (battle type pages, Trade Fodder)
-  draw through `GroupedAccountList` (`Groups.tsx`): `groupRuns` splits the ordered accounts into
-  runs of one group (a labelled box, even for one account) and single accounts; dragging a box's
-  label sends `moveAccounts` (the run as one block), a card moves only inside its box. Trade now
-  has its own order (`positions.TRADE`). Dragging is off while a filter hides accounts. Tables
-  show `GroupChip` plus a 3px color strip (`groupStripStyle`).
+- Account groups (`src/lib/groups.ts`, `AccountGroup` model, `GoAccount.groupId`): an account is in
+  at most one group; names are unique per owner ignoring case (`nameKey`). Groups are edited only on
+  the General tab (Group column, `GroupDialogs.tsx`); deleting one leaves its accounts in no group.
+  Box color: the picked `GROUP_COLORS` swatch, else a darker team color when every member shares a
+  team, else neutral (`groupColor`). Card pages (battle type pages, Trade Fodder) draw through
+  `GroupedAccountList` (`Groups.tsx`; every drag, card or box, shows a lifted copy following the
+  pointer, a `DragOverlay`, with a faded placeholder where it will land; top-level moves re-lay the
+  order out live in `onDragOver`, only once the pointer has moved `MOVE_AGAIN_PX` since the last
+  change (else the re-layout can flip an item back and forth until React's maximum update depth
+  error); cards inside a box slide): `groupRuns` splits the ordered accounts into runs of one group
+  (a labelled box, even for one account) and single accounts; dragging a box's label sends
+  `moveAccounts` (the run as one block); a card moves inside its box, or out of it between top-level
+  cards and boxes (the other cards and boxes make room as it moves): it keeps its group and shows in
+  a one-card box there, which merges back when dropped next to the rest of its group. Trade now has
+  its own order (`positions.TRADE`). Dragging is off while a filter hides accounts. Tables show
+  `GroupChip` plus a 3px color strip (`groupStripStyle`).
 - Note categories (`src/lib/notes.ts`): new notes default to `NONE`, a blank white chip; notes
   saved before categories existed read as `OTHER`. Adding a Pokémon from an empty battle slot can
   include a note (`NoteDraftFields`), created right after the Pokémon is saved.

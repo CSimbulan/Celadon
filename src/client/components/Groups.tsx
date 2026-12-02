@@ -5,29 +5,37 @@
 // inside a labelled box, and lets the owner drag whole groups (by the box's label) or cards.
 
 import {
-  closestCenter,
   DndContext,
+  DragOverlay,
   KeyboardSensor,
+  MeasuringStrategy,
   MouseSensor,
   TouchSensor,
   useSensor,
   useSensors,
   type Announcements,
+  type KeyboardCoordinateGetter,
+  type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
+  type DragOverEvent,
+  type Over,
   type DragStartEvent,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
 import {
   rectSortingStrategy,
   SortableContext,
-  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
+  type SortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useMutation } from "@apollo/client/react";
 import { GripVertical, Star } from "lucide-react";
 import {
+  Fragment,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -98,6 +106,9 @@ export function FavoriteStar({ size = 14 }: { size?: number }) {
  */
 export const GROUP_BORDER =
   "border-[var(--group-color)] dark:border-[color-mix(in_oklab,var(--group-color),white_45%)]";
+
+/** A light wash of the group's color behind its box (opaque, so the dragged copy is too). */
+const GROUP_TINT = "bg-[color-mix(in_oklab,var(--group-color)_28%,var(--background))]";
 
 export function groupBorderVar(color: GroupColorInfo | null | undefined): CSSProperties {
   return color ? ({ "--group-color": color.background } as CSSProperties) : {};
@@ -210,14 +221,69 @@ export type CardSortable = {
 const MOUSE = { activationConstraint: { distance: 4 } };
 // On touch, dragging starts after a short press so swipes still scroll the page.
 const TOUCH = { activationConstraint: { delay: 200, tolerance: 6 } };
-const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates };
 const SCREEN_READER_HELP = {
   draggable:
     "To reorder, press Space to pick up the account or group, use the arrow keys to move it, " +
-    "then Space again to drop it, or Escape to cancel. Accounts move only within their group.",
+    "then Space again to drop it, or Escape to cancel. An account dragged out of its group's " +
+    "box keeps its group.",
 };
 
 const UNITS = "units";
+type Layout = "grid" | "stack";
+
+/** Group boxes have ids "run:<first account id>"; anything else is an account card. */
+const isCard = (id: UniqueIdentifier) => !String(id).startsWith("run:");
+
+type Point = { x: number; y: number };
+type Box = { left: number; top: number; width: number; height: number };
+
+const centre = (r: Box): Point => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+const contains = (r: Box, p: Point) =>
+  p.x >= r.left && p.x <= r.left + r.width && p.y >= r.top && p.y <= r.top + r.height;
+
+/** Keyboard drags aim just inside the dragged item's top-left corner (where its handle is). */
+const keyboardAim = (r: Box): Point => ({ x: r.left + 16, y: r.top + 16 });
+
+/** Where a mouse or touch drag is aimed: the pointer (a wide box's centre can be far from it). */
+function pointerAim(activatorEvent: Event | null, delta: Point): Point | null {
+  const start =
+    activatorEvent && "clientX" in activatorEvent
+      ? (activatorEvent as MouseEvent)
+      : activatorEvent && "touches" in activatorEvent
+        ? (activatorEvent as TouchEvent).touches[0]
+        : undefined;
+  return start ? { x: start.clientX + delta.x, y: start.clientY + delta.y } : null;
+}
+
+/** Whether `aim` is past the middle of `over` (reading order in a grid). */
+function dropsAfter(aim: Point, over: Over, layout: Layout): boolean {
+  const o = over.rect;
+  if (layout === "stack") return aim.y > o.top + o.height / 2;
+  if (aim.y > o.top + o.height) return true;
+  if (aim.y < o.top) return false;
+  return aim.x > o.left + o.width / 2;
+}
+
+/** `ids` with the item at `from` moved to `to`. */
+function moved<T>(ids: readonly T[], from: number, to: number): T[] {
+  const next = [...ids];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
+/** `list` in the order of `order` (ids), anything not in it after. */
+function inOrder<T extends { id: string }>(order: readonly string[] | null, list: readonly T[]) {
+  if (!order) return list;
+  const byId = new Map(list.map((a) => [a.id, a]));
+  return [
+    ...order.flatMap((id) => byId.get(id) ?? []),
+    ...list.filter((a) => !order.includes(a.id)),
+  ];
+}
+
+/** How far the pointer must move after the order changes before it can change again. */
+const MOVE_AGAIN_PX = 16;
+
 const CARD_MIN_REM = 27;
 const GAP_PX = 12;
 
@@ -241,11 +307,18 @@ function useColumns(enabled: boolean) {
   return { ref, columns };
 }
 
+/** Re-measure drop targets while dragging: a card leaving its box changes the layout. */
+const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } };
+
 /**
  * A page's account cards in the owner's order for `tab`, each run of one group's accounts in a
  * box labelled with the group. Drag a box by its label to move the whole group; drag a card by
- * its header to move it (cards in a box stay in it). `accounts` must already be in order; with
- * `grouped` off (another sort) they're shown in that order with no boxes and no dragging.
+ * its header to move it inside its box, or out of the box between other cards and boxes (it keeps
+ * its group and shows in a box of its own there, or joins its group's box when dropped next to
+ * it). A dragged card follows the pointer (`DragOverlay`) while the rest make room for it.
+ * `accounts` must already be in order; with `ownOrder` off (sorted another way) a drag saves the
+ * order shown, with the move, as the page's own order and calls `onUseOwnOrder` (no dragging
+ * without it).
  */
 export function GroupedAccountList<A extends GroupedAccount>({
   accounts,
@@ -254,7 +327,8 @@ export function GroupedAccountList<A extends GroupedAccount>({
   layout,
   label,
   disabled: dragOff = false,
-  grouped = true,
+  ownOrder = true,
+  onUseOwnOrder,
   onProblem,
   renderCard,
 }: {
@@ -262,42 +336,108 @@ export function GroupedAccountList<A extends GroupedAccount>({
   groups: Map<string, GroupInfo>;
   tab: NoteTab;
   /** "grid": cards side by side (battle type pages); "stack": full-width sections (Trade). */
-  layout: "grid" | "stack";
+  layout: Layout;
   /** The list's accessible name. */
   label: string;
   /** No dragging (e.g. while a filter hides some accounts). */
   disabled?: boolean;
-  /** Boxes around groups; off when the page is sorted another way than its own order. */
-  grouped?: boolean;
+  /** Whether `accounts` are in the page's own order (off: sorted another way). */
+  ownOrder?: boolean;
+  /** Switches the page to its own order, after a drag while sorted another way. */
+  onUseOwnOrder?: () => void;
   onProblem: (message: string | null) => void;
   renderCard: (account: A, sortable: CardSortable) => ReactNode;
 }) {
   const [moveAccounts] = useMutation(MoveAccountsMutation);
   // While a move is saving, keep showing the dropped order.
   const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
-  // The container being dragged in: everything outside it is no drop target, so a group can't be
-  // dropped inside another box and a card can't leave its box (by mouse or keyboard).
-  const [activeContainer, setActiveContainer] = useState<string | null>(null);
+  // While dragging: the order with the dragged card or box moved to where it would land.
+  const [dragOrder, setDragOrder] = useState<string[] | null>(null);
+  // What's being dragged: its id, and the accounts that move (one card, or a box's accounts).
+  const [drag, setDrag] = useState<{ id: string; ids: string[] } | null>(null);
   const { ref: listRef, columns } = useColumns(layout === "grid");
 
-  const ordered = useMemo(() => {
-    if (!pendingOrder) return accounts;
-    const byId = new Map(accounts.map((a) => [a.id, a]));
-    const inOrder = pendingOrder.flatMap((id) => byId.get(id) ?? []);
-    return [...inOrder, ...accounts.filter((a) => !pendingOrder.includes(a.id))];
-  }, [accounts, pendingOrder]);
-  // Not grouped: every account is on its own (no boxes), and nothing drags.
-  const disabled = dragOff || !grouped;
-  const known = useMemo(
-    () => (grouped ? new Set(groups.keys()) : new Set<string>()),
-    [groups, grouped],
-  );
+  const settled = useMemo(() => inOrder(pendingOrder, accounts), [accounts, pendingOrder]);
+  const ordered = useMemo(() => inOrder(dragOrder, settled), [settled, dragOrder]);
+  const disabled = dragOff || (!ownOrder && !onUseOwnOrder);
+  const known = useMemo(() => new Set(groups.keys()), [groups]);
   const runs = useMemo(() => groupRuns(ordered, known), [ordered, known]);
+  // The keyboard sensor keeps the getter it started with: let it read the latest layout.
+  const latest = useRef({ runs, drag, ordered });
+  useEffect(() => {
+    latest.current = { runs, drag, ordered };
+  });
+  // Whether the last arrow key moved a card among its box's cards (they slide; the drop puts it
+  // there) rather than changing the order itself.
+  const keyboardInBox = useRef(false);
+  // Where the pointer was when the order last changed. Moving an item re-lays out the list,
+  // which can put the pointer on the other side of an item; without waiting for the pointer to
+  // move on, the item would flip back and forth for ever.
+  const lastMove = useRef<Point | null>(null);
+
+  /**
+   * Arrow keys move the dragged item one place in its list. A card in a box steps among the
+   * box's cards, and past either end of the box out past the next item; a box, a single card or a
+   * card alone in its box steps past the next or previous top-level item (joining that item's
+   * box if it's in the same group). The copy that follows the keys sits on the item passed.
+   */
+  const keyboardCoordinates = useCallback<KeyboardCoordinateGetter>(
+    (event, { context: { active, over, collisionRect, droppableRects }, currentCoordinates }) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.code];
+      if (!step) return undefined;
+      event.preventDefault();
+      const { runs, drag, ordered } = latest.current;
+      if (!active || !collisionRect || !drag) return undefined;
+      const onto = (id: string) => {
+        const rect = droppableRects.get(id);
+        return rect
+          ? {
+              x: currentCoordinates.x + rect.left - collisionRect.left,
+              y: currentCoordinates.y + rect.top - collisionRect.top,
+            }
+          : undefined;
+      };
+      /** The order with the dragged accounts just before or after `anchor` (account ids). */
+      const placed = (anchor: string[]) => {
+        const rest = ordered.map((a) => a.id).filter((x) => !drag.ids.includes(x));
+        const at = step > 0 ? rest.indexOf(anchor[anchor.length - 1]) + 1 : rest.indexOf(anchor[0]);
+        rest.splice(at, 0, ...drag.ids);
+        return rest;
+      };
+      const home = runs.find((r) => r.accounts.some((a) => a.id === drag.ids[0]));
+      if (!home) return undefined;
+
+      if (isCard(active.id) && home.accounts.length > 1) {
+        const cards = home.accounts.map((a) => a.id);
+        const from =
+          keyboardInBox.current && over && cards.includes(String(over.id))
+            ? String(over.id)
+            : String(active.id);
+        const target = cards[cards.indexOf(from) + step];
+        if (target) {
+          keyboardInBox.current = true;
+          return onto(target);
+        }
+        // Out of the box: past the next item (right next to its box, a card would just rejoin it).
+        const past = runs[runs.indexOf(home) + step];
+        if (!past) return undefined;
+        keyboardInBox.current = false;
+        setDragOrder(placed(past.accounts.map((a) => a.id)));
+        return onto(past.id);
+      }
+      const target = runs[runs.indexOf(home) + step];
+      if (!target) return undefined;
+      keyboardInBox.current = false;
+      setDragOrder(placed(target.accounts.map((a) => a.id)));
+      return onto(target.id);
+    },
+    [],
+  );
 
   const sensors = useSensors(
     useSensor(MouseSensor, MOUSE),
     useSensor(TouchSensor, TOUCH),
-    useSensor(KeyboardSensor, KEYBOARD),
+    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
 
   const containerOf = (id: UniqueIdentifier): string | null => {
@@ -305,6 +445,34 @@ export function GroupedAccountList<A extends GroupedAccount>({
     if (runs.some((r) => r.id === key)) return UNITS;
     const run = runs.find((r) => r.kind === "group" && r.accounts.some((a) => a.id === key));
     return run ? run.id : null;
+  };
+
+  /**
+   * What the dragged item can land on: a card inside its box, while it's over that box, lands
+   * among the box's cards; anything else (a card off its box, a single card, a box) lands
+   * before or after one top-level card or box, its own box included (so it can reach the front).
+   */
+  const collisions: CollisionDetection = (args) => {
+    const aim = args.pointerCoordinates ?? keyboardAim(args.collisionRect);
+    const box = containerOf(args.active.id);
+    let targets: Set<string> = new Set(runs.map((r) => r.id));
+    if (box && box !== UNITS) {
+      const rect = args.droppableRects.get(box);
+      if (rect && contains(rect, aim)) {
+        const run = runs.find((run) => run.id === box);
+        targets = new Set(run?.accounts.map((a) => a.id));
+      }
+    }
+    // The target under the pointer, else the one whose centre is nearest it.
+    let best: { id: UniqueIdentifier; distance: number } | null = null;
+    for (const d of args.droppableContainers) {
+      const rect = args.droppableRects.get(d.id);
+      if (!rect || !targets.has(String(d.id))) continue;
+      const c = centre(rect);
+      const distance = contains(rect, aim) ? -1 : Math.hypot(c.x - aim.x, c.y - aim.y);
+      if (!best || distance < best.distance) best = { id: d.id, distance };
+    }
+    return best ? [{ id: best.id, data: { value: best.distance } }] : [];
   };
 
   function save(next: string[], ids: string[]) {
@@ -326,35 +494,74 @@ export function GroupedAccountList<A extends GroupedAccount>({
       .finally(() => setPendingOrder(null));
   }
 
-  function onDragEnd({ active, over }: DragEndEvent) {
-    setActiveContainer(null);
-    if (!over || active.id === over.id) return;
-    const container = containerOf(active.id);
-    if (!container || containerOf(over.id) !== container) return;
+  /** Saves the whole order shown as the page's own order (after a drag in another sort). */
+  function saveAll(next: string[]) {
+    setPendingOrder(next);
+    onProblem(null);
+    onUseOwnOrder?.();
+    moveAccounts({ variables: { ids: next, beforeId: null, afterId: null, tab } })
+      .catch((err: Error) => onProblem(`Couldn't save the order: ${err.message}`))
+      .finally(() => setPendingOrder(null));
+  }
 
-    if (container === UNITS) {
-      const ids = runs.map((r) => r.id);
-      const from = ids.indexOf(String(active.id));
-      const to = ids.indexOf(String(over.id));
-      const nextRuns = [...runs];
-      nextRuns.splice(to, 0, ...nextRuns.splice(from, 1));
-      const moved = runs[from].accounts.map((a) => a.id);
-      save(
-        nextRuns.flatMap((r) => r.accounts.map((a) => a.id)),
-        moved,
-      );
-      return;
+  function onDragStart({ active }: DragStartEvent) {
+    const id = String(active.id);
+    const run = runs.find((r) => r.id === id);
+    setDrag({ id, ids: run ? run.accounts.map((a) => a.id) : [id] });
+    keyboardInBox.current = false;
+    lastMove.current = null;
+  }
+
+  function endDrag() {
+    setDrag(null);
+    setDragOrder(null);
+  }
+
+  /**
+   * Over a top-level card or box: move the dragged card or box right before or after it in the
+   * order shown, so everything else makes room (cards of different widths and boxes of different
+   * sizes don't slide well, so the top level is re-laid out rather than animated).
+   */
+  function onDragOver(event: DragOverEvent | DragMoveEvent) {
+    const { active, over } = event;
+    if (!over || !drag || over.id === active.id || containerOf(over.id) !== UNITS) return;
+    const target = runs.find((r) => r.id === String(over.id));
+    const anchor = target?.accounts.map((a) => a.id).filter((x) => !drag.ids.includes(x)) ?? [];
+    if (anchor.length === 0) return;
+    const current = ordered.map((a) => a.id);
+    const rest = current.filter((x) => !drag.ids.includes(x));
+    // The side of `over` the pointer is on.
+    const aim = pointerAim(event.activatorEvent, event.delta);
+    if (!aim) return; // Keyboard drags change the order as keys are pressed.
+    const last = lastMove.current;
+    if (last && Math.hypot(aim.x - last.x, aim.y - last.y) < MOVE_AGAIN_PX) return;
+    const after = dropsAfter(aim, over, layout);
+    const at = after ? rest.indexOf(anchor[anchor.length - 1]) + 1 : rest.indexOf(anchor[0]);
+    rest.splice(at, 0, ...drag.ids);
+    if (rest.join() === current.join()) return;
+    lastMove.current = aim;
+    setDragOrder(rest);
+  }
+
+  function onDragEnd({ active, over, activatorEvent }: DragEndEvent) {
+    if (!drag) return endDrag();
+    const keyboard = !pointerAim(activatorEvent, { x: 0, y: 0 });
+    const id = String(active.id);
+    let next = runs.flatMap((r) => r.accounts.map((a) => a.id));
+    // A card moved inside its box: the box's cards slid out of its way; put it there.
+    const box = containerOf(id);
+    const slid = !keyboard || keyboardInBox.current;
+    if (slid && over && over.id !== id && box && box !== UNITS && containerOf(over.id) === box) {
+      const run = runs.find((r) => r.id === box)!;
+      const inBox = run.accounts.map((a) => a.id);
+      const sortedBox = moved(inBox, inBox.indexOf(id), inBox.indexOf(String(over.id)));
+      next = runs.flatMap((r) => (r.id === run.id ? sortedBox : r.accounts.map((a) => a.id)));
     }
-    const run = runs.find((r) => r.id === container)!;
-    const ids = run.accounts.map((a) => a.id);
-    const from = ids.indexOf(String(active.id));
-    const to = ids.indexOf(String(over.id));
-    const nextIds = [...ids];
-    nextIds.splice(to, 0, ...nextIds.splice(from, 1));
-    save(
-      runs.flatMap((r) => (r.id === run.id ? nextIds : r.accounts.map((a) => a.id))),
-      [String(active.id)],
-    );
+    const ids = drag.ids;
+    endDrag();
+    if (next.join() === settled.map((a) => a.id).join()) return;
+    if (ownOrder) save(next, ids);
+    else saveAll(next);
   }
 
   // What screen readers hear while reordering, by group and account names.
@@ -384,17 +591,23 @@ export function GroupedAccountList<A extends GroupedAccount>({
   const listClass = layout === "grid" ? "grid items-start gap-3" : "flex flex-col gap-6";
   const listStyle: CSSProperties | undefined =
     layout === "grid" ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined;
+  const draggedCard = drag && isCard(drag.id) ? ordered.find((a) => a.id === drag.id) : undefined;
+  const draggedBox = drag && !isCard(drag.id) ? runs.find((r) => r.id === drag.id) : undefined;
 
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragStart={({ active }: DragStartEvent) => setActiveContainer(containerOf(active.id))}
-      onDragCancel={() => setActiveContainer(null)}
+      collisionDetection={collisions}
+      measuring={MEASURING}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      // Also while moving over the same item: crossing its middle switches before / after it.
+      onDragMove={onDragOver}
+      onDragCancel={endDrag}
       onDragEnd={onDragEnd}
       accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_HELP }}
     >
-      <SortableContext id={UNITS} items={runs.map((r) => r.id)} strategy={strategy}>
+      <SortableContext id={UNITS} items={runs.map((r) => r.id)} strategy={stayPut}>
         <ul ref={listRef} className={listClass} style={listStyle} aria-label={label}>
           {runs.map((run) =>
             run.kind === "single" ? (
@@ -402,7 +615,6 @@ export function GroupedAccountList<A extends GroupedAccount>({
                 key={run.id}
                 account={run.accounts[0]}
                 disabled={disabled}
-                dropDisabled={activeContainer !== null && activeContainer !== UNITS}
                 renderCard={renderCard}
               />
             ) : (
@@ -414,26 +626,60 @@ export function GroupedAccountList<A extends GroupedAccount>({
                 columns={columns}
                 strategy={strategy}
                 disabled={disabled}
-                activeContainer={activeContainer}
                 renderCard={renderCard}
               />
             ),
           )}
         </ul>
       </SortableContext>
+      {/* The dragged card or box follows the pointer as this copy; its place shows faded. */}
+      <DragOverlay>
+        {draggedCard && (
+          <ul aria-hidden className={layout === "grid" ? "grid" : "flex flex-col"}>
+            {renderCard(draggedCard, OVERLAY_SORTABLE)}
+          </ul>
+        )}
+        {draggedBox?.kind === "group" && (
+          <ul aria-hidden className="flex flex-col">
+            <GroupBoxFrame
+              info={groups.get(draggedBox.groupId)!}
+              layout={layout}
+              span={Math.min(draggedBox.accounts.length, columns)}
+              lifted
+            >
+              {draggedBox.accounts.map((account) => (
+                <Fragment key={account.id}>{renderCard(account, STILL_SORTABLE)}</Fragment>
+              ))}
+            </GroupBoxFrame>
+          </ul>
+        )}
+      </DragOverlay>
     </DndContext>
   );
 }
 
+/** No sliding at the top level: the dragged item is moved in the order itself (onDragOver). */
+const stayPut: SortingStrategy = () => null;
+
+const noop = () => {};
+/** The overlay copy of a dragged card: drawn as lifted, not itself draggable. */
+const OVERLAY_SORTABLE: CardSortable = {
+  setNode: noop,
+  style: {},
+  isDragging: true,
+  setHandle: noop,
+  handleProps: {},
+};
+/** A card inside a dragged box's overlay copy. */
+const STILL_SORTABLE: CardSortable = { ...OVERLAY_SORTABLE, isDragging: false };
+
 function SortableCard<A extends GroupedAccount>({
   account,
   disabled,
-  dropDisabled,
   renderCard,
 }: {
   account: A;
   disabled: boolean;
-  dropDisabled: boolean;
   renderCard: (account: A, sortable: CardSortable) => ReactNode;
 }) {
   const {
@@ -446,12 +692,17 @@ function SortableCard<A extends GroupedAccount>({
     isDragging,
   } = useSortable({
     id: account.id,
-    disabled: { draggable: disabled, droppable: disabled || dropDisabled },
+    disabled,
   });
   return renderCard(account, {
     setNode: setNodeRef,
-    style: { transform: CSS.Translate.toString(transform), transition },
-    isDragging,
+    // While dragged, the card here is the faded placeholder; the overlay copy is the lifted one.
+    style: {
+      transform: CSS.Translate.toString(transform),
+      transition,
+      opacity: isDragging ? 0.35 : undefined,
+    },
+    isDragging: false,
     setHandle: setActivatorNodeRef,
     handleProps: {
       ...attributes,
@@ -468,66 +719,106 @@ function GroupBox<A extends GroupedAccount>({
   columns,
   strategy,
   disabled,
-  activeContainer,
   renderCard,
 }: {
   run: Extract<AccountRun<A>, { kind: "group" }>;
   info: GroupInfo;
-  layout: "grid" | "stack";
+  layout: Layout;
   columns: number;
   strategy: typeof rectSortingStrategy;
   disabled: boolean;
-  activeContainer: string | null;
   renderCard: (account: A, sortable: CardSortable) => ReactNode;
 }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useSortable({
     id: run.id,
-    disabled: {
-      draggable: disabled,
-      droppable: disabled || (activeContainer !== null && activeContainer !== UNITS),
-    },
+    disabled,
   });
-  const { group, color } = info;
   const span = Math.min(run.accounts.length, columns);
-  const cardDropDisabled = activeContainer !== null && activeContainer !== run.id;
+  return (
+    <GroupBoxFrame
+      info={info}
+      layout={layout}
+      span={span}
+      setNode={setNodeRef}
+      setHandle={setActivatorNodeRef}
+      handleProps={disabled ? attributes : { ...attributes, ...listeners }}
+      draggable={!disabled}
+      faded={isDragging}
+      gridSpan
+    >
+      <SortableContext id={run.id} items={run.accounts.map((a) => a.id)} strategy={strategy}>
+        {run.accounts.map((account) => (
+          <SortableCard
+            key={account.id}
+            account={account}
+            disabled={disabled}
+            renderCard={renderCard}
+          />
+        ))}
+      </SortableContext>
+    </GroupBoxFrame>
+  );
+}
 
+/** A group's box: its label (the drag handle) and its cards. Also drawn as a dragged copy. */
+function GroupBoxFrame({
+  info,
+  layout,
+  span,
+  setNode,
+  setHandle,
+  handleProps,
+  draggable = true,
+  faded = false,
+  lifted = false,
+  gridSpan = false,
+  children,
+}: {
+  info: GroupInfo;
+  layout: Layout;
+  span: number;
+  setNode?: (node: HTMLElement | null) => void;
+  setHandle?: (node: HTMLElement | null) => void;
+  handleProps?: HTMLAttributes<HTMLElement>;
+  draggable?: boolean;
+  /** The box's place while it's dragged. */
+  faded?: boolean;
+  /** The dragged copy. */
+  lifted?: boolean;
+  /** Spans `span` columns of the page's grid (not in the dragged copy). */
+  gridSpan?: boolean;
+  children: ReactNode;
+}) {
+  const { group, color } = info;
   return (
     <li
-      ref={setNodeRef}
+      ref={setNode}
       aria-label={`${group.name} group`}
       style={{
-        transform: CSS.Translate.toString(transform),
-        transition,
-        gridColumn: layout === "grid" ? `span ${span} / span ${span}` : undefined,
+        gridColumn: layout === "grid" && gridSpan ? `span ${span} / span ${span}` : undefined,
+        opacity: faded ? 0.35 : undefined,
         ...groupBorderVar(color),
       }}
       className={
         "flex flex-col gap-2 rounded-2xl border-2 p-2 " +
-        (color ? `${GROUP_BORDER} ` : "border-border ") +
-        (isDragging ? "relative z-10 shadow-lg" : "")
+        (color
+          ? `${GROUP_BORDER} ${GROUP_TINT} `
+          : "border-border bg-[color-mix(in_oklab,var(--surface)_70%,var(--background))] ") +
+        (lifted ? "shadow-lg" : "")
       }
     >
       <div
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...(disabled ? {} : listeners)}
+        ref={setHandle}
+        {...handleProps}
         aria-label={`Drag the ${group.name} group`}
         style={color ? { background: color.background, color: color.text } : undefined}
         className={
           "flex min-h-9 touch-none flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-1 " +
-          (disabled ? "" : "cursor-grab active:cursor-grabbing ") +
+          (draggable ? "cursor-grab active:cursor-grabbing " : "") +
           (color ? "" : "bg-surface text-foreground border-border border")
         }
       >
-        {!disabled && <GripVertical size={16} aria-hidden className="shrink-0 opacity-80" />}
+        {draggable && <GripVertical size={16} aria-hidden className="shrink-0 opacity-80" />}
         <h2 className="min-w-0 truncate text-sm font-bold">{group.name}</h2>
         {group.favorite && <FavoriteStar />}
         {group.tags.length > 0 && (
@@ -543,27 +834,15 @@ function GroupBox<A extends GroupedAccount>({
           </ul>
         )}
       </div>
-      <SortableContext id={run.id} items={run.accounts.map((a) => a.id)} strategy={strategy}>
-        <ul
-          className={layout === "grid" ? "grid items-start gap-3" : "flex flex-col gap-3"}
-          style={
-            layout === "grid"
-              ? { gridTemplateColumns: `repeat(${span}, minmax(0, 1fr))` }
-              : undefined
-          }
-          aria-label={`${group.name} accounts`}
-        >
-          {run.accounts.map((account) => (
-            <SortableCard
-              key={account.id}
-              account={account}
-              disabled={disabled}
-              dropDisabled={cardDropDisabled}
-              renderCard={renderCard}
-            />
-          ))}
-        </ul>
-      </SortableContext>
+      <ul
+        className={layout === "grid" ? "grid items-start gap-3" : "flex flex-col gap-3"}
+        style={
+          layout === "grid" ? { gridTemplateColumns: `repeat(${span}, minmax(0, 1fr))` } : undefined
+        }
+        aria-label={`${group.name} accounts`}
+      >
+        {children}
+      </ul>
     </li>
   );
 }
