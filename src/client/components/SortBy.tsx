@@ -61,8 +61,10 @@ type PageAccount = Parameters<typeof sortForPage>[0][number] & {
 export type PageSortSettings<T> = {
   /** Kept per device as `celadon.sort.<page>`. */
   page: string;
-  /** The page's own drag order ("Battle Order"), if it has one; it's then the default. */
+  /** The page's own drag order ("Battle Order"), if it has one. */
   ownLabel?: string;
+  /** Whether the page's own order is the default (else Same as General). Default: true. */
+  ownByDefault?: boolean;
   /** The page's own count ("Lucky Friends") and how to work it out. */
   extraLabel: string;
   extraOf: (account: T) => number;
@@ -71,15 +73,15 @@ export type PageSortSettings<T> = {
 
 /**
  * A page's accounts in the order picked in its Sort By control (remembered per device), and the
- * props for that control. Without a saved choice, pages with their own order use it and the rest
- * follow General.
+ * props for that control. Without a saved choice, pages with their own order use it (unless
+ * `ownByDefault` is off) and the rest follow General.
  */
 export function usePageSort<T extends PageAccount>(
   accounts: readonly T[],
-  { page, ownLabel, extraLabel, extraOf, groupInfo }: PageSortSettings<T>,
+  { page, ownLabel, ownByDefault = true, extraLabel, extraOf, groupInfo }: PageSortSettings<T>,
 ) {
   const hasOwn = ownLabel !== undefined;
-  const fallback: PageSort = { key: hasOwn ? "own" : "general", dir: "asc" };
+  const fallback: PageSort = { key: hasOwn && ownByDefault ? "own" : "general", dir: "asc" };
   const [sort, setSort] = useStored<PageSort>(
     `celadon.sort.${page}`,
     (value) => parsePageSort(value, fallback, hasOwn),

@@ -64,3 +64,45 @@ test("mark pairs lucky, see them from both sides, and add a Lucky note", async (
   await feed.getByRole("link", { name: "Lucky Chart" }).click();
   await expect(page).toHaveURL(/\/lucky$/);
 });
+
+test("drag a row to reorder, saved as the Lucky Order", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Phones show one account at a time, with no table to drag.");
+  await page.goto("/signin?next=%2Flucky");
+  await page.getByLabel("Dev Email").fill(`lucky-drag-${Date.now()}@example.test`);
+  await page.getByRole("button", { name: "Sign In (Dev)" }).click();
+  await expect(page.getByText("Add at least two accounts")).toBeVisible();
+  for (const name of ["Ash", "Misty", "Brock"]) {
+    const res = await page.request.post("/api/graphql", {
+      data: {
+        query: `mutation ($name: String!) { createAccount(input: { name: $name }) { id } }`,
+        variables: { name },
+      },
+    });
+    expect(res.ok()).toBe(true);
+  }
+  await page.reload();
+
+  const rowNames = () =>
+    page.getByRole("rowheader").evaluateAll((cells) => cells.map((c) => c.textContent?.trim()));
+  await expect(page.getByLabel("Sort By")).toHaveValue("general");
+  await expect.poll(rowNames).toEqual(["Ash", "Misty", "Brock"]);
+
+  // Pick up Brock with the keyboard, move up twice, drop: the page switches to its own order.
+  const announcement = page.locator("[role=status][aria-live=assertive]");
+  await page.getByRole("button", { name: "Drag Brock" }).focus();
+  await page.keyboard.press("Space");
+  await expect(announcement).toContainText("Brock");
+  await page.keyboard.press("ArrowUp");
+  await expect(announcement).toHaveText("Brock moved to position 2 of 3.");
+  await page.keyboard.press("ArrowUp");
+  await expect(announcement).toHaveText("Brock moved to position 1 of 3.");
+  await page.keyboard.press("Space");
+  await expect(page.getByLabel("Sort By")).toHaveValue("own");
+  await expect.poll(rowNames).toEqual(["Brock", "Ash", "Misty"]);
+
+  // Saved; General's order is unchanged.
+  await page.reload();
+  await expect.poll(rowNames).toEqual(["Brock", "Ash", "Misty"]);
+  await page.getByLabel("Sort By").selectOption("general");
+  await expect.poll(rowNames).toEqual(["Ash", "Misty", "Brock"]);
+});

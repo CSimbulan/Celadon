@@ -19,7 +19,8 @@ import { SetUnownMutation, UnownQuery } from "../operations";
 import { Dialog } from "./Dialog";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
-import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
 
@@ -56,12 +57,22 @@ export function UnownTracker() {
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
-  const { sorted: accounts, sortBy } = usePageSort(me?.accounts ?? NONE, {
+  const { sorted, sort, sortBy } = usePageSort(me?.accounts ?? NONE, {
     page: "unown",
+    ownLabel: "Unown Order",
+    ownByDefault: false,
     extraLabel: "Letters Caught",
     extraOf: lettersCaught,
     groupInfo,
   });
+  const drag = useTableDrag(sorted, {
+    groups: groupInfo,
+    tab: "UNOWN",
+    ownOrder: sort.key === "own",
+    onUseOwnOrder: () => sortBy.onChange({ key: "own", dir: "asc" }),
+    onProblem: setProblem,
+  });
+  const accounts = drag.settled;
   const infoOf = (a: { groupId: string | null }) =>
     a.groupId ? groupInfo.get(a.groupId) : undefined;
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
@@ -202,47 +213,52 @@ export function UnownTracker() {
 
           {/* Wider screens: accounts against letters. */}
           <div className="border-border bg-surface hidden overflow-x-auto rounded-xl border md:block">
-            <table className="border-collapse text-sm">
-              <thead>
-                <tr>
-                  <th className="bg-surface sticky left-0 z-[1]" />
-                  {UNOWN_LETTERS.map((l) => (
-                    <th key={l} scope="col" className="text-muted w-9 py-2 text-xs font-semibold">
-                      {l}
-                    </th>
-                  ))}
-                  <th scope="col" className="text-muted px-3 py-2 text-left text-xs font-semibold">
-                    Missing
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {accounts.map((account) => (
-                  <tr key={account.id} className="border-border border-t">
-                    <th
-                      scope="row"
-                      style={groupStripStyle(infoOf(account))}
-                      className="bg-surface sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap"
-                    >
-                      <span className="flex items-center gap-2">
-                        {teamDot(account)}
-                        <span className="max-w-40 truncate">{account.name}</span>
-                        {infoOf(account) && (
-                          <GroupChip info={infoOf(account)!} className="max-w-28" />
-                        )}
-                        {notesButton(account)}
-                      </span>
-                    </th>
+            <TableDragContext drag={drag}>
+              <table className="border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th className="bg-surface sticky left-0 z-[1]" />
                     {UNOWN_LETTERS.map((l) => (
-                      <td key={l} className="px-0.5 py-1.5 text-center">
-                        {letterButton(account, l, "size-8 text-sm")}
-                      </td>
+                      <th key={l} scope="col" className="text-muted w-9 py-2 text-xs font-semibold">
+                        {l}
+                      </th>
                     ))}
-                    <td className="px-3 tabular-nums">{missingCount(account.unown, view)}</td>
+                    <th
+                      scope="col"
+                      className="text-muted px-3 py-2 text-left text-xs font-semibold"
+                    >
+                      Missing
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <GroupedRows
+                  drag={drag}
+                  colSpan={UNOWN_LETTERS.length + 2}
+                  renderRow={(account, row) => (
+                    <tr ref={row.setNode} style={row.style} className="border-border border-t">
+                      <th
+                        scope="row"
+                        style={groupStripStyle(infoOf(account))}
+                        className={`${row.cellBg} sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap`}
+                      >
+                        <span className="flex items-center gap-2">
+                          {row.grip}
+                          {teamDot(account)}
+                          <span className="max-w-40 truncate">{account.name}</span>
+                          {notesButton(account)}
+                        </span>
+                      </th>
+                      {UNOWN_LETTERS.map((l) => (
+                        <td key={l} className="px-0.5 py-1.5 text-center">
+                          {letterButton(account, l, "size-8 text-sm")}
+                        </td>
+                      ))}
+                      <td className="px-3 tabular-nums">{missingCount(account.unown, view)}</td>
+                    </tr>
+                  )}
+                />
+              </table>
+            </TableDragContext>
           </div>
 
           {/* Phones: one account's letters. */}

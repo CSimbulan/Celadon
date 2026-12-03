@@ -25,7 +25,8 @@ import { RatingLetter } from "./RatingLetter";
 import { toView } from "./OwnedPokemon";
 import { PartyTypeBadge, PokemonAvatar } from "./PokemonBadges";
 import { TeamEmblem } from "./TeamChip";
-import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
 
@@ -346,6 +347,7 @@ export function BattleParties() {
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [onlyNeedsWork, setOnlyNeedsWork] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [view, setView] = useSavedView();
   // The row (account) or column (party type) whose header is hovered, lit up across the grid.
   const [hovered, setHovered] = useState<{ row?: string; col?: PartyType } | null>(null);
@@ -355,13 +357,21 @@ export function BattleParties() {
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
-  const { sorted: accounts, sortBy } = usePageSort(me?.accounts ?? NONE, {
+  const { sorted, sort, sortBy } = usePageSort(me?.accounts ?? NONE, {
     page: "battle",
     ownLabel: "Battle Order",
     extraLabel: "Top-Rated Parties",
     extraOf: topRatedParties,
     groupInfo,
   });
+  const drag = useTableDrag(sorted, {
+    groups: groupInfo,
+    tab: "BATTLE",
+    ownOrder: sort.key === "own",
+    onUseOwnOrder: () => sortBy.onChange({ key: "own", dir: "asc" }),
+    onProblem: setProblem,
+  });
+  const accounts = drag.settled;
   const infoOf = (a: { groupId: string | null }) =>
     a.groupId ? groupInfo.get(a.groupId) : undefined;
   const fitted = useFitIconSize(fitRef, nameColRef, view !== "compact" && accounts.length > 0);
@@ -438,6 +448,7 @@ export function BattleParties() {
       </div>
 
       {error && <Alert tone="error">Couldn&apos;t load the parties: {error.message}</Alert>}
+      {problem && <Alert tone="error">{problem}</Alert>}
 
       {loading && !me ? (
         <div role="status" className="text-muted p-8 text-center text-sm">
@@ -524,121 +535,121 @@ export function BattleParties() {
               className="border-border bg-surface mx-auto w-fit max-w-full overflow-auto rounded-xl border"
               style={{ maxHeight: gridHeight }}
             >
-              <table className="border-collapse text-sm">
-                <thead>
-                  <tr>
-                    <th
-                      ref={nameColRef}
-                      className={`bg-surface sticky top-0 left-0 z-[3] ${CORNER_DIVIDER}`}
-                    />
-                    {PARTY_TYPES.map((type) => (
+              <TableDragContext drag={drag}>
+                <table className="border-collapse text-sm">
+                  <thead>
+                    <tr>
                       <th
-                        key={type}
-                        scope="col"
-                        onMouseEnter={() => setHovered({ col: type })}
-                        onMouseLeave={() => setHovered(null)}
-                        className={`sticky top-0 z-[2] p-0 text-center ${HEADER_DIVIDER} ${hovered?.col === type ? HEADER_HIGHLIGHT : "bg-surface"}`}
-                      >
-                        {columnLink(type)}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {accounts.map((account) => (
-                    <tr key={account.id} className="border-border border-t first:border-t-0">
-                      <th
-                        scope="row"
-                        onMouseEnter={() => setHovered({ row: account.id })}
-                        onMouseLeave={() => setHovered(null)}
-                        style={groupStripStyle(
-                          infoOf(account),
-                          "left",
-                          "inset -1px 0 0 var(--border)",
-                        )}
-                        className={`sticky left-0 z-[1] py-1.5 pr-8 pl-3 text-left font-medium whitespace-nowrap ${NAME_DIVIDER} ${hovered?.row === account.id ? HEADER_HIGHLIGHT : "bg-surface"}`}
-                      >
-                        {view !== "compact" ? (
-                          // The party icons views have tall cells: the notes go under the name.
-                          <span className="flex items-center gap-2">
-                            {teamEmblem(account)}
-                            <span className="flex flex-col items-start">
-                              <AccountName
-                                name={account.name}
-                                max={view === "small" ? 8 : NAME_MAX}
-                              />
-                              {view === "large" && infoOf(account) && (
-                                <GroupChip info={infoOf(account)!} className="max-w-32" />
-                              )}
-                              <span className="-ml-1.5">{notesButton(account)}</span>
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-2">
-                            {teamEmblem(account)}
-                            <AccountName name={account.name} />
-                            {infoOf(account) && (
-                              <GroupChip info={infoOf(account)!} className="max-w-28" />
-                            )}
-                            {notesButton(account)}
-                          </span>
-                        )}
-                      </th>
-                      {PARTY_TYPES.map((type) => {
-                        const party = partyOf(account, type);
-                        const faded = onlyNeedsWork && !needsWork(party.rating);
-                        const empty = party.members.length === 0 && !party.rating;
-                        const letter = party.rating ? (
-                          <RatingLetter
-                            rating={party.rating}
-                            className={
-                              view === "compact"
-                                ? "text-xl"
-                                : iconSize >= 28
-                                  ? "text-xl leading-none"
-                                  : "text-base leading-none"
-                            }
-                          />
-                        ) : (
-                          <span aria-hidden className="leading-none">
-                            –
-                          </span>
-                        );
-                        return (
-                          <td
-                            key={type}
-                            className={`px-px py-1.5 text-center ${hovered?.row === account.id || hovered?.col === type ? "bg-highlight" : ""}`}
-                          >
-                            <button
-                              type="button"
-                              aria-label={partyName(party)}
-                              title={`${partyName(party)}: ${partyDetails(party)}${party.members.length ? `\n${partySummary(party.members)}` : ""}`}
-                              onClick={() => open(party)}
-                              className={`hover:bg-highlight mx-auto rounded-lg border text-sm font-semibold transition-opacity ${
-                                view !== "compact"
-                                  ? "flex flex-col items-center justify-center gap-0.5 px-0.5 py-1"
-                                  : "grid size-10 place-items-center"
-                              } ${ratingBorder(party.rating)} ${faded ? "opacity-25 hover:opacity-100" : ""}`}
-                              style={view !== "compact" ? detailedCellSize(iconSize) : undefined}
-                            >
-                              {empty ? (
-                                <Plus size={14} aria-hidden />
-                              ) : view !== "compact" ? (
-                                <>
-                                  {letter}
-                                  <PartyIcons party={party} size={iconSize} look={iconLook} />
-                                </>
-                              ) : (
-                                letter
-                              )}
-                            </button>
-                          </td>
-                        );
-                      })}
+                        ref={nameColRef}
+                        className={`bg-surface sticky top-0 left-0 z-[3] ${CORNER_DIVIDER}`}
+                      />
+                      {PARTY_TYPES.map((type) => (
+                        <th
+                          key={type}
+                          scope="col"
+                          onMouseEnter={() => setHovered({ col: type })}
+                          onMouseLeave={() => setHovered(null)}
+                          className={`sticky top-0 z-[2] p-0 text-center ${HEADER_DIVIDER} ${hovered?.col === type ? HEADER_HIGHLIGHT : "bg-surface"}`}
+                        >
+                          {columnLink(type)}
+                        </th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <GroupedRows
+                    drag={drag}
+                    colSpan={PARTY_TYPES.length + 1}
+                    renderRow={(account, row) => (
+                      <tr ref={row.setNode} style={row.style} className="border-border border-t">
+                        <th
+                          scope="row"
+                          onMouseEnter={() => setHovered({ row: account.id })}
+                          onMouseLeave={() => setHovered(null)}
+                          style={groupStripStyle(
+                            infoOf(account),
+                            "left",
+                            "inset -1px 0 0 var(--border)",
+                          )}
+                          className={`sticky left-0 z-[1] py-1.5 pr-8 pl-3 text-left font-medium whitespace-nowrap ${NAME_DIVIDER} ${hovered?.row === account.id ? HEADER_HIGHLIGHT : row.cellBg}`}
+                        >
+                          {view !== "compact" ? (
+                            // The party icons views have tall cells: the notes go under the name.
+                            <span className="flex items-center gap-2">
+                              {row.grip}
+                              {teamEmblem(account)}
+                              <span className="flex flex-col items-start">
+                                <AccountName
+                                  name={account.name}
+                                  max={view === "small" ? 8 : NAME_MAX}
+                                />
+                                <span className="-ml-1.5">{notesButton(account)}</span>
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-2">
+                              {row.grip}
+                              {teamEmblem(account)}
+                              <AccountName name={account.name} />
+                              {notesButton(account)}
+                            </span>
+                          )}
+                        </th>
+                        {PARTY_TYPES.map((type) => {
+                          const party = partyOf(account, type);
+                          const faded = onlyNeedsWork && !needsWork(party.rating);
+                          const empty = party.members.length === 0 && !party.rating;
+                          const letter = party.rating ? (
+                            <RatingLetter
+                              rating={party.rating}
+                              className={
+                                view === "compact"
+                                  ? "text-xl"
+                                  : iconSize >= 28
+                                    ? "text-xl leading-none"
+                                    : "text-base leading-none"
+                              }
+                            />
+                          ) : (
+                            <span aria-hidden className="leading-none">
+                              –
+                            </span>
+                          );
+                          return (
+                            <td
+                              key={type}
+                              className={`px-px py-1.5 text-center ${hovered?.row === account.id || hovered?.col === type ? "bg-highlight" : ""}`}
+                            >
+                              <button
+                                type="button"
+                                aria-label={partyName(party)}
+                                title={`${partyName(party)}: ${partyDetails(party)}${party.members.length ? `\n${partySummary(party.members)}` : ""}`}
+                                onClick={() => open(party)}
+                                className={`hover:bg-highlight mx-auto rounded-lg border text-sm font-semibold transition-opacity ${
+                                  view !== "compact"
+                                    ? "flex flex-col items-center justify-center gap-0.5 px-0.5 py-1"
+                                    : "grid size-10 place-items-center"
+                                } ${ratingBorder(party.rating)} ${faded ? "opacity-25 hover:opacity-100" : ""}`}
+                                style={view !== "compact" ? detailedCellSize(iconSize) : undefined}
+                              >
+                                {empty ? (
+                                  <Plus size={14} aria-hidden />
+                                ) : view !== "compact" ? (
+                                  <>
+                                    {letter}
+                                    <PartyIcons party={party} size={iconSize} look={iconLook} />
+                                  </>
+                                ) : (
+                                  letter
+                                )}
+                              </button>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    )}
+                  />
+                </table>
+              </TableDragContext>
             </div>
           </div>
 

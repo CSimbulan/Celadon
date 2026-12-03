@@ -7,7 +7,8 @@ import { useState } from "react";
 import { LuckyChartQuery, SetLuckyMutation } from "../operations";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
-import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
 
@@ -38,12 +39,22 @@ export function LuckyChart() {
   const isLucky = (a: string, b: string) => lucky.has(pairKey(a, b));
   const countFor = (id: string) =>
     (me?.accounts ?? []).filter((o) => o.id !== id && isLucky(id, o.id)).length;
-  const { sorted: accounts, sortBy } = usePageSort(me?.accounts ?? NONE, {
+  const { sorted, sort, sortBy } = usePageSort(me?.accounts ?? NONE, {
     page: "lucky",
+    ownLabel: "Lucky Order",
+    ownByDefault: false,
     extraLabel: "Lucky Friends",
     extraOf: (a) => countFor(a.id),
     groupInfo,
   });
+  const drag = useTableDrag(sorted, {
+    groups: groupInfo,
+    tab: "LUCKY",
+    ownOrder: sort.key === "own",
+    onUseOwnOrder: () => sortBy.onChange({ key: "own", dir: "asc" }),
+    onProblem: setProblem,
+  });
+  const accounts = drag.settled;
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
@@ -152,62 +163,73 @@ export function LuckyChart() {
 
           {/* Wider screens: every account against every other. */}
           <div className="border-border bg-surface hidden overflow-x-auto rounded-xl border md:block">
-            <table className="border-collapse text-sm">
-              <thead>
-                <tr>
-                  <th className="bg-surface sticky left-0 z-[1]" />
-                  {accounts.map((col) => (
-                    <th
-                      key={col.id}
-                      scope="col"
-                      className="text-muted max-w-24 px-1 py-2 text-xs font-semibold"
-                      style={groupStripStyle(infoOf(col), "top")}
-                      title={infoOf(col) ? `${col.name} (${infoOf(col)!.group.name})` : col.name}
-                    >
-                      <span className="block truncate">{col.name}</span>
-                    </th>
-                  ))}
-                  <th scope="col" className="text-muted px-3 py-2 text-left text-xs font-semibold">
-                    Lucky
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {accounts.map((row) => (
-                  <tr key={row.id} className="border-border border-t">
-                    <th
-                      scope="row"
-                      style={groupStripStyle(infoOf(row))}
-                      className="bg-surface sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap"
-                    >
-                      <span className="flex items-center gap-2">
-                        <TeamEmblem team={row.team} />
-                        <span className="max-w-40 truncate">{row.name}</span>
-                        {infoOf(row) && <GroupChip info={infoOf(row)!} className="max-w-28" />}
-                        {notesButton({ account: row })}
-                      </span>
-                    </th>
+            <TableDragContext drag={drag}>
+              <table className="border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th className="bg-surface sticky left-0 z-[1]" />
                     {accounts.map((col) => (
-                      <td key={col.id} className="px-1 py-1.5 text-center">
-                        {col.id === row.id ? (
-                          <span aria-hidden className="text-muted">
-                            —
-                          </span>
-                        ) : (
-                          toggleButton({
-                            a: row,
-                            b: col,
-                            className:
-                              "grid size-9 place-items-center rounded-lg border transition-colors",
-                          })
-                        )}
-                      </td>
+                      <th
+                        key={col.id}
+                        scope="col"
+                        className="text-muted max-w-24 px-1 py-2 text-xs font-semibold"
+                        style={groupStripStyle(infoOf(col), "top")}
+                        title={infoOf(col) ? `${col.name} (${infoOf(col)!.group.name})` : col.name}
+                      >
+                        <span className="block truncate">{col.name}</span>
+                      </th>
                     ))}
-                    <td className="px-3 text-left tabular-nums">{countFor(row.id)}</td>
+                    <th
+                      scope="col"
+                      className="text-muted px-3 py-2 text-left text-xs font-semibold"
+                    >
+                      Lucky
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <GroupedRows
+                  drag={drag}
+                  colSpan={accounts.length + 2}
+                  renderRow={(row, sortable) => (
+                    <tr
+                      ref={sortable.setNode}
+                      style={sortable.style}
+                      className="border-border border-t"
+                    >
+                      <th
+                        scope="row"
+                        style={groupStripStyle(infoOf(row))}
+                        className={`${sortable.cellBg} sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap`}
+                      >
+                        <span className="flex items-center gap-2">
+                          {sortable.grip}
+                          <TeamEmblem team={row.team} />
+                          <span className="max-w-40 truncate">{row.name}</span>
+                          {notesButton({ account: row })}
+                        </span>
+                      </th>
+                      {accounts.map((col) => (
+                        <td key={col.id} className="px-1 py-1.5 text-center">
+                          {col.id === row.id ? (
+                            <span aria-hidden className="text-muted">
+                              —
+                            </span>
+                          ) : (
+                            toggleButton({
+                              a: row,
+                              b: col,
+                              className:
+                                "grid size-9 place-items-center rounded-lg border transition-colors",
+                            })
+                          )}
+                        </td>
+                      ))}
+                      <td className="px-3 text-left tabular-nums">{countFor(row.id)}</td>
+                    </tr>
+                  )}
+                />
+              </table>
+            </TableDragContext>
           </div>
 
           {/* Phones: one account's friends at a time. */}

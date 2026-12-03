@@ -81,11 +81,22 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 
 - Account order: fractional `position` keys (`src/lib/position.ts`, from Maple Flow); `moveAccount`
   takes neighbour ids. Column sorts are `src/lib/account-sort.ts`, remembered per device in
-  localStorage (`celadon.accountSort`). Rows drag only by their grip, and only in Your Order.
+  localStorage (`celadon.accountSort`). Rows drag only by their grip.
+- Tables (General, Battle Parties, Lucky Chart, Unown) box groups and drag like the card pages:
+  both use `useGroupedDrag` and `GroupedDragContext` (`Groups.tsx`), so every fix there applies to
+  both. `DraggableRows.tsx` draws a table's runs, one `<tbody>` each: a group's box (2px border in
+  its color, a tint, a label row that drags the whole group, its accounts' rows sliding inside) or
+  a single account. `TableDragContext` wraps the whole `<table>` (dnd-kit adds hidden `<div>`s).
+  The lifted copy is a compact name card (or the group's label and names), kept inside the table's
+  scrolling box (`keepInView`); a whole row wouldn't line up outside the table. Sticky cells take
+  `row.cellBg` so they match the box. A drag while sorted another way saves the order shown as the
+  tab's own order and switches to it (Your Order on General). Medals has accounts as columns, so it
+  has no row dragging.
 - Every other page has a Sort By dropdown (`SortBy.tsx`, `usePageSort`, `sortForPage`),
   remembered per device as `celadon.sort.<page>`: Same as General (follows General's current
   sort, the default for Lucky, Unown and Medals), the page's own drag order (Battle Order / Trade
-  Order, the default where it exists), Name, Team, Group, Level and one page count (Lucky
+  Order, the default there; Lucky Order / Unown Order, `ownByDefault: false`), Name, Team, Group,
+  Level and one page count (Lucky
   Friends, Letters Caught, Platinum Medals, Top-Rated Parties, Party Rank, Pokémon Count). Page
   queries take `...SortFields` (General's fields and `generalPosition`). Card pages box each run
   of one group's accounts in every sort; dragging while sorted another way than the page's own

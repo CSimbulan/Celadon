@@ -67,7 +67,6 @@ export function GeneralTab() {
         </div>
       ) : me ? (
         <AccountsTable
-          meId={me.id}
           accounts={accounts}
           groups={me.groups}
           groupInfo={groupInfo}

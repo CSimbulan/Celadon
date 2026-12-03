@@ -1,34 +1,8 @@
 "use client";
 
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-  type Announcements,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { useMutation } from "@apollo/client/react";
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  Copy,
-  EllipsisVertical,
-  GripVertical,
-  StickyNote,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Copy, EllipsisVertical, StickyNote } from "lucide-react";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { AccountFieldsFragment, NoteFieldsFragment } from "@/gql/graphql";
 import {
@@ -45,8 +19,9 @@ import {
   type AccountPatch,
 } from "@/lib/accounts";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
-import { DeleteAccountMutation, MoveAccountMutation, UpdateAccountMutation } from "../operations";
+import { DeleteAccountMutation, UpdateAccountMutation } from "../operations";
 import { ConfirmDelete } from "./Dialog";
+import { GroupedRows, TableDragContext, useTableDrag, type RowSortable } from "./DraggableRows";
 import { EditableCell } from "./EditableCell";
 import { GroupSelect, NewGroupDialog } from "./GroupDialogs";
 import { groupStripStyle, type Group, type GroupInfo } from "./Groups";
@@ -57,17 +32,6 @@ import { Alert } from "./ui";
 export type DashboardAccount = AccountFieldsFragment & {
   notes: NoteFieldsFragment[];
   position: string;
-};
-
-// Sensor options at module level, so they aren't new objects on every render.
-const MOUSE = { activationConstraint: { distance: 4 } };
-// On touch, dragging starts after a short press so swipes still scroll the page.
-const TOUCH = { activationConstraint: { delay: 200, tolerance: 6 } };
-const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates };
-const SCREEN_READER_HELP = {
-  draggable:
-    "To reorder, press Space to pick up the account, use the up and down arrow keys to move it, " +
-    "then Space again to drop it, or Escape to cancel.",
 };
 
 type Column = {
@@ -110,16 +74,15 @@ const COLUMNS: Column[] = [
 
 /**
  * The General tab's table of accounts. Every cell edits in place, like a spreadsheet. Column
- * headers sort; in Your Order, rows drag by their grip to reorder.
+ * headers sort; rows drag by their grip to reorder (while sorted by a column, a drag saves the
+ * order shown, with the move, as Your Order and switches to it).
  */
 export function AccountsTable({
-  meId,
   accounts,
   groups,
   groupInfo,
   onOpenNotes,
 }: {
-  meId: string;
   accounts: DashboardAccount[];
   groups: readonly Group[];
   groupInfo: Map<string, GroupInfo>;
@@ -127,33 +90,28 @@ export function AccountsTable({
 }) {
   const [sort, setSort] = useGeneralSort();
   const [update] = useMutation(UpdateAccountMutation);
-  const [move] = useMutation(MoveAccountMutation);
   const [remove, { loading: deleting }] = useMutation(DeleteAccountMutation);
   const [problem, setProblem] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<DashboardAccount | null>(null);
   const [newGroupFor, setNewGroupFor] = useState<DashboardAccount | null>(null);
-  // While a move is saving, keep showing the dropped order.
-  const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
 
   const custom = sort.key === "custom";
-  const rows = useMemo(() => {
-    if (!custom) {
-      return sortAccounts(accounts, sort, {
-        groupNameOf: (a) => (a.groupId ? (groupInfo.get(a.groupId)?.group.name ?? null) : null),
-      });
-    }
-    if (!pendingOrder) return accounts;
-    const byId = new Map(accounts.map((a) => [a.id, a]));
-    const ordered = pendingOrder.flatMap((id) => byId.get(id) ?? []);
-    // Accounts added meanwhile go at the end.
-    return [...ordered, ...accounts.filter((a) => !pendingOrder.includes(a.id))];
-  }, [accounts, sort, custom, pendingOrder, groupInfo]);
-
-  const sensors = useSensors(
-    useSensor(MouseSensor, MOUSE),
-    useSensor(TouchSensor, TOUCH),
-    useSensor(KeyboardSensor, KEYBOARD),
+  const sorted = useMemo(
+    () =>
+      custom
+        ? accounts
+        : sortAccounts(accounts, sort, {
+            groupNameOf: (a) => (a.groupId ? (groupInfo.get(a.groupId)?.group.name ?? null) : null),
+          }),
+    [accounts, sort, custom, groupInfo],
   );
+  const drag = useTableDrag(sorted, {
+    groups: groupInfo,
+    tab: "GENERAL",
+    ownOrder: custom,
+    onUseOwnOrder: () => setSort(DEFAULT_SORT),
+    onProblem: setProblem,
+  });
 
   function save(account: DashboardAccount, patch: AccountPatch) {
     setProblem(null);
@@ -165,49 +123,6 @@ export function AccountsTable({
       },
     }).catch((err: Error) => setProblem(`Couldn't save ${account.name}: ${err.message}`));
   }
-
-  function onDragEnd({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
-    const ids = rows.map((r) => r.id);
-    const from = ids.indexOf(String(active.id));
-    const to = ids.indexOf(String(over.id));
-    const next = [...ids];
-    next.splice(to, 0, ...next.splice(from, 1));
-    const index = next.indexOf(String(active.id));
-    setPendingOrder(next);
-    setProblem(null);
-    const byId = new Map(accounts.map((a) => [a.id, a]));
-    move({
-      variables: {
-        id: String(active.id),
-        beforeId: next[index - 1] ?? null,
-        afterId: next[index + 1] ?? null,
-        tab: "GENERAL",
-      },
-      optimisticResponse: {
-        moveAccount: {
-          __typename: "User",
-          id: meId,
-          accounts: next.map((id) => ({ ...stripNotes(byId.get(id)!), __typename: "GoAccount" })),
-        },
-      },
-    })
-      .catch((err: Error) => setProblem(`Couldn't move the account: ${err.message}`))
-      .finally(() => setPendingOrder(null));
-  }
-
-  // What screen readers hear while reordering, by account name and position.
-  const nameOf = (id: string | number) => rows.find((r) => r.id === id)?.name ?? "Account";
-  const place = (id: string | number) =>
-    `position ${rows.findIndex((r) => r.id === id) + 1} of ${rows.length}`;
-  const announcements: Announcements = {
-    onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
-    onDragOver: ({ active, over }) =>
-      over ? `${nameOf(active.id)} moved to ${place(over.id)}.` : undefined,
-    onDragEnd: ({ active, over }) =>
-      over ? `Dropped ${nameOf(active.id)} at ${place(over.id)}.` : `Dropped ${nameOf(active.id)}.`,
-    onDragCancel: ({ active }) => `Moving ${nameOf(active.id)} was cancelled.`,
-  };
 
   function headerClick(key: AccountSortKey) {
     if (sort.key === key) setSort({ key, dir: sort.dir === "asc" ? "desc" : "asc" });
@@ -233,23 +148,18 @@ export function AccountsTable({
         <span className="text-muted">
           {custom
             ? "Drag a row by its grip to reorder. Click a column heading to sort."
-            : "Sorted by a column. Choose Your Order to drag rows."}
+            : "Sorted by a column. Dragging a row saves this order as Your Order."}
         </span>
       </div>
 
       {problem && <Alert tone="error">{problem}</Alert>}
 
       <div className="border-border bg-surface overflow-x-auto rounded-xl border">
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={onDragEnd}
-          accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_HELP }}
-        >
+        <TableDragContext drag={drag}>
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-border text-muted border-b text-left text-xs">
-                {custom && <th className="w-8" aria-label="Reorder" />}
+                <th className="w-8" aria-label="Reorder" />
                 {COLUMNS.map((col, i) => (
                   <th
                     key={col.key}
@@ -285,26 +195,25 @@ export function AccountsTable({
                 <th className="w-10" aria-label="Actions" />
               </tr>
             </thead>
-            <SortableContext items={rows.map((r) => r.id)} strategy={verticalListSortingStrategy}>
-              <tbody>
-                {rows.map((account) => (
-                  <AccountRow
-                    key={account.id}
-                    account={account}
-                    draggable={custom}
-                    groups={groups}
-                    groupInfo={account.groupId ? groupInfo.get(account.groupId) : undefined}
-                    onNewGroup={() => setNewGroupFor(account)}
-                    onProblem={setProblem}
-                    onSave={(patch) => save(account, patch)}
-                    onOpenNotes={() => onOpenNotes(account)}
-                    onDelete={() => setToDelete(account)}
-                  />
-                ))}
-              </tbody>
-            </SortableContext>
+            <GroupedRows
+              drag={drag}
+              colSpan={COLUMNS.length + 3}
+              renderRow={(account, row) => (
+                <AccountRow
+                  account={account}
+                  row={row}
+                  groups={groups}
+                  groupInfo={account.groupId ? groupInfo.get(account.groupId) : undefined}
+                  onNewGroup={() => setNewGroupFor(account)}
+                  onProblem={setProblem}
+                  onSave={(patch) => save(account, patch)}
+                  onOpenNotes={() => onOpenNotes(account)}
+                  onDelete={() => setToDelete(account)}
+                />
+              )}
+            />
           </table>
-        </DndContext>
+        </TableDragContext>
       </div>
 
       <ConfirmDelete
@@ -368,7 +277,7 @@ function SortButton({
 
 function AccountRow({
   account,
-  draggable,
+  row: { setNode, style, grip, cellBg },
   groups,
   groupInfo,
   onNewGroup,
@@ -378,7 +287,7 @@ function AccountRow({
   onDelete,
 }: {
   account: DashboardAccount;
-  draggable: boolean;
+  row: RowSortable;
   groups: readonly Group[];
   groupInfo: GroupInfo | undefined;
   onNewGroup: () => void;
@@ -387,15 +296,6 @@ function AccountRow({
   onOpenNotes: () => void;
   onDelete: () => void;
 }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: account.id, disabled: !draggable });
   const name = account.name;
   const openNotes = account.notes.filter((n) => n.tab === "GENERAL" && !n.done).length;
 
@@ -413,28 +313,8 @@ function AccountRow({
   );
 
   return (
-    <tr
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={
-        "border-border border-b last:border-b-0 " +
-        (isDragging ? "bg-surface relative z-10 shadow-lg" : "")
-      }
-    >
-      {draggable && (
-        <td className="pl-2">
-          <button
-            type="button"
-            ref={setActivatorNodeRef}
-            {...attributes}
-            {...listeners}
-            aria-label={`Drag ${name}`}
-            className="text-muted hover:text-foreground grid size-7 cursor-grab touch-none place-items-center rounded active:cursor-grabbing"
-          >
-            <GripVertical size={16} aria-hidden />
-          </button>
-        </td>
-      )}
+    <tr ref={setNode} style={style} className="border-border border-t">
+      <td className="pl-2">{grip}</td>
       {cell(
         <EditableCell
           label={`Name for ${name}`}
@@ -444,7 +324,7 @@ function AccountRow({
           maxLength={NAME_MAX}
           display={<span className="font-medium">{account.name}</span>}
         />,
-        "bg-surface sticky left-0 z-[1]",
+        `${cellBg} sticky left-0 z-[1]`,
         groupStripStyle(groupInfo),
       )}
       {cell(<TeamSelect name={name} team={account.team} onChange={(team) => onSave({ team })} />)}

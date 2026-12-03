@@ -100,18 +100,6 @@ export const UpdateAccountMutation = graphql(`
   }
 `);
 
-export const MoveAccountMutation = graphql(`
-  mutation MoveAccount($id: ID!, $beforeId: ID, $afterId: ID, $tab: NoteTab) {
-    moveAccount(id: $id, beforeId: $beforeId, afterId: $afterId, tab: $tab) {
-      id
-      accounts {
-        ...AccountFields
-        position(tab: $tab)
-      }
-    }
-  }
-`);
-
 export const MoveAccountsMutation = graphql(`
   mutation MoveAccounts($ids: [ID!]!, $beforeId: ID, $afterId: ID, $tab: NoteTab) {
     moveAccounts(ids: $ids, beforeId: $beforeId, afterId: $afterId, tab: $tab) {
@@ -299,6 +287,7 @@ export const LuckyChartQuery = graphql(`
         name
         team
         groupId
+        position(tab: LUCKY)
         notes {
           ...NoteFields
         }
@@ -505,6 +494,7 @@ export const UnownQuery = graphql(`
         name
         team
         groupId
+        position(tab: UNOWN)
         notes {
           ...NoteFields
         }

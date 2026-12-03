@@ -90,3 +90,68 @@ test("group accounts, see and move them as a box, favorite and filter", async ({
   await page.getByLabel("Group Tag").selectOption("Raids");
   await expect(box).toBeVisible();
 });
+
+/** The General table's boxes and single accounts, in order ("Raid Team group" or a name). */
+const tableUnits = (page: Page) =>
+  page
+    .locator("table > tbody")
+    .evaluateAll((bodies) =>
+      bodies.map(
+        (b) =>
+          b.getAttribute("aria-label") ??
+          b.querySelector("[aria-label^='Drag ']")?.getAttribute("aria-label")?.slice(5) ??
+          "",
+      ),
+    );
+
+test("tables box a group's rows and move the group as one item", async ({ page }, testInfo) => {
+  await signIn(page, testInfo.project.name);
+  const gql = async (query: string, variables: Record<string, unknown> = {}) => {
+    const res = await page.request.post("/api/graphql", { data: { query, variables } });
+    expect(res.ok()).toBe(true);
+    return (await res.json()).data;
+  };
+  const ids: Record<string, string> = {};
+  for (const name of ["Ash", "Misty", "Brock"]) {
+    const data = await gql(
+      `mutation ($name: String!) { createAccount(input: { name: $name }) { accounts { id name } } }`,
+      { name },
+    );
+    for (const a of data.createAccount.accounts) ids[a.name] = a.id;
+  }
+  const { createGroup } = await gql(
+    `mutation { createGroup(input: { name: "Raid Team" }) { groups { id name } } }`,
+  );
+  const groupId = createGroup.groups[0].id;
+  for (const name of ["Ash", "Brock"]) {
+    await gql(`mutation ($a: ID!, $g: ID) { setAccountGroup(accountId: $a, groupId: $g) { id } }`, {
+      a: ids[name],
+      g: groupId,
+    });
+  }
+  await page.reload();
+
+  // Ash's box, Misty, then Brock's own box (he's not next to Ash).
+  await expect
+    .poll(() => tableUnits(page))
+    .toEqual(["Raid Team group", "Misty", "Raid Team group"]);
+
+  // Brock moved up next to Ash joins Ash's box.
+  const announcement = page.locator("[role=status][aria-live=assertive]");
+  await page.getByRole("button", { name: "Drag Brock" }).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowUp");
+  await expect(announcement).toContainText("Brock moved to position");
+  await page.keyboard.press("Space");
+  await expect.poll(() => tableUnits(page)).toEqual(["Raid Team group", "Misty"]);
+
+  // The whole group is one item: one step down puts it after Misty, and saves.
+  await page.getByRole("button", { name: "Drag the Raid Team group" }).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await expect(announcement).toHaveText("the Raid Team group moved to position 2 of 2.");
+  await page.keyboard.press("Space");
+  await expect.poll(() => tableUnits(page)).toEqual(["Misty", "Raid Team group"]);
+  await page.reload();
+  await expect.poll(() => tableUnits(page)).toEqual(["Misty", "Raid Team group"]);
+});

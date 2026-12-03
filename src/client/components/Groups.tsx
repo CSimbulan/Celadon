@@ -1,6 +1,7 @@
 "use client";
 
 // Account groups on the dashboard: the group chip shown by account names, the filters, and
+// the grouped drag (useGroupedDrag, shared with the tables in DraggableRows.tsx), and
 // GroupedAccountList, which draws a page's account cards with each run of one group's accounts
 // inside a labelled box, and lets the owner drag whole groups (by the box's label) or cards.
 
@@ -21,6 +22,8 @@ import {
   type DragOverEvent,
   type Over,
   type DragStartEvent,
+  type DndContextProps,
+  type Modifier,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
 import {
@@ -108,7 +111,10 @@ export const GROUP_BORDER =
   "border-[var(--group-color)] dark:border-[color-mix(in_oklab,var(--group-color),white_45%)]";
 
 /** A light wash of the group's color behind its box (opaque, so the dragged copy is too). */
-const GROUP_TINT = "bg-[color-mix(in_oklab,var(--group-color)_28%,var(--background))]";
+export const GROUP_TINT = "bg-[color-mix(in_oklab,var(--group-color)_28%,var(--background))]";
+
+/** The background of a box for a group with no color of its own. */
+export const NEUTRAL_TINT = "bg-[color-mix(in_oklab,var(--surface)_70%,var(--background))]";
 
 export function groupBorderVar(color: GroupColorInfo | null | undefined): CSSProperties {
   return color ? ({ "--group-color": color.background } as CSSProperties) : {};
@@ -229,10 +235,10 @@ const SCREEN_READER_HELP = {
 };
 
 const UNITS = "units";
-type Layout = "grid" | "stack";
+export type Layout = "grid" | "stack";
 
 /** Group boxes have ids "run:<first account id>"; anything else is an account card. */
-const isCard = (id: UniqueIdentifier) => !String(id).startsWith("run:");
+export const isCard = (id: UniqueIdentifier) => !String(id).startsWith("run:");
 
 type Point = { x: number; y: number };
 type Box = { left: number; top: number; width: number; height: number };
@@ -310,35 +316,13 @@ function useColumns(enabled: boolean) {
 /** Re-measure drop targets while dragging: a card leaving its box changes the layout. */
 const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } };
 
-/**
- * A page's account cards in the owner's order for `tab`, each run of one group's accounts in a
- * box labelled with the group. Drag a box by its label to move the whole group; drag a card by
- * its header to move it inside its box, or out of the box between other cards and boxes (it keeps
- * its group and shows in a box of its own there, or joins its group's box when dropped next to
- * it). A dragged card follows the pointer (`DragOverlay`) while the rest make room for it.
- * `accounts` must already be in order; with `ownOrder` off (sorted another way) a drag saves the
- * order shown, with the move, as the page's own order and calls `onUseOwnOrder` (no dragging
- * without it).
- */
-export function GroupedAccountList<A extends GroupedAccount>({
-  accounts,
-  groups,
-  tab,
-  layout,
-  label,
-  disabled: dragOff = false,
-  ownOrder = true,
-  onUseOwnOrder,
-  onProblem,
-  renderCard,
-}: {
+/** What `useGroupedDrag` needs: the accounts in the order shown, and where a drop saves. */
+export type GroupedDragOptions<A> = {
   accounts: readonly A[];
   groups: Map<string, GroupInfo>;
   tab: NoteTab;
-  /** "grid": cards side by side (battle type pages); "stack": full-width sections (Trade). */
+  /** "grid": items side by side (battle type pages); "stack": one above another (Trade, tables). */
   layout: Layout;
-  /** The list's accessible name. */
-  label: string;
   /** No dragging (e.g. while a filter hides some accounts). */
   disabled?: boolean;
   /** Whether `accounts` are in the page's own order (off: sorted another way). */
@@ -346,8 +330,46 @@ export function GroupedAccountList<A extends GroupedAccount>({
   /** Switches the page to its own order, after a drag while sorted another way. */
   onUseOwnOrder?: () => void;
   onProblem: (message: string | null) => void;
-  renderCard: (account: A, sortable: CardSortable) => ReactNode;
-}) {
+};
+
+/** A run that is a group's box. */
+export type GroupRun<A> = Extract<AccountRun<A>, { kind: "group" }>;
+
+/** The state of a grouped drag, for `GroupedDragContext` and whatever draws the runs. */
+export type GroupedDrag<A> = {
+  /** The accounts as shown (live while dragging), split into group boxes and single accounts. */
+  runs: AccountRun<A>[];
+  /** The accounts in the order shown when nothing is dragged (the dropped order while saving). */
+  settled: readonly A[];
+  disabled: boolean;
+  groups: Map<string, GroupInfo>;
+  /** The account or the group box being dragged. */
+  draggedCard: A | undefined;
+  draggedBox: GroupRun<A> | undefined;
+  context: Omit<DndContextProps, "children">;
+};
+
+/**
+ * Dragging a page's accounts, each run of one group's accounts in a box labelled with the group
+ * (`groupRuns`). Drag a box by its label to move the whole group (one item in the list); drag an
+ * account by its handle to move it inside its box, or out of the box between other accounts and
+ * boxes (it keeps its group and shows in a box of its own there, or joins its group's box when
+ * dropped next to it). Top-level moves re-lay the order out live as the pointer moves; accounts
+ * inside a box slide. `accounts` must already be in order; with `ownOrder` off (sorted another
+ * way) a drop saves the order shown, with the move, as the page's own order and calls
+ * `onUseOwnOrder` (no dragging without it). Card lists (`GroupedAccountList`) and tables
+ * (`DraggableRows.tsx`) both use this, so they behave the same.
+ */
+export function useGroupedDrag<A extends GroupedAccount>({
+  accounts,
+  groups,
+  tab,
+  layout,
+  disabled: dragOff = false,
+  ownOrder = true,
+  onUseOwnOrder,
+  onProblem,
+}: GroupedDragOptions<A>): GroupedDrag<A> {
   const [moveAccounts] = useMutation(MoveAccountsMutation);
   // While a move is saving, keep showing the dropped order.
   const [pendingOrder, setPendingOrder] = useState<string[] | null>(null);
@@ -355,7 +377,6 @@ export function GroupedAccountList<A extends GroupedAccount>({
   const [dragOrder, setDragOrder] = useState<string[] | null>(null);
   // What's being dragged: its id, and the accounts that move (one card, or a box's accounts).
   const [drag, setDrag] = useState<{ id: string; ids: string[] } | null>(null);
-  const { ref: listRef, columns } = useColumns(layout === "grid");
 
   const settled = useMemo(() => inOrder(pendingOrder, accounts), [accounts, pendingOrder]);
   const ordered = useMemo(() => inOrder(dragOrder, settled), [settled, dragOrder]);
@@ -613,74 +634,130 @@ export function GroupedAccountList<A extends GroupedAccount>({
     onDragCancel: ({ active }) => `Moving ${nameOf(active.id)} was cancelled.`,
   };
 
+  const draggedCard = drag && isCard(drag.id) ? ordered.find((a) => a.id === drag.id) : undefined;
+  const draggedBox = drag && !isCard(drag.id) ? runs.find((r) => r.id === drag.id) : undefined;
+
+  return {
+    runs,
+    settled,
+    disabled,
+    groups,
+    draggedCard,
+    draggedBox: draggedBox?.kind === "group" ? draggedBox : undefined,
+    context: {
+      sensors,
+      collisionDetection: collisions,
+      measuring: MEASURING,
+      onDragStart,
+      onDragOver,
+      // Also while moving over the same item: crossing its middle switches before / after it.
+      onDragMove: onDragOver,
+      onDragCancel: endDrag,
+      onDragEnd,
+      accessibility: { announcements, screenReaderInstructions: SCREEN_READER_HELP },
+    },
+  };
+}
+
+/**
+ * The drag context for `drag`'s runs: wrap everything that draws them (a whole `<table>`, as
+ * dnd-kit adds hidden `<div>`s). `overlay` is the lifted copy that follows the pointer.
+ */
+export function GroupedDragContext<A>({
+  drag,
+  overlay,
+  overlayModifiers,
+  children,
+}: {
+  drag: GroupedDrag<A>;
+  overlay: ReactNode;
+  overlayModifiers?: Modifier[];
+  children: ReactNode;
+}) {
+  return (
+    <DndContext {...drag.context}>
+      <SortableContext id={UNITS} items={drag.runs.map((r) => r.id)} strategy={stayPut}>
+        {children}
+      </SortableContext>
+      {/* The dragged item follows the pointer as this copy; its place shows faded. */}
+      <DragOverlay modifiers={overlayModifiers}>{overlay}</DragOverlay>
+    </DndContext>
+  );
+}
+
+/**
+ * A page's account cards in the owner's order for `tab`, each run of one group's accounts in a
+ * box labelled with the group, dragged as `useGroupedDrag` describes. A card's header is its
+ * drag handle.
+ */
+export function GroupedAccountList<A extends GroupedAccount>({
+  label,
+  renderCard,
+  ...options
+}: GroupedDragOptions<A> & {
+  /** The list's accessible name. */
+  label: string;
+  renderCard: (account: A, sortable: CardSortable) => ReactNode;
+}) {
+  const { layout, groups } = options;
+  const drag = useGroupedDrag(options);
+  const { runs, disabled, draggedCard, draggedBox } = drag;
+  const { ref: listRef, columns } = useColumns(layout === "grid");
   const strategy = layout === "grid" ? rectSortingStrategy : verticalListSortingStrategy;
   const listClass = layout === "grid" ? "grid items-start gap-3" : "flex flex-col gap-6";
   const listStyle: CSSProperties | undefined =
     layout === "grid" ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined;
-  const draggedCard = drag && isCard(drag.id) ? ordered.find((a) => a.id === drag.id) : undefined;
-  const draggedBox = drag && !isCard(drag.id) ? runs.find((r) => r.id === drag.id) : undefined;
+
+  const overlay = (
+    <>
+      {draggedCard && (
+        <ul aria-hidden className={layout === "grid" ? "grid" : "flex flex-col"}>
+          {renderCard(draggedCard, OVERLAY_SORTABLE)}
+        </ul>
+      )}
+      {draggedBox && (
+        <ul aria-hidden className="flex flex-col">
+          <GroupBoxFrame
+            info={groups.get(draggedBox.groupId)!}
+            layout={layout}
+            span={Math.min(draggedBox.accounts.length, columns)}
+            lifted
+          >
+            {draggedBox.accounts.map((account) => (
+              <Fragment key={account.id}>{renderCard(account, STILL_SORTABLE)}</Fragment>
+            ))}
+          </GroupBoxFrame>
+        </ul>
+      )}
+    </>
+  );
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={collisions}
-      measuring={MEASURING}
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      // Also while moving over the same item: crossing its middle switches before / after it.
-      onDragMove={onDragOver}
-      onDragCancel={endDrag}
-      onDragEnd={onDragEnd}
-      accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_HELP }}
-    >
-      <SortableContext id={UNITS} items={runs.map((r) => r.id)} strategy={stayPut}>
-        <ul ref={listRef} className={listClass} style={listStyle} aria-label={label}>
-          {runs.map((run) =>
-            run.kind === "single" ? (
-              <SortableCard
-                key={run.id}
-                account={run.accounts[0]}
-                disabled={disabled}
-                renderCard={renderCard}
-              />
-            ) : (
-              <GroupBox
-                key={run.id}
-                run={run}
-                info={groups.get(run.groupId)!}
-                layout={layout}
-                columns={columns}
-                strategy={strategy}
-                disabled={disabled}
-                renderCard={renderCard}
-              />
-            ),
-          )}
-        </ul>
-      </SortableContext>
-      {/* The dragged card or box follows the pointer as this copy; its place shows faded. */}
-      <DragOverlay>
-        {draggedCard && (
-          <ul aria-hidden className={layout === "grid" ? "grid" : "flex flex-col"}>
-            {renderCard(draggedCard, OVERLAY_SORTABLE)}
-          </ul>
-        )}
-        {draggedBox?.kind === "group" && (
-          <ul aria-hidden className="flex flex-col">
-            <GroupBoxFrame
-              info={groups.get(draggedBox.groupId)!}
+    <GroupedDragContext drag={drag} overlay={overlay}>
+      <ul ref={listRef} className={listClass} style={listStyle} aria-label={label}>
+        {runs.map((run) =>
+          run.kind === "single" ? (
+            <SortableCard
+              key={run.id}
+              account={run.accounts[0]}
+              disabled={disabled}
+              renderCard={renderCard}
+            />
+          ) : (
+            <GroupBox
+              key={run.id}
+              run={run}
+              info={groups.get(run.groupId)!}
               layout={layout}
-              span={Math.min(draggedBox.accounts.length, columns)}
-              lifted
-            >
-              {draggedBox.accounts.map((account) => (
-                <Fragment key={account.id}>{renderCard(account, STILL_SORTABLE)}</Fragment>
-              ))}
-            </GroupBoxFrame>
-          </ul>
+              columns={columns}
+              strategy={strategy}
+              disabled={disabled}
+              renderCard={renderCard}
+            />
+          ),
         )}
-      </DragOverlay>
-    </DndContext>
+      </ul>
+    </GroupedDragContext>
   );
 }
 
@@ -827,9 +904,7 @@ function GroupBoxFrame({
       }}
       className={
         "flex flex-col gap-2 rounded-2xl border-2 p-2 " +
-        (color
-          ? `${GROUP_BORDER} ${GROUP_TINT} `
-          : "border-border bg-[color-mix(in_oklab,var(--surface)_70%,var(--background))] ") +
+        (color ? `${GROUP_BORDER} ${GROUP_TINT} ` : `border-border ${NEUTRAL_TINT} `) +
         (lifted ? "shadow-lg" : "")
       }
     >
@@ -844,21 +919,7 @@ function GroupBoxFrame({
           (color ? "" : "bg-surface text-foreground border-border border")
         }
       >
-        {draggable && <GripVertical size={16} aria-hidden className="shrink-0 opacity-80" />}
-        <h2 className="min-w-0 truncate text-sm font-bold">{group.name}</h2>
-        {group.favorite && <FavoriteStar />}
-        {group.tags.length > 0 && (
-          <ul className="flex flex-wrap gap-1" aria-label={`${group.name} tags`}>
-            {group.tags.map((t) => (
-              <li
-                key={t}
-                className="rounded-full border border-current/40 px-1.5 text-[11px] leading-4 font-medium"
-              >
-                {t}
-              </li>
-            ))}
-          </ul>
-        )}
+        <GroupLabel group={group} draggable={draggable} />
       </div>
       <ul
         className={layout === "grid" ? "grid items-start gap-3" : "flex flex-col gap-3"}
@@ -870,5 +931,37 @@ function GroupBoxFrame({
         {children}
       </ul>
     </li>
+  );
+}
+
+/** A group box's label: grip, name (a heading), favorite star and tags. */
+export function GroupLabel({
+  group,
+  draggable,
+  heading: Heading = "h2",
+}: {
+  group: Group;
+  draggable: boolean;
+  /** The name's element: a heading in card lists, plain text inside a table cell. */
+  heading?: "h2" | "span";
+}) {
+  return (
+    <>
+      {draggable && <GripVertical size={16} aria-hidden className="shrink-0 opacity-80" />}
+      <Heading className="min-w-0 truncate text-sm font-bold">{group.name}</Heading>
+      {group.favorite && <FavoriteStar />}
+      {group.tags.length > 0 && (
+        <ul className="flex flex-wrap gap-1" aria-label={`${group.name} tags`}>
+          {group.tags.map((t) => (
+            <li
+              key={t}
+              className="rounded-full border border-current/40 px-1.5 text-[11px] leading-4 font-medium"
+            >
+              {t}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
