@@ -59,8 +59,13 @@ export function GroupSelect({
   const [setGroup] = useMutation(SetAccountGroupMutation);
   const color = info?.color;
   return (
-    <span className="inline-flex items-center gap-1.5">
-      {info?.group.favorite && <FavoriteStar size={13} />}
+    // A block-level flex box, not inline: inline content sits on a text line, a pixel or two off
+    // the row's center.
+    <span className="flex items-center gap-1.5">
+      {/* Always the width of the team emblem beside the Team chip, so the chips line up. */}
+      <span className="inline-flex w-[18px] shrink-0 justify-center">
+        {info?.group.favorite && <FavoriteStar size={13} />}
+      </span>
       <select
         aria-label={`Group for ${accountName}`}
         value={groupId ?? ""}
@@ -84,7 +89,7 @@ export function GroupSelect({
         className={
           "white-options team-chip-select focus-visible:outline-brand-text max-w-44 cursor-pointer truncate rounded-full py-0.5 pr-6 pl-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 " +
           (color
-            ? "border-0"
+            ? "border border-transparent"
             : info
               ? "border-border bg-surface border"
               : "border-border text-muted border border-dashed bg-transparent")

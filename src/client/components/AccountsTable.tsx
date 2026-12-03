@@ -400,7 +400,7 @@ function AccountRow({
           type="button"
           onClick={onOpenNotes}
           aria-label={`Notes for ${name}${openNotes ? ` (${openNotes} open)` : ""}`}
-          className="text-muted hover:text-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-1"
+          className="text-muted hover:text-foreground flex items-center gap-1 rounded-md px-1.5 py-1"
         >
           <StickyNote size={16} aria-hidden />
           {openNotes > 0 && (
@@ -456,13 +456,14 @@ function TeamSelect({
 }) {
   const info = TEAM_INFO[team];
   return (
-    <span className="inline-flex items-center gap-1.5">
+    // Block-level flex (like GroupSelect), so it centers in the row instead of sitting on a text line.
+    <span className="flex items-center gap-1.5">
       <TeamEmblem team={team} size={18} />
       <select
         aria-label={`Team for ${name}`}
         value={team}
         onChange={(e) => onChange(e.target.value as Team)}
-        className="white-options team-chip-select focus-visible:outline-brand-text cursor-pointer rounded-full border-0 py-0.5 pr-6 pl-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="white-options team-chip-select focus-visible:outline-brand-text cursor-pointer rounded-full border border-transparent py-0.5 pr-6 pl-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
         style={{ background: info.background, color: info.text }}
       >
         {TEAMS.map((t) => (
