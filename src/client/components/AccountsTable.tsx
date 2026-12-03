@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { Menu, MenuButton, MenuItem, MenuItems, MenuSeparator } from "@headlessui/react";
 import { useMutation } from "@apollo/client/react";
 import { ArrowDown, ArrowUp, Check, Copy, EllipsisVertical, StickyNote } from "lucide-react";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
@@ -23,7 +23,7 @@ import { DeleteAccountMutation, UpdateAccountMutation } from "../operations";
 import { ConfirmDelete } from "./Dialog";
 import { GroupedRows, TableDragContext, useTableDrag, type RowSortable } from "./DraggableRows";
 import { EditableCell } from "./EditableCell";
-import { GroupSelect, NewGroupDialog } from "./GroupDialogs";
+import { GroupMenuSection, NewGroupDialog } from "./GroupDialogs";
 import { groupStripStyle, type Group, type GroupInfo } from "./Groups";
 import { useGeneralSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
@@ -45,7 +45,6 @@ type Column = {
 const COLUMNS: Column[] = [
   { key: "name", label: "Name", sortKey: "name", className: "min-w-36" },
   { key: "team", label: "Team", sortKey: "team", className: "w-32" },
-  { key: "group", label: "Group", sortKey: "group", className: "min-w-36" },
   { key: "level", label: "Level", sortKey: "level", numeric: true, className: "w-20" },
   { key: "friendCode", label: "Friend Code", className: "min-w-44" },
   { key: "referralCode", label: "Referral Code", className: "min-w-32" },
@@ -329,17 +328,6 @@ function AccountRow({
       )}
       {cell(<TeamSelect name={name} team={account.team} onChange={(team) => onSave({ team })} />)}
       {cell(
-        <GroupSelect
-          accountId={account.id}
-          accountName={name}
-          groupId={account.groupId}
-          groups={groups}
-          info={groupInfo}
-          onNewGroup={onNewGroup}
-          onProblem={onProblem}
-        />,
-      )}
-      {cell(
         <EditableCell
           label={`Level for ${name}`}
           value={String(account.level)}
@@ -418,7 +406,7 @@ function AccountRow({
           </MenuButton>
           <MenuItems
             anchor="bottom end"
-            className="border-border bg-surface z-20 mt-1 w-44 rounded-xl border p-1 text-sm shadow-lg outline-none"
+            className="border-border bg-surface z-20 mt-1 max-h-[min(24rem,var(--anchor-max-height))] w-52 overflow-y-auto rounded-xl border p-1 text-sm shadow-lg outline-none"
           >
             <MenuItem>
               <button
@@ -429,6 +417,16 @@ function AccountRow({
                 Notes
               </button>
             </MenuItem>
+            <MenuSeparator className="bg-border my-1 h-px" />
+            <GroupMenuSection
+              accountId={account.id}
+              accountName={name}
+              groupId={account.groupId}
+              groups={groups}
+              onNewGroup={onNewGroup}
+              onProblem={onProblem}
+            />
+            <MenuSeparator className="bg-border my-1 h-px" />
             <MenuItem>
               <button
                 type="button"
@@ -456,7 +454,7 @@ function TeamSelect({
 }) {
   const info = TEAM_INFO[team];
   return (
-    // Block-level flex (like GroupSelect), so it centers in the row instead of sitting on a text line.
+    // Block-level flex, so it centers in the row instead of sitting on a text line.
     <span className="flex items-center gap-1.5">
       <TeamEmblem team={team} size={18} />
       <select

@@ -19,6 +19,14 @@ async function addAccount(page: Page, name: string) {
   await expect(dialog).toBeHidden();
 }
 
+/** The account's menu marks `group` as its current group. */
+async function expectGroup(page: Page, account: string, group: string) {
+  await page.getByRole("button", { name: `More for ${account}` }).click();
+  await expect(page.getByRole("menuitem", { name: `${group} (current)` })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+}
+
 /** The accessible names of the battle page's top-level cards and group boxes, in order. */
 const units = (page: Page) =>
   page
@@ -33,14 +41,17 @@ test("group accounts, see and move them as a box, favorite and filter", async ({
   await addAccount(page, "Brock");
   await addAccount(page, "Misty");
 
-  // A new group from Ash's Group dropdown; Ash joins it.
-  await page.getByLabel("Group for Ash").selectOption("__new__");
+  // A new group from Ash's menu; Ash joins it.
+  await page.getByRole("button", { name: "More for Ash" }).click();
+  await page.getByRole("menuitem", { name: "New Group" }).click();
   const dialog = page.getByRole("dialog", { name: "New Group" });
   await dialog.getByLabel("Name").fill("Raid Team");
   await dialog.getByRole("button", { name: "Create Group" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByLabel("Group for Ash")).toHaveValue(/.+/);
-  await page.getByLabel("Group for Brock").selectOption({ label: "Raid Team" });
+  await expectGroup(page, "Ash", "Raid Team");
+  await page.getByRole("button", { name: "More for Brock" }).click();
+  await page.getByRole("menuitem", { name: "Raid Team" }).click();
+  await expectGroup(page, "Brock", "Raid Team");
 
   // Duplicate names are refused.
   await page.getByRole("button", { name: "Manage Groups" }).click();
@@ -125,8 +136,7 @@ test("add accounts straight into a new or existing group, with a note", async ({
   await dialog.getByLabel("High priority").check();
   await dialog.getByRole("button", { name: "Add Account" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByLabel("Group for Ash")).toHaveValue(/.+/);
-  await expect(page.getByLabel("Group for Ash").locator("option:checked")).toHaveText("Raid Team");
+  await expectGroup(page, "Ash", "Raid Team");
   await expect(page.getByRole("button", { name: "Notes for Ash (1 open)" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Notes feed" })).toContainText(
     "Save passes for Mewtwo",
@@ -143,9 +153,7 @@ test("add accounts straight into a new or existing group, with a note", async ({
   await expect(dialog.getByLabel("New Group Name")).toBeHidden();
   await dialog.getByRole("button", { name: "Add Account" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByLabel("Group for Brock").locator("option:checked")).toHaveText(
-    "Raid Team",
-  );
+  await expectGroup(page, "Brock", "Raid Team");
   await expect(page.getByRole("button", { name: "Notes for Brock" })).toBeVisible();
 });
 

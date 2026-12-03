@@ -107,7 +107,7 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   sideways scroll).
 - Account groups (`src/lib/groups.ts`, `AccountGroup` model, `GoAccount.groupId`): an account is in
   at most one group; names are unique per owner ignoring case (`nameKey`). Groups are edited only on
-  the General tab (Group column, `GroupDialogs.tsx`); deleting one leaves its accounts in no group.
+  the General tab (the Group section of each row's ⋮ menu, `GroupDialogs.tsx`); deleting one leaves its accounts in no group.
   Box color: the picked `GROUP_COLORS` swatch, else a darker team color when every member shares a
   team, else neutral (`groupColor`). Card pages (battle type pages, Trade Fodder) draw through
   `GroupedAccountList` (`Groups.tsx`; every drag, card or box, shows a lifted copy following the

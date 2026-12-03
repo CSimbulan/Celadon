@@ -1,10 +1,11 @@
 "use client";
 
-// Editing account groups, on the General tab only: the Group dropdown in each row, the New Group
+// Editing account groups, on the General tab only: the Group section of each row's menu, the New Group
 // dialog it opens, and Manage Groups (names, colors, tags, favorites, deleting).
 
+import { MenuHeading, MenuItem, MenuSection } from "@headlessui/react";
 import { useMutation } from "@apollo/client/react";
-import { Plus, Star, Trash2, X } from "lucide-react";
+import { Check, Plus, Star, Trash2, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   cleanTags,
@@ -36,15 +37,17 @@ import {
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
 
-const NEW = "__new__";
+const menuItemClass = "flex w-full items-center gap-2 rounded-md px-3 py-2 data-focus:bg-highlight";
 
-/** The Group cell of an account row: No Group, the groups (favorites first), or New Group. */
-export function GroupSelect({
+/**
+ * The Group section of an account row's menu: No Group, the groups (favorites first), or New
+ * Group. The account's group has a check mark.
+ */
+export function GroupMenuSection({
   accountId,
   accountName,
   groupId,
   groups,
-  info,
   onNewGroup,
   onProblem,
 }: {
@@ -52,59 +55,52 @@ export function GroupSelect({
   accountName: string;
   groupId: string | null;
   groups: readonly Group[];
-  info: GroupInfo | undefined;
   onNewGroup: () => void;
   onProblem: (message: string | null) => void;
 }) {
   const [setGroup] = useMutation(SetAccountGroupMutation);
-  const color = info?.color;
+
+  function pick(next: string | null) {
+    if (next === groupId) return;
+    onProblem(null);
+    setGroup({
+      variables: { accountId, groupId: next },
+      optimisticResponse: {
+        setAccountGroup: { __typename: "GoAccount", id: accountId, groupId: next },
+      },
+    }).catch((err: Error) => onProblem(`Couldn't change ${accountName}'s group: ${err.message}`));
+  }
+
+  const option = (id: string | null, label: string, favorite = false) => {
+    const current = id === groupId;
+    return (
+      <MenuItem key={id ?? ""}>
+        <button type="button" onClick={() => pick(id)} className={menuItemClass}>
+          <span className="inline-flex w-4 shrink-0 justify-center">
+            {current && <Check size={14} aria-hidden />}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+          {favorite && <FavoriteStar size={13} />}
+          {current && <span className="sr-only">(current)</span>}
+        </button>
+      </MenuItem>
+    );
+  };
+
   return (
-    // A block-level flex box, not inline: inline content sits on a text line, a pixel or two off
-    // the row's center.
-    <span className="flex items-center gap-1.5">
-      {/* Always the width of the team emblem beside the Team chip, so the chips line up. */}
-      <span className="inline-flex w-[18px] shrink-0 justify-center">
-        {info?.group.favorite && <FavoriteStar size={13} />}
-      </span>
-      <select
-        aria-label={`Group for ${accountName}`}
-        value={groupId ?? ""}
-        onChange={(e) => {
-          const value = e.target.value;
-          if (value === NEW) {
-            onNewGroup();
-            return;
-          }
-          onProblem(null);
-          const next = value || null;
-          setGroup({
-            variables: { accountId, groupId: next },
-            optimisticResponse: {
-              setAccountGroup: { __typename: "GoAccount", id: accountId, groupId: next },
-            },
-          }).catch((err: Error) =>
-            onProblem(`Couldn't change ${accountName}'s group: ${err.message}`),
-          );
-        }}
-        className={
-          "white-options team-chip-select focus-visible:outline-brand-text max-w-44 cursor-pointer truncate rounded-full py-0.5 pr-6 pl-2 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 " +
-          (color
-            ? "border border-transparent"
-            : info
-              ? "border-border bg-surface border"
-              : "border-border text-muted border border-dashed bg-transparent")
-        }
-        style={color ? { background: color.background, color: color.text } : undefined}
-      >
-        <option value="">No Group</option>
-        {sortGroups(groups).map((g) => (
-          <option key={g.id} value={g.id}>
-            {g.favorite ? `★ ${g.name}` : g.name}
-          </option>
-        ))}
-        <option value={NEW}>New Group</option>
-      </select>
-    </span>
+    <MenuSection>
+      <MenuHeading className="text-muted px-3 pt-2 pb-1 text-xs font-semibold">Group</MenuHeading>
+      {option(null, "No Group")}
+      {sortGroups(groups).map((g) => option(g.id, g.name, g.favorite))}
+      <MenuItem>
+        <button type="button" onClick={onNewGroup} className={menuItemClass}>
+          <span className="inline-flex w-4 shrink-0 justify-center">
+            <Plus size={14} aria-hidden />
+          </span>
+          New Group
+        </button>
+      </MenuItem>
+    </MenuSection>
   );
 }
 
@@ -248,7 +244,7 @@ export function ManageGroupsDialog({
           {problem && <Alert tone="error">{problem}</Alert>}
           {groups.length === 0 ? (
             <p className="text-muted text-sm">
-              No groups yet. Create one here, or pick New Group in an account&apos;s Group column.
+              No groups yet. Create one here, or pick New Group in an account&apos;s menu.
             </p>
           ) : (
             <ul className="flex flex-col gap-3" aria-label="Groups">
