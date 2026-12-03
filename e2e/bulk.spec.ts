@@ -77,4 +77,20 @@ test("create bulk accounts, hidden until each page's switch is on", async ({ pag
   await expect(showBulk(page)).not.toBeChecked();
   await showBulk(page).check();
   await expect(inMain(page, "zz02").first()).toBeAttached();
+
+  // Delete Bulk Accounts on General: filter, select what's shown, confirm.
+  await page.goto("/accounts");
+  await page.getByRole("button", { name: "Delete Bulk Accounts" }).click();
+  dialog = page.getByRole("dialog", { name: "Delete Bulk Accounts" });
+  await expect(dialog.getByRole("button", { name: "Delete" })).toBeDisabled();
+  await dialog.getByLabel("Filter by Name").fill("zz");
+  await dialog.getByRole("button", { name: "Select Shown" }).click();
+  await expect(dialog.getByText("1 of 1 selected")).toBeVisible();
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete 1 Bulk Account?" });
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.getByRole("button", { name: "Delete Bulk Accounts" })).toHaveCount(0);
+  await expect(row(page, "zz03")).toBeVisible(); // unmarked earlier, so kept
+  await expect(row(page, "zz02")).toHaveCount(0);
 });

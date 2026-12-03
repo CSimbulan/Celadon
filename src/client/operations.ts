@@ -243,6 +243,24 @@ export const DeleteAccountMutation = graphql(`
   }
 `);
 
+export const DeleteAccountsMutation = graphql(`
+  mutation DeleteAccounts($ids: [ID!]!) {
+    deleteAccounts(ids: $ids) {
+      id
+      accounts {
+        ...AccountFields
+        position(tab: GENERAL)
+      }
+      notes {
+        ...NoteFields
+      }
+      tradeFodder {
+        id
+      }
+    }
+  }
+`);
+
 /** What a note change brings back: the account's notes and the whole feed. */
 export const NoteChangeFields = graphql(`
   fragment NoteChangeFields on NoteChangePayload {

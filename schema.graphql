@@ -268,6 +268,11 @@ type Mutation {
   """Delete an account and everything tracked for it. Returns the owner."""
   deleteAccount(id: ID!): User!
 
+  """
+  Delete several accounts (at most 1000) and everything tracked for them, all or none: any id that isn't the owner's is NOT_FOUND. Returns the owner.
+  """
+  deleteAccounts(ids: [ID!]!): User!
+
   """Delete a group; its accounts stay, in no group. Returns the owner."""
   deleteGroup(id: ID!): User!
 

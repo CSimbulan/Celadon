@@ -386,6 +386,36 @@ describe("bulk accounts", () => {
     expect((await run(ann, update, { id, bulk: true })).updateAccount.bulk).toBe(true);
   });
 
+  it("delete several at once with everything tracked for them, all or none", async () => {
+    const keep = await addAccount(ann, { name: "Keep" });
+    const made = await bulk(ann, { prefix: "d", last: 2 });
+    const ids = (await run(ann, `{ me { accounts { id name } } }`)).me.accounts
+      .filter((a: { name: string }) => a.name.startsWith("d"))
+      .map((a: { id: string }) => a.id);
+    expect(made.created).toBe(3);
+    const note = `mutation ($id: ID!) { createNote(accountId: $id, tab: GENERAL, text: "x") { me { id } } }`;
+    await run(ann, note, { id: ids[0] });
+    await run(ann, note, { id: keep.id });
+    await run(
+      ann,
+      `mutation ($a: ID!, $b: ID!) { setLucky(accountId: $a, otherAccountId: $b, lucky: true) { id } }`,
+      { a: ids[1], b: keep.id },
+    );
+    const bobs = await addAccount(bob, { name: "Bob's" });
+    const DELETE = `mutation ($ids: [ID!]!) { deleteAccounts(ids: $ids) { accounts { name } } }`;
+
+    // Someone else's account in the list: nothing is deleted.
+    expect(await errorCode(ann, DELETE, { ids: [...ids, bobs.id] })).toBe("NOT_FOUND");
+    expect(await errorCode(ann, DELETE, { ids: [] })).toBe("BAD_USER_INPUT");
+    expect(await GoAccountModel.countDocuments({ ownerId: ann })).toBe(4);
+
+    const data = await run(ann, DELETE, { ids: [...ids, ids[0]] });
+    expect(data.deleteAccounts.accounts).toEqual([{ name: "Keep" }]);
+    expect(await NoteModel.countDocuments()).toBe(1);
+    expect(await LuckyPairModel.countDocuments()).toBe(0);
+    expect(await GoAccountModel.countDocuments({ ownerId: bob })).toBe(1);
+  });
+
   it("read as not bulk when saved before the flag existed", async () => {
     const { id } = await addAccount(ann, { name: "Old" });
     await GoAccountModel.collection.updateOne(

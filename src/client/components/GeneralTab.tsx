@@ -1,13 +1,14 @@
 "use client";
 
 import { useQuery } from "@apollo/client/react";
-import { Layers, Plus, Tags } from "lucide-react";
+import { Layers, Plus, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { DashboardQuery } from "../operations";
 import { AccountsTable } from "./AccountsTable";
 import { AddAccountDialog } from "./AddAccountDialog";
 import { BulkAccountsDialog } from "./BulkAccountsDialog";
 import { useBulkFilter } from "./BulkToggle";
+import { DeleteBulkAccountsDialog } from "./DeleteBulkAccountsDialog";
 import { ManageGroupsDialog } from "./GroupDialogs";
 import { useGroupInfo } from "./Groups";
 import { NotesDialog } from "./Notes";
@@ -19,6 +20,7 @@ export function GeneralTab() {
   const { data, loading, error } = useQuery(DashboardQuery);
   const [adding, setAdding] = useState(false);
   const [addingBulk, setAddingBulk] = useState(false);
+  const [deletingBulk, setDeletingBulk] = useState(false);
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
 
@@ -43,6 +45,12 @@ export function GeneralTab() {
             <button type="button" className={button.cancel} onClick={() => setManaging(true)}>
               <Tags size={16} aria-hidden />
               Manage Groups
+            </button>
+          )}
+          {accounts.some((a) => a.bulk) && (
+            <button type="button" className={button.cancel} onClick={() => setDeletingBulk(true)}>
+              <Trash2 size={16} aria-hidden />
+              Delete Bulk Accounts
             </button>
           )}
           <button type="button" className={button.cancel} onClick={() => setAddingBulk(true)}>
@@ -92,6 +100,12 @@ export function GeneralTab() {
         open={addingBulk}
         groups={me?.groups ?? []}
         onClose={() => setAddingBulk(false)}
+      />
+      <DeleteBulkAccountsDialog
+        open={deletingBulk}
+        accounts={accounts}
+        groups={me?.groups ?? []}
+        onClose={() => setDeletingBulk(false)}
       />
       <ManageGroupsDialog
         open={managing}

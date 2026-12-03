@@ -172,6 +172,23 @@ function rethrowDuplicate(err: unknown): never {
   throw err;
 }
 
+/** At most this many accounts from one deleteAccounts. */
+const DELETE_MANY_MAX = 1000;
+
+/** Delete accounts (already checked as the caller's) and every collection that belongs to them. */
+async function deleteAccountsAndData(ctx: Context, ids: Types.ObjectId[]) {
+  const accountId = { $in: ids };
+  await NoteModel.deleteMany({ accountId });
+  await LuckyPairModel.deleteMany({ accountIds: { $in: ids } });
+  await BattlePartyModel.deleteMany({ accountId });
+  await TradeFodderModel.deleteMany({ accountId });
+  await UnownModel.deleteMany({ accountId });
+  await MedalProgressModel.deleteMany({ accountId });
+  await WishlistMarkModel.deleteMany({ accountId });
+  await GoAccountModel.deleteMany({ _id: accountId });
+  for (const id of ids) forget(ctx, id);
+}
+
 /**
  * Checks a new account's group choice (an existing group, `groupId`, or a new one named
  * `newGroupName`) before anything is saved, and returns the step that makes it: call it only
@@ -1224,16 +1241,28 @@ function buildSchema() {
         args: { id: t.arg.id({ required: true }) },
         resolve: async (_root, { id }, ctx) => {
           const account = await ownedAccount(ctx, id);
-          // Every collection that belongs to an account is cleaned up here.
-          await NoteModel.deleteMany({ accountId: account._id });
-          await LuckyPairModel.deleteMany({ accountIds: account._id });
-          await BattlePartyModel.deleteMany({ accountId: account._id });
-          await TradeFodderModel.deleteMany({ accountId: account._id });
-          await UnownModel.deleteMany({ accountId: account._id });
-          await MedalProgressModel.deleteMany({ accountId: account._id });
-          await WishlistMarkModel.deleteMany({ accountId: account._id });
-          await GoAccountModel.deleteOne({ _id: account._id });
-          forget(ctx, account._id);
+          await deleteAccountsAndData(ctx, [account._id]);
+          return me(ctx);
+        },
+      }),
+
+      deleteAccounts: t.field({
+        type: UserRef,
+        description:
+          `Delete several accounts (at most ${DELETE_MANY_MAX}) and everything tracked for ` +
+          "them, all or none: any id that isn't the owner's is NOT_FOUND. Returns the owner.",
+        args: { ids: t.arg.idList({ required: true }) },
+        resolve: async (_root, { ids }, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const unique = [...new Set(ids.map(String))];
+          if (unique.length === 0) throw badInput("Pick at least one account");
+          if (unique.length > DELETE_MANY_MAX) {
+            throw badInput(`Delete at most ${DELETE_MANY_MAX} accounts at once`);
+          }
+          const objectIds = unique.map((id) => objectId(id, "Account"));
+          const owned = await GoAccountModel.countDocuments({ _id: { $in: objectIds }, ownerId });
+          if (owned !== objectIds.length) throw notFound("Account");
+          await deleteAccountsAndData(ctx, objectIds);
           return me(ctx);
         },
       }),
