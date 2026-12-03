@@ -29,18 +29,23 @@ describe("side nav state", () => {
       open: false,
       groups: false,
       accounts: true,
+      bulk: false,
     });
+    expect(parseSideNav('{"bulk":true}').bulk).toBe(true);
   });
 
   it("marks closed parts on <html> and clears open ones", () => {
     const root = fakeRoot();
-    applySideNav({ open: false, groups: true, accounts: false }, root as unknown as Element);
+    applySideNav(
+      { open: false, groups: true, accounts: false, bulk: true },
+      root as unknown as Element,
+    );
     expect(root.attrs).toEqual({
       "data-side-nav-open": "closed",
       "data-side-nav-accounts": "closed",
     });
     applySideNav(SIDE_NAV_DEFAULTS, root as unknown as Element);
-    expect(root.attrs).toEqual({});
+    expect(root.attrs).toEqual({ "data-side-nav-bulk": "closed" });
   });
 
   describe("inline script", () => {

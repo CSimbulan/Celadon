@@ -1,11 +1,13 @@
 "use client";
 
 import { useQuery } from "@apollo/client/react";
-import { Plus, Tags } from "lucide-react";
+import { Layers, Plus, Tags } from "lucide-react";
 import { useState } from "react";
 import { DashboardQuery } from "../operations";
 import { AccountsTable } from "./AccountsTable";
 import { AddAccountDialog } from "./AddAccountDialog";
+import { BulkAccountsDialog } from "./BulkAccountsDialog";
+import { useBulkFilter } from "./BulkToggle";
 import { ManageGroupsDialog } from "./GroupDialogs";
 import { useGroupInfo } from "./Groups";
 import { NotesDialog } from "./Notes";
@@ -16,12 +18,14 @@ import { Alert, button } from "./ui";
 export function GeneralTab() {
   const { data, loading, error } = useQuery(DashboardQuery);
   const [adding, setAdding] = useState(false);
+  const [addingBulk, setAddingBulk] = useState(false);
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
 
   const me = data?.me;
   const accounts = me?.accounts ?? [];
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const bulk = useBulkFilter("general", accounts);
   // Looked up by id on every render, so the dialog shows notes as they change.
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
@@ -41,6 +45,10 @@ export function GeneralTab() {
               Manage Groups
             </button>
           )}
+          <button type="button" className={button.cancel} onClick={() => setAddingBulk(true)}>
+            <Layers size={16} aria-hidden />
+            Create Bulk Accounts
+          </button>
           <button type="button" className={button.save} onClick={() => setAdding(true)}>
             <Plus size={16} aria-hidden />
             Add Account
@@ -67,16 +75,24 @@ export function GeneralTab() {
         </div>
       ) : me ? (
         <AccountsTable
-          accounts={accounts}
+          accounts={bulk.shown}
+          toolbar={bulk.toggle}
           groups={me.groups}
           groupInfo={groupInfo}
           onOpenNotes={(account) => setNotesFor(account.id)}
         />
       ) : null}
 
-      {me && accounts.length > 0 && <NotesFeed notes={me.notes} accounts={accounts} />}
+      {me && accounts.length > 0 && (
+        <NotesFeed notes={me.notes} accounts={accounts} filterAccounts={bulk.shown} />
+      )}
 
       <AddAccountDialog open={adding} groups={me?.groups ?? []} onClose={() => setAdding(false)} />
+      <BulkAccountsDialog
+        open={addingBulk}
+        groups={me?.groups ?? []}
+        onClose={() => setAddingBulk(false)}
+      />
       <ManageGroupsDialog
         open={managing}
         groups={me?.groups ?? []}

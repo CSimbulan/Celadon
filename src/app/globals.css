@@ -278,10 +278,12 @@ select.category-options option {
    attributes on <html> come from src/lib/side-nav.ts) so a closed one doesn't flash open. */
 html[data-side-nav-open="closed"] #side-nav,
 html[data-side-nav-groups="closed"] [data-side-nav-list="groups"],
-html[data-side-nav-accounts="closed"] [data-side-nav-list="accounts"] {
+html[data-side-nav-accounts="closed"] [data-side-nav-list="accounts"],
+html[data-side-nav-bulk="closed"] [data-side-nav-list="bulk"] {
   display: none;
 }
 html[data-side-nav-groups="closed"] [data-side-nav-chevron="groups"],
-html[data-side-nav-accounts="closed"] [data-side-nav-chevron="accounts"] {
+html[data-side-nav-accounts="closed"] [data-side-nav-chevron="accounts"],
+html[data-side-nav-bulk="closed"] [data-side-nav-chevron="bulk"] {
   rotate: -90deg;
 }

@@ -30,6 +30,7 @@ import { NotesDialog } from "./Notes";
 import { toView } from "./OwnedPokemon";
 import { PokemonAvatar } from "./PokemonBadges";
 import { ACCOUNT_CARD_REM } from "./PokemonTile";
+import { useBulkFilter } from "./BulkToggle";
 import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
@@ -138,7 +139,8 @@ export function WishlistTracker() {
     columns.reduce((sum, c) => sum + stillNeeded(slotsFor(account, c)), 0);
 
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
-  const { sorted, sort, sortBy } = usePageSort(me?.accounts ?? NONE, {
+  const bulk = useBulkFilter("wishlist", me?.accounts ?? NONE);
+  const { sorted, sort, sortBy } = usePageSort(bulk.shown, {
     page: "wishlist",
     ownLabel: "Wishlist Order",
     extraLabel: "Pokémon Needed",
@@ -248,11 +250,13 @@ export function WishlistTracker() {
           <Link href="/accounts" className={button.save}>
             Go to General
           </Link>
+          {bulk.emptyHint}
         </div>
       ) : me ? (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <SortBy {...sortBy} />
+            {bulk.toggle}
             <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
             <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
           </div>

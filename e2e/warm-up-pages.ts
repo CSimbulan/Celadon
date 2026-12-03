@@ -5,6 +5,7 @@
 /** Pages each test file opens, beyond the sign-in and General. Add new test files here. */
 export const PAGES_BY_FILE: Record<string, string[]> = {
   accounts: [],
+  bulk: ["/lucky"],
   auth: ["/", "/signup", "/forgot-password", "/reset-password", "/verify-email", "/settings"],
   battle: ["/battle", "/battle/fire"],
   groups: ["/battle/fire"],

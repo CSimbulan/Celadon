@@ -98,6 +98,8 @@ export interface GoAccountDoc extends Timestamps {
   positions: Partial<Record<NoteTab, string>>;
   /** The owner's group this account is in (at most one), or null. */
   groupId?: Types.ObjectId | null;
+  /** A throwaway "bulk" account: hidden on every page unless its Show bulk accounts toggle is on. */
+  bulk: boolean;
 }
 
 /** A named group of the owner's accounts (src/lib/groups.ts). Private to its owner. */
@@ -287,6 +289,7 @@ const goAccountSchema = new Schema<GoAccountDoc>(
     raidPasses: { type: Number, required: true, default: 0 },
     remoteRaidPasses: { type: Number, required: true, default: 0 },
     maxParticles: { type: Number, required: true, default: 0 },
+    bulk: { type: Boolean, default: false },
     groupId: { type: ObjectId, ref: "AccountGroup", default: null, index: true },
     positions: {
       type: new Schema(

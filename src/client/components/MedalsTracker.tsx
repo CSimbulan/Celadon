@@ -19,6 +19,7 @@ import { formatNumber, MedalDialog } from "./MedalDialog";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
 import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { useBulkFilter } from "./BulkToggle";
 import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
 
@@ -89,7 +90,8 @@ export function MedalsTracker() {
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
-  const { sorted: accounts, sortBy } = usePageSort(me?.accounts ?? NONE, {
+  const bulk = useBulkFilter("medals", me?.accounts ?? NONE);
+  const { sorted: accounts, sortBy } = usePageSort(bulk.shown, {
     page: "medals",
     extraLabel: "Platinum Medals",
     extraOf: (a) =>
@@ -239,6 +241,7 @@ export function MedalsTracker() {
           <Link href="/accounts" className={button.save}>
             Go to General
           </Link>
+          {bulk.emptyHint}
         </div>
       ) : me ? (
         <>
@@ -270,6 +273,7 @@ export function MedalsTracker() {
               Not Platinum Yet
             </button>
             <SortBy {...sortBy} />
+            {bulk.toggle}
           </div>
 
           {groups.length === 0 && (

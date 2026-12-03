@@ -3,7 +3,14 @@ import { lexicographicSortSchema } from "graphql";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { BATTLE_RATINGS, battlePartySchema, PARTY_TYPES, ratingOf } from "../../lib/battle";
-import { ACCOUNT_DEFAULTS, accountPatchSchema, newAccountSchema } from "../../lib/accounts";
+import {
+  ACCOUNT_DEFAULTS,
+  accountNameKey,
+  accountPatchSchema,
+  bulkAccountsSchema,
+  bulkNames,
+  newAccountSchema,
+} from "../../lib/accounts";
 import {
   compareNotes,
   DEFAULT_NOTE_CATEGORY,
@@ -163,6 +170,40 @@ const duplicateGroupName = () => badInput("A group with that name already exists
 function rethrowDuplicate(err: unknown): never {
   if ((err as { code?: number }).code === 11000) throw duplicateGroupName();
   throw err;
+}
+
+/**
+ * Checks a new account's group choice (an existing group, `groupId`, or a new one named
+ * `newGroupName`) before anything is saved, and returns the step that makes it: call it only
+ * once the accounts will really be saved, so a refused or empty batch leaves no empty group.
+ */
+async function groupChoice(
+  ctx: Context,
+  groupId: string | null | undefined,
+  newGroupName: string | null | undefined,
+): Promise<() => Promise<AccountGroupDoc | null>> {
+  const ownerId = requireUserId(ctx);
+  if (groupId && newGroupName != null) {
+    throw badInput("Pick a group or name a new one, not both");
+  }
+  const group = groupId ? await ownedGroup(ctx, groupId) : null;
+  const groupName = newGroupName != null ? parse(newGroupSchema.shape.name, newGroupName) : null;
+  if (
+    groupName &&
+    (await AccountGroupModel.exists({ ownerId, nameKey: groupName.toLowerCase() }))
+  ) {
+    throw duplicateGroupName();
+  }
+  return async () => {
+    if (group) return group;
+    if (!groupName) return null;
+    const created = await AccountGroupModel.create({
+      name: groupName,
+      ownerId,
+      nameKey: groupName.toLowerCase(),
+    }).catch(rethrowDuplicate);
+    return created.toObject() as AccountGroupDoc;
+  };
 }
 
 /**
@@ -391,6 +432,11 @@ function buildSchema() {
     values: GROUP_COLORS,
   });
   const GroupRef = builder.objectRef<AccountGroupDoc>("AccountGroup");
+  const BulkAccountsPayloadRef = builder.objectRef<{
+    me: UserDoc;
+    created: number;
+    skipped: string[];
+  }>("BulkAccountsPayload");
 
   const PokemonTypeEnum = builder.enumType("PokemonType", { values: POKEMON_TYPES });
   const BattlePartyTypeEnum = builder.enumType("BattlePartyType", {
@@ -705,6 +751,10 @@ function buildSchema() {
       raidPasses: t.exposeInt("raidPasses"),
       remoteRaidPasses: t.exposeInt("remoteRaidPasses"),
       maxParticles: t.exposeInt("maxParticles"),
+      bulk: t.boolean({
+        description: "A bulk account: pages hide it unless their Show bulk accounts toggle is on.",
+        resolve: (a) => a.bulk ?? false,
+      }),
       groupId: t.id({
         nullable: true,
         description: "The group it's in (see User.groups), or null.",
@@ -773,6 +823,18 @@ function buildSchema() {
     }),
   });
 
+  BulkAccountsPayloadRef.implement({
+    description: "After Create Bulk Accounts: the owner, and which names were made or skipped.",
+    fields: (t) => ({
+      me: t.field({ type: UserRef, resolve: (p) => p.me }),
+      created: t.int({ description: "How many accounts were made.", resolve: (p) => p.created }),
+      skipped: t.stringList({
+        description: "Names left out because the owner already has an account by that name.",
+        resolve: (p) => p.skipped,
+      }),
+    }),
+  });
+
   NotePayloadRef.implement({
     description: "After a note changes: its account's notes and the whole feed, both fresh.",
     fields: (t) => ({
@@ -809,6 +871,7 @@ function buildSchema() {
       raidPasses: t.int(),
       remoteRaidPasses: t.int(),
       maxParticles: t.int(),
+      bulk: t.boolean(),
     }),
   });
 
@@ -915,34 +978,17 @@ function buildSchema() {
         resolve: async (_root, { input, groupId, newGroupName, note }, ctx) => {
           const ownerId = requireUserId(ctx);
           const fields = parse(newAccountSchema, given(input));
-          if (groupId && newGroupName != null) {
-            throw badInput("Pick a group or name a new one, not both");
-          }
-          const group = groupId ? await ownedGroup(ctx, groupId) : null;
-          const groupName =
-            newGroupName != null ? parse(newGroupSchema.shape.name, newGroupName) : null;
-          if (
-            groupName &&
-            (await AccountGroupModel.exists({ ownerId, nameKey: groupName.toLowerCase() }))
-          ) {
-            throw duplicateGroupName();
-          }
+          const groupFor = await groupChoice(ctx, groupId, newGroupName);
           const noteText = note ? parse(noteTextSchema, note.text) : null;
 
-          const created = groupName
-            ? await AccountGroupModel.create({
-                name: groupName,
-                ownerId,
-                nameKey: groupName.toLowerCase(),
-              }).catch(rethrowDuplicate)
-            : null;
+          const group = await groupFor();
           const last = (await accountsOf(ownerId)).at(-1);
           const [position] = positionsAfter(last ? positionOn(last, "GENERAL") : null, 1);
           const account = await GoAccountModel.create({
             ...ACCOUNT_DEFAULTS,
             ...fields,
             ownerId,
-            groupId: (group ?? created)?._id ?? null,
+            groupId: group?._id ?? null,
             positions: { GENERAL: position },
           });
           if (note && noteText) {
@@ -957,6 +1003,69 @@ function buildSchema() {
             });
           }
           return me(ctx);
+        },
+      }),
+
+      createBulkAccounts: t.field({
+        type: BulkAccountsPayloadRef,
+        description:
+          "Add bulk accounts named `prefix` plus each number from `startAt` (0 or 1) to `last`, " +
+          'padded to `digits` ("aaa", 50, 4 → aaa0000 … aaa0050), at the end of the owner\'s ' +
+          "order, with one team and optionally a group (`groupId`, or a new one named " +
+          "`newGroupName`, only made if an account is). Names the owner already has (ignoring " +
+          "case) are skipped. Everything is checked before anything is saved.",
+        args: {
+          prefix: t.arg.string({ required: true }),
+          last: t.arg.int({ required: true }),
+          digits: t.arg.int({ required: true }),
+          startAt: t.arg.int({ required: true }),
+          team: t.arg({ type: TeamEnum }),
+          groupId: t.arg.id(),
+          newGroupName: t.arg.string({ description: "Create a group with this name for them." }),
+        },
+        resolve: async (_root, args, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const spec = parse(bulkAccountsSchema, {
+            prefix: args.prefix,
+            last: args.last,
+            digits: args.digits,
+            startAt: args.startAt,
+          });
+          const team = parse(newAccountSchema.shape.team, args.team ?? undefined);
+          const groupFor = await groupChoice(ctx, args.groupId, args.newGroupName);
+
+          const accounts = await accountsOf(ownerId);
+          const taken = new Set(accounts.map((a) => accountNameKey(a.name)));
+          const names: string[] = [];
+          const skipped: string[] = [];
+          for (const name of bulkNames(spec)) {
+            const key = accountNameKey(name);
+            if (taken.has(key)) skipped.push(name);
+            else {
+              names.push(name);
+              taken.add(key);
+            }
+          }
+          if (names.length) {
+            const group = await groupFor();
+            const last = accounts.at(-1);
+            const positions = positionsAfter(
+              last ? positionOn(last, "GENERAL") : null,
+              names.length,
+            );
+            await GoAccountModel.insertMany(
+              names.map((name, i) => ({
+                ...ACCOUNT_DEFAULTS,
+                ...(team ? { team } : {}),
+                name,
+                bulk: true,
+                ownerId,
+                groupId: group?._id ?? null,
+                positions: { GENERAL: positions[i] },
+              })),
+            );
+          }
+          return { me: await me(ctx), created: names.length, skipped };
         },
       }),
 

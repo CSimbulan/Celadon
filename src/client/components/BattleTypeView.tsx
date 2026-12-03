@@ -54,6 +54,7 @@ import {
   type CardSortable,
 } from "./Groups";
 import { PokemonDetailsDialog } from "./PokemonDetailsDialog";
+import { useBulkFilter } from "./BulkToggle";
 import { SortBy, usePageSort } from "./SortBy";
 import { RatingLetter } from "./RatingLetter";
 import { Alert, button } from "./ui";
@@ -98,11 +99,12 @@ export function BattleTypeView({ type }: { type: PartyType }) {
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const bulk = useBulkFilter("battleType", me?.accounts ?? NONE);
   const {
     sorted: accounts,
     sort,
     sortBy,
-  } = usePageSort(me?.accounts ?? NONE, {
+  } = usePageSort(bulk.shown, {
     page: "battleType",
     ownLabel: "Battle Order",
     extraLabel: "Party Rank",
@@ -162,6 +164,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
       {me && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <SortBy {...sortBy} />
+          {bulk.toggle}
           <GroupFilterBar groups={me.groups} value={filter} onChange={setFilter} />
         </div>
       )}
@@ -181,6 +184,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
           <Link href="/accounts" className={button.save}>
             Go to General
           </Link>
+          {bulk.emptyHint}
         </div>
       ) : me ? (
         shown.length === 0 ? (

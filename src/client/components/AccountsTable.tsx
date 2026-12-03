@@ -20,6 +20,7 @@ import {
 } from "@/lib/accounts";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { DeleteAccountMutation, UpdateAccountMutation } from "../operations";
+import { BulkChip } from "./BulkToggle";
 import { ConfirmDelete } from "./Dialog";
 import { GroupedRows, TableDragContext, useTableDrag, type RowSortable } from "./DraggableRows";
 import { EditableCell } from "./EditableCell";
@@ -81,8 +82,11 @@ export function AccountsTable({
   groups,
   groupInfo,
   onOpenNotes,
+  toolbar,
 }: {
   accounts: DashboardAccount[];
+  /** Shown at the end of the row above the table (the Show bulk accounts switch). */
+  toolbar?: ReactNode;
   groups: readonly Group[];
   groupInfo: Map<string, GroupInfo>;
   onOpenNotes: (account: DashboardAccount) => void;
@@ -149,6 +153,7 @@ export function AccountsTable({
             ? "Drag a row by its grip to reorder. Click a column heading to sort."
             : "Sorted by a column. Dragging a row saves this order as Your Order."}
         </span>
+        {toolbar && <div className="sm:ml-auto">{toolbar}</div>}
       </div>
 
       {problem && <Alert tone="error">{problem}</Alert>}
@@ -211,6 +216,15 @@ export function AccountsTable({
                 />
               )}
             />
+            {sorted.length === 0 && (
+              <tbody>
+                <tr>
+                  <td colSpan={COLUMNS.length + 3} className="text-muted px-3 py-6 text-center">
+                    Every account is a bulk account. Turn on Show bulk accounts to see them.
+                  </td>
+                </tr>
+              </tbody>
+            )}
           </table>
         </TableDragContext>
       </div>
@@ -321,7 +335,12 @@ function AccountRow({
           validate={text("name")}
           onSave={(v) => onSave({ name: v })}
           maxLength={NAME_MAX}
-          display={<span className="font-medium">{account.name}</span>}
+          display={
+            <span className="flex items-center gap-1.5">
+              <span className="font-medium">{account.name}</span>
+              {account.bulk && <BulkChip />}
+            </span>
+          }
         />,
         `${cellBg} sticky left-0 z-[1]`,
         groupStripStyle(groupInfo),
@@ -426,6 +445,16 @@ function AccountRow({
               onNewGroup={onNewGroup}
               onProblem={onProblem}
             />
+            <MenuSeparator className="bg-border my-1 h-px" />
+            <MenuItem>
+              <button
+                type="button"
+                onClick={() => onSave({ bulk: !account.bulk })}
+                className="flex w-full rounded-md px-3 py-2 data-focus:bg-highlight"
+              >
+                {account.bulk ? "Unmark as Bulk" : "Mark as Bulk"}
+              </button>
+            </MenuItem>
             <MenuSeparator className="bg-border my-1 h-px" />
             <MenuItem>
               <button

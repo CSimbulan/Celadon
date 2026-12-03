@@ -296,6 +296,106 @@ describe("accounts", () => {
   });
 });
 
+describe("bulk accounts", () => {
+  const BULK = `mutation ($prefix: String!, $last: Int!, $digits: Int!, $startAt: Int!, $team: Team, $groupId: ID, $newGroupName: String) {
+    createBulkAccounts(prefix: $prefix, last: $last, digits: $digits, startAt: $startAt, team: $team, groupId: $groupId, newGroupName: $newGroupName) {
+      created
+      skipped
+      me { groups { id name } accounts { name team bulk groupId } }
+    }
+  }`;
+  const bulk = (userId: string, vars: object) =>
+    run(userId, BULK, { digits: 2, startAt: 0, ...vars }).then((d) => d.createBulkAccounts);
+
+  it("are made at the end, padded, with one team and a new group", async () => {
+    await addAccount(ann, { name: "Main" });
+    const result = await bulk(ann, {
+      prefix: "aaa",
+      last: 3,
+      digits: 4,
+      startAt: 1,
+      team: "MYSTIC",
+      newGroupName: "Farm",
+    });
+    expect(result.created).toBe(3);
+    expect(result.skipped).toEqual([]);
+    const [farm] = result.me.groups;
+    expect(farm.name).toBe("Farm");
+    expect(result.me.accounts).toEqual([
+      { name: "Main", team: "NONE", bulk: false, groupId: null },
+      { name: "aaa0001", team: "MYSTIC", bulk: true, groupId: farm.id },
+      { name: "aaa0002", team: "MYSTIC", bulk: true, groupId: farm.id },
+      { name: "aaa0003", team: "MYSTIC", bulk: true, groupId: farm.id },
+    ]);
+  });
+
+  it("skip names the owner already has, ignoring case", async () => {
+    await addAccount(ann, { name: "AAA01" });
+    await addAccount(bob, { name: "aaa02" });
+    const result = await bulk(ann, { prefix: "aaa", last: 2 });
+    expect(result.created).toBe(2);
+    expect(result.skipped).toEqual(["aaa01"]);
+    expect(await names(ann)).toEqual(["AAA01", "aaa00", "aaa02"]);
+  });
+
+  it("make no new group when every name is skipped", async () => {
+    await bulk(ann, { prefix: "b", last: 1 });
+    const result = await bulk(ann, { prefix: "b", last: 1, newGroupName: "Empty" });
+    expect(result).toMatchObject({ created: 0, skipped: ["b00", "b01"] });
+    expect(await AccountGroupModel.countDocuments()).toBe(0);
+  });
+
+  it("refuse bad input and someone else's group, saving nothing", async () => {
+    const bobGroup = await AccountGroupModel.create({
+      ownerId: bob,
+      name: "Bob's",
+      nameKey: "bob's",
+    });
+    const bad: object[] = [
+      { prefix: "a", last: 100 }, // needs 3 digits
+      { prefix: " ", last: 1 },
+      { prefix: "a", last: 600, digits: 3 },
+      { prefix: "a", last: 1, startAt: 2 },
+      { prefix: "a", last: 1, groupId: "x", newGroupName: "Both" },
+    ];
+    for (const vars of bad) {
+      expect(await errorCode(ann, BULK, { digits: 2, startAt: 0, ...vars })).toBe("BAD_USER_INPUT");
+    }
+    expect(
+      await errorCode(ann, BULK, {
+        prefix: "a",
+        last: 1,
+        digits: 2,
+        startAt: 0,
+        groupId: bobGroup._id.toString(),
+      }),
+    ).toBe("NOT_FOUND");
+    expect(await GoAccountModel.countDocuments()).toBe(0);
+    expect(await AccountGroupModel.countDocuments({ ownerId: ann })).toBe(0);
+  });
+
+  it("can be added one at a time, marked and unmarked", async () => {
+    const one = await run(
+      ann,
+      `mutation { createAccount(input: { name: "Spare", bulk: true }) { accounts { id bulk } } }`,
+    );
+    const { id, bulk: made } = one.createAccount.accounts[0];
+    expect(made).toBe(true);
+    const update = `mutation ($id: ID!, $bulk: Boolean) { updateAccount(id: $id, input: { bulk: $bulk }) { bulk } }`;
+    expect((await run(ann, update, { id, bulk: false })).updateAccount.bulk).toBe(false);
+    expect((await run(ann, update, { id, bulk: true })).updateAccount.bulk).toBe(true);
+  });
+
+  it("read as not bulk when saved before the flag existed", async () => {
+    const { id } = await addAccount(ann, { name: "Old" });
+    await GoAccountModel.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(id) },
+      { $unset: { bulk: "" } },
+    );
+    expect((await run(ann, `{ me { accounts { bulk } } }`)).me.accounts).toEqual([{ bulk: false }]);
+  });
+});
+
 describe("groups", () => {
   const GROUP_FIELDS = `id name tags favorite color`;
   const CREATE = `mutation ($input: GroupInput!) { createGroup(input: $input) { groups { ${GROUP_FIELDS} } } }`;

@@ -3,11 +3,17 @@
 import { useMutation } from "@apollo/client/react";
 import { useState, type FormEvent } from "react";
 import { COUNT_MAX, fieldError, LEVEL, newAccountSchema } from "@/lib/accounts";
-import { GROUP_NAME_MAX, groupNameError, sortGroups } from "@/lib/groups";
 import { noteTextSchema } from "@/lib/notes";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { CreateAccountMutation } from "../operations";
 import { Dialog } from "./Dialog";
+import {
+  dialogSelectClass as selectClass,
+  GroupChoiceFields,
+  groupVariables,
+  NEW_GROUP,
+  newGroupProblem as groupProblemIn,
+} from "./GroupChoice";
 import type { Group } from "./Groups";
 import { emptyNoteDraft, NoteDraftFields, type NoteDraft } from "./Notes";
 import { TextField } from "./TextField";
@@ -24,13 +30,6 @@ const EMPTY = {
   maxParticles: "0",
 };
 type Draft = typeof EMPTY;
-
-/** The Group dropdown's value for "make a new group" (otherwise a group id, or "" for none). */
-const NEW_GROUP = "__new__";
-
-const selectClass =
-  // White, list included, like the text boxes beside it (other dropdowns stay sage).
-  "white-options border-border bg-field focus:border-brand-text focus:ring-brand/30 rounded-lg border px-3 py-2.5 text-base outline-none focus:ring-2 sm:text-sm";
 
 const NUMBER_FIELDS = ["level", "raidPasses", "remoteRaidPasses", "maxParticles"] as const;
 
@@ -62,6 +61,7 @@ export function AddAccountDialog({
   const [group, setGroup] = useState("");
   const [newGroupName, setNewGroupName] = useState("");
   const [note, setNote] = useState<NoteDraft>(emptyNoteDraft);
+  const [bulk, setBulk] = useState(false);
   const [errors, setErrors] = useState<Problems>({});
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [create, { loading, error }] = useMutation(CreateAccountMutation);
@@ -69,6 +69,7 @@ export function AddAccountDialog({
   const dirty =
     (Object.keys(EMPTY) as (keyof Draft)[]).some((k) => draft[k] !== EMPTY[k]) ||
     group !== "" ||
+    bulk ||
     newGroupName.trim() !== "" ||
     note.text.trim() !== "";
 
@@ -77,19 +78,12 @@ export function AddAccountDialog({
     setGroup("");
     setNewGroupName("");
     setNote(emptyNoteDraft());
+    setBulk(false);
     setErrors({});
     setConfirmDiscard(false);
   }
 
-  /** The new group name's problem, if it's being made: blank, too long, or already taken. */
-  function newGroupProblem(name: string): string | null {
-    const problem = groupNameError(name);
-    if (problem) return problem;
-    const key = name.trim().toLowerCase();
-    return groups.some((g) => g.name.toLowerCase() === key)
-      ? "A group with that name already exists"
-      : null;
-  }
+  const newGroupProblem = (name: string) => groupProblemIn(name, groups);
 
   function requestClose() {
     if (dirty) setConfirmDiscard(true);
@@ -125,9 +119,8 @@ export function AddAccountDialog({
     try {
       await create({
         variables: {
-          input: parsed.data,
-          groupId: group && !making ? group : null,
-          newGroupName: making ? newGroupName.trim() : null,
+          input: { ...parsed.data, bulk },
+          ...groupVariables(group, newGroupName),
           note: noteText?.success
             ? {
                 text: noteText.data,
@@ -233,52 +226,24 @@ export function AddAccountDialog({
               ))}
             </select>
           </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="add-account-group" className="text-sm font-medium">
-              Group
-            </label>
-            <select
-              id="add-account-group"
-              value={group}
-              onChange={(e) => {
-                setGroup(e.target.value);
-                if (errors.newGroupName) setErrors((x) => ({ ...x, newGroupName: undefined }));
-              }}
-              className={selectClass}
-            >
-              <option value="">No Group</option>
-              {sortGroups(groups).map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.favorite ? `★ ${g.name}` : g.name}
-                </option>
-              ))}
-              <option value={NEW_GROUP}>New Group</option>
-            </select>
-          </div>
-          {group === NEW_GROUP && (
-            <div className="sm:col-span-2">
-              <TextField
-                label="New Group Name"
-                value={newGroupName}
-                onChange={(e) => {
-                  setNewGroupName(e.target.value);
-                  if (errors.newGroupName && !newGroupProblem(e.target.value)) {
-                    setErrors((x) => ({ ...x, newGroupName: undefined }));
-                  }
-                }}
-                maxLength={GROUP_NAME_MAX}
-                autoFocus
-                aria-invalid={!!errors.newGroupName}
-                help={
-                  errors.newGroupName ? (
-                    <span className="text-danger-text">{errors.newGroupName}</span>
-                  ) : (
-                    "The group is created along with the account."
-                  )
-                }
-              />
-            </div>
-          )}
+          <GroupChoiceFields
+            id="add-account-group"
+            groups={groups}
+            group={group}
+            onGroup={(next) => {
+              setGroup(next);
+              if (errors.newGroupName) setErrors((x) => ({ ...x, newGroupName: undefined }));
+            }}
+            newGroupName={newGroupName}
+            onNewGroupName={(name) => {
+              setNewGroupName(name);
+              if (errors.newGroupName && !newGroupProblem(name)) {
+                setErrors((x) => ({ ...x, newGroupName: undefined }));
+              }
+            }}
+            problem={errors.newGroupName}
+            help="The group is created along with the account."
+          />
           {field("level", "Level", { inputMode: "numeric", min: LEVEL.min, max: LEVEL.max })}
           {field("friendCode", "Friend Code", {
             inputMode: "numeric",
@@ -288,6 +253,18 @@ export function AddAccountDialog({
           {field("raidPasses", "Raid Passes", { inputMode: "numeric", max: COUNT_MAX })}
           {field("remoteRaidPasses", "Remote Raid Passes", { inputMode: "numeric" })}
           {field("maxParticles", "Max Particles", { inputMode: "numeric" })}
+          <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={bulk}
+              onChange={(e) => setBulk(e.target.checked)}
+              className="size-4"
+            />
+            Bulk Account
+            <span className="text-muted font-normal">
+              (hidden on every page unless Show bulk accounts is on)
+            </span>
+          </label>
           <div className="border-border border-t pt-3 sm:col-span-2">
             <NoteDraftFields
               id="add-account-note"

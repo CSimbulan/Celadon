@@ -55,6 +55,7 @@ export const accountPatchSchema = z.object({
   raidPasses: count("Raid passes").optional(),
   remoteRaidPasses: count("Remote raid passes").optional(),
   maxParticles: count("Max Particles").optional(),
+  bulk: z.boolean().optional(),
 });
 
 export type AccountPatch = z.infer<typeof accountPatchSchema>;
@@ -72,6 +73,7 @@ export const ACCOUNT_DEFAULTS = {
   raidPasses: 0,
   remoteRaidPasses: 0,
   maxParticles: 0,
+  bulk: false,
 } as const;
 
 /** The first problem with a value for one field, or null if it's fine. */
@@ -79,3 +81,68 @@ export function fieldError<K extends keyof AccountPatch>(key: K, value: unknown)
   const result = accountPatchSchema.shape[key].safeParse(value);
   return result.success ? null : (result.error.issues[0]?.message ?? "Invalid value");
 }
+
+/** At most this many accounts from one Create Bulk Accounts. */
+export const BULK_MAX = 500;
+export const BULK_DIGITS = { min: 1, max: 6 } as const;
+
+/**
+ * Create Bulk Accounts: a name prefix and the last number, each number padded to `digits`.
+ * "aaa", last 50, 4 digits, starting at 0 → aaa0000 … aaa0050.
+ */
+export const bulkAccountsSchema = z
+  .object({
+    prefix: z.string().trim().min(1, "Enter a name prefix"),
+    last: z
+      .number({ error: "The last number must be a number" })
+      .int("The last number must be a whole number")
+      .min(0, "The last number can't be negative"),
+    digits: z
+      .number({ error: "Digits must be a number" })
+      .int("Digits must be a whole number")
+      .min(BULK_DIGITS.min, `Digits must be ${BULK_DIGITS.min} to ${BULK_DIGITS.max}`)
+      .max(BULK_DIGITS.max, `Digits must be ${BULK_DIGITS.min} to ${BULK_DIGITS.max}`),
+    startAt: z.union([z.literal(0), z.literal(1)]),
+  })
+  .superRefine((v, ctx) => {
+    if (v.prefix.length + v.digits > NAME_MAX) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["prefix"],
+        message: `With ${v.digits} digits the prefix can be at most ${NAME_MAX - v.digits} characters`,
+      });
+    }
+    if (v.last < v.startAt) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["last"],
+        message: `The last number must be at least ${v.startAt}`,
+      });
+    } else if (v.last - v.startAt + 1 > BULK_MAX) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["last"],
+        message: `Create at most ${BULK_MAX} accounts at once`,
+      });
+    }
+    const needed = String(v.last).length;
+    if (Number.isInteger(v.last) && v.last >= 0 && needed > v.digits) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["digits"],
+        message: `${v.last} needs at least ${needed} digits`,
+      });
+    }
+  });
+
+export type BulkAccounts = z.infer<typeof bulkAccountsSchema>;
+
+/** The names Create Bulk Accounts makes, in order (input already checked by `bulkAccountsSchema`). */
+export function bulkNames({ prefix, last, digits, startAt }: BulkAccounts): string[] {
+  const names: string[] = [];
+  for (let n = startAt; n <= last; n++) names.push(prefix.trim() + String(n).padStart(digits, "0"));
+  return names;
+}
+
+/** Names compared the way Create Bulk Accounts skips existing ones: trimmed, ignoring case. */
+export const accountNameKey = (name: string) => name.trim().toLowerCase();

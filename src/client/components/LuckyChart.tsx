@@ -9,6 +9,7 @@ import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
 import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
+import { useBulkFilter } from "./BulkToggle";
 import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
 
@@ -39,7 +40,8 @@ export function LuckyChart() {
   const isLucky = (a: string, b: string) => lucky.has(pairKey(a, b));
   const countFor = (id: string) =>
     (me?.accounts ?? []).filter((o) => o.id !== id && isLucky(id, o.id)).length;
-  const { sorted, sort, sortBy } = usePageSort(me?.accounts ?? NONE, {
+  const bulk = useBulkFilter("lucky", me?.accounts ?? NONE);
+  const { sorted, sort, sortBy } = usePageSort(bulk.shown, {
     page: "lucky",
     ownLabel: "Lucky Order",
     ownByDefault: false,
@@ -152,10 +154,14 @@ export function LuckyChart() {
           <Link href="/accounts" className={button.save}>
             Go to General
           </Link>
+          {bulk.emptyHint}
         </div>
       ) : me ? (
         <>
-          <SortBy {...sortBy} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <SortBy {...sortBy} />
+            {bulk.toggle}
+          </div>
           <p className="text-sm" role="status">
             <span className="font-semibold">{lucky.size}</span>{" "}
             {lucky.size === 1 ? "lucky pair" : "lucky pairs"}

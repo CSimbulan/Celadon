@@ -14,6 +14,7 @@ export const AccountFields = graphql(`
     remoteRaidPasses
     maxParticles
     groupId
+    bulk
   }
 `);
 
@@ -27,6 +28,7 @@ export const SortFields = graphql(`
     remoteRaidPasses
     maxParticles
     groupId
+    bulk
     generalPosition: position(tab: GENERAL)
   }
 `);
@@ -90,6 +92,7 @@ export const SideNavQuery = graphql(`
         name
         team
         groupId
+        bulk
       }
     }
   }
@@ -116,6 +119,44 @@ export const CreateAccountMutation = graphql(`
       }
       notes {
         ...NoteFields
+      }
+    }
+  }
+`);
+
+export const CreateBulkAccountsMutation = graphql(`
+  mutation CreateBulkAccounts(
+    $prefix: String!
+    $last: Int!
+    $digits: Int!
+    $startAt: Int!
+    $team: Team
+    $groupId: ID
+    $newGroupName: String
+  ) {
+    createBulkAccounts(
+      prefix: $prefix
+      last: $last
+      digits: $digits
+      startAt: $startAt
+      team: $team
+      groupId: $groupId
+      newGroupName: $newGroupName
+    ) {
+      created
+      skipped
+      me {
+        id
+        groups {
+          ...GroupFields
+        }
+        accounts {
+          ...AccountFields
+          position(tab: GENERAL)
+          notes {
+            ...NoteFields
+          }
+        }
       }
     }
   }

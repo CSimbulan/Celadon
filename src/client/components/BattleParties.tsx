@@ -27,6 +27,7 @@ import { PartyTypeBadge, PokemonAvatar } from "./PokemonBadges";
 import { TeamEmblem } from "./TeamChip";
 import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
+import { useBulkFilter } from "./BulkToggle";
 import { SortBy, usePageSort } from "./SortBy";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 import { Alert, button } from "./ui";
@@ -303,7 +304,8 @@ export function BattleParties() {
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
-  const { sorted, sort, sortBy } = usePageSort(me?.accounts ?? NONE, {
+  const bulk = useBulkFilter("battle", me?.accounts ?? NONE);
+  const { sorted, sort, sortBy } = usePageSort(bulk.shown, {
     page: "battle",
     ownLabel: "Battle Order",
     extraLabel: "Top-Rated Parties",
@@ -407,11 +409,13 @@ export function BattleParties() {
           <Link href="/accounts" className={button.save}>
             Go to General
           </Link>
+          {bulk.emptyHint}
         </div>
       ) : me ? (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <SortBy {...sortBy} />
+            {bulk.toggle}
             <p className="text-sm" role="status">
               <span className="font-semibold">{needingWork}</span> of {allParties.length}{" "}
               {allParties.length === 1 ? "party needs" : "parties need"} work

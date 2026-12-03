@@ -1,7 +1,7 @@
 "use client";
 
-// The side nav on every signed-in page: the owner's groups and accounts, in two sections that
-// collapse. Docked at `lg` and wider (the menu button hides it); a drawer on narrower screens.
+// The side nav on every signed-in page: the owner's groups, accounts and bulk accounts, in
+// sections that collapse (Bulk Accounts only when there are some, collapsed at first). Docked at `lg` and wider (the menu button hides it); a drawer on narrower screens.
 // What's open is kept per device in localStorage. Items aren't links yet.
 
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from "react";
 import { groupsInOrder } from "@/lib/groups";
+import type { Team } from "@/lib/teams";
 import {
   applySideNav,
   parseSideNav,
@@ -175,13 +176,15 @@ export function SideNavLayout({ children }: { children: ReactNode }) {
 /** One group or account, lit up under the pointer (the list draws the lines, edge to edge). */
 const ITEM = "hover:bg-highlight flex min-w-0 items-center gap-2 px-4 py-1.5 transition-colors";
 
-/** The two sections: Groups, then Accounts (General order). */
+/** The sections: Groups, Accounts (General order), then Bulk Accounts if there are any. */
 function SideNavContent() {
-  const { groups: groupsOpen, accounts: accountsOpen, set } = useSideNav();
+  const { groups: groupsOpen, accounts: accountsOpen, bulk: bulkOpen, set } = useSideNav();
   const { data, loading, error } = useQuery(SideNavQuery);
-  const accounts = useMemo(() => data?.me?.accounts ?? [], [data]);
-  const groups = useMemo(() => groupsInOrder(data?.me?.groups ?? [], accounts), [data, accounts]);
-  const groupInfo = useGroupInfo(groups, accounts);
+  const all = useMemo(() => data?.me?.accounts ?? [], [data]);
+  const accounts = useMemo(() => all.filter((a) => !a.bulk), [all]);
+  const bulkAccounts = useMemo(() => all.filter((a) => a.bulk), [all]);
+  const groups = useMemo(() => groupsInOrder(data?.me?.groups ?? [], all), [data, all]);
+  const groupInfo = useGroupInfo(groups, all);
 
   const status = loading && !data ? "Loading…" : error && !data ? "Couldn't load." : null;
 
@@ -230,15 +233,32 @@ function SideNavContent() {
         ) : accounts.length === 0 ? (
           <Status>None yet.</Status>
         ) : (
-          accounts.map((account) => (
-            <li key={account.id} className={ITEM}>
-              <TeamEmblem team={account.team} size={18} labelled />
-              <span className="min-w-0 truncate text-sm">{account.name}</span>
-            </li>
-          ))
+          accounts.map((account) => <AccountItem key={account.id} account={account} />)
         )}
       </Section>
+      {!status && bulkAccounts.length > 0 && (
+        <Section
+          flag="bulk"
+          title="Bulk Accounts"
+          count={bulkAccounts.length}
+          open={bulkOpen}
+          onToggle={() => set({ bulk: !bulkOpen })}
+        >
+          {bulkAccounts.map((account) => (
+            <AccountItem key={account.id} account={account} />
+          ))}
+        </Section>
+      )}
     </div>
+  );
+}
+
+function AccountItem({ account }: { account: { name: string; team: Team } }) {
+  return (
+    <li className={ITEM}>
+      <TeamEmblem team={account.team} size={18} labelled />
+      <span className="min-w-0 truncate text-sm">{account.name}</span>
+    </li>
   );
 }
 

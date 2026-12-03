@@ -15,9 +15,13 @@ const selectClass =
 export function NotesFeed({
   notes,
   accounts,
+  filterAccounts = accounts,
 }: {
   notes: NoteFieldsFragment[];
-  accounts: { id: string; name: string }[];
+  /** Every account, to name each note's account. */
+  accounts: readonly { id: string; name: string }[];
+  /** The accounts offered in the account filter (General leaves out hidden bulk ones). */
+  filterAccounts?: readonly { id: string; name: string }[];
 }) {
   const [tab, setTab] = useState<NoteTab | "">("");
   const [accountId, setAccountId] = useState("");
@@ -59,7 +63,7 @@ export function NotesFeed({
             className={selectClass}
           >
             <option value="">All accounts</option>
-            {accounts.map((a) => (
+            {filterAccounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>

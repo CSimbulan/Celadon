@@ -12,6 +12,8 @@ type AccountGroup {
 Account fields. Leave a field out to keep it (or, when creating, to use its default).
 """
 input AccountInput {
+  bulk: Boolean
+
   """12 digits; spaces and dashes are ignored."""
   friendCode: String
   level: Int
@@ -68,10 +70,27 @@ enum BattleRating {
   S
 }
 
+"""
+After Create Bulk Accounts: the owner, and which names were made or skipped.
+"""
+type BulkAccountsPayload {
+  """How many accounts were made."""
+  created: Int!
+  me: User!
+
+  """Names left out because the owner already has an account by that name."""
+  skipped: [String!]!
+}
+
 """A Pokémon GO account."""
 type GoAccount {
   """Its battle parties, in type order (types with none are left out)."""
   battleParties: [BattleParty!]!
+
+  """
+  A bulk account: pages hide it unless their Show bulk accounts toggle is on.
+  """
+  bulk: Boolean!
   createdAt: String!
 
   """12 digits, or an empty string."""
@@ -217,6 +236,21 @@ type Mutation {
     newGroupName: String
     note: NewAccountNoteInput
   ): User!
+
+  """
+  Add bulk accounts named `prefix` plus each number from `startAt` (0 or 1) to `last`, padded to `digits` ("aaa", 50, 4 → aaa0000 … aaa0050), at the end of the owner's order, with one team and optionally a group (`groupId`, or a new one named `newGroupName`, only made if an account is). Names the owner already has (ignoring case) are skipped. Everything is checked before anything is saved.
+  """
+  createBulkAccounts(
+    digits: Int!
+    groupId: ID
+    last: Int!
+
+    """Create a group with this name for them."""
+    newGroupName: String
+    prefix: String!
+    startAt: Int!
+    team: Team
+  ): BulkAccountsPayload!
 
   """Add an account group. Returns the owner (with `groups`)."""
   createGroup(input: GroupInput!): User!

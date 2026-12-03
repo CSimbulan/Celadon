@@ -146,6 +146,15 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   pick a group or name a new one, and write a General note: one `createAccount` call (`groupId` /
   `newGroupName` / `note`) checks all of it before saving anything, so a bad note or taken group
   name leaves no half-made account or empty group.
+- Bulk accounts (`GoAccount.bulk`): throwaway accounts, hidden on every page until that page's
+  "Show bulk accounts" switch is on (`useBulkFilter` in `BulkToggle.tsx`, per device as
+  `celadon.showBulk.<page>`; only shown when there are bulk accounts). It filters before sorting
+  and doesn't turn dragging off: moves use neighbour ids, so hidden accounts keep their places.
+  Add Account has a Bulk Account checkbox; Create Bulk Accounts (`BulkAccountsDialog.tsx`,
+  `createBulkAccounts`) makes prefix + each number from 0 or 1 to the last, padded to N digits
+  (`bulkNames`, at most `BULK_MAX`), skipping names the owner already has (ignoring case); a new
+  group is only made if an account is. Rows' ⋮ menu marks or unmarks one. The side nav lists
+  them in their own Bulk Accounts section, collapsed by default.
 - Lucky Chart (`/lucky`, `LuckyChart.tsx`): a `LuckyPair` document exists only while two accounts
   are lucky friends, unique per owner by `pairKey` ("<id>:<id>", sorted). Don't put a unique index
   on the `accountIds` array: that would allow only one lucky friend per account. Wider screens

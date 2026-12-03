@@ -22,6 +22,7 @@ import { OutboxDialog, type OutboxDialogMode, type OutboxEntry } from "./OutboxD
 import { OutboxAddTile, OutboxTile } from "./OutboxTile";
 import { ownedName, toInput, toView } from "./OwnedPokemon";
 import { ACCOUNT_CARD_REM, SLOT_GRID_FIXED } from "./PokemonTile";
+import { useBulkFilter } from "./BulkToggle";
 import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
@@ -79,12 +80,13 @@ export function Outbox() {
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
+  const bulk = useBulkFilter("outbox", me?.accounts ?? NONE);
   // By default in the owner's own Outbox order (dragged here), falling back to the General order.
   const {
     sorted: accounts,
     sort,
     sortBy,
-  } = usePageSort(me?.accounts ?? NONE, {
+  } = usePageSort(bulk.shown, {
     page: "trade",
     ownLabel: "Outbox Order",
     extraLabel: "Pokémon Count",
@@ -240,6 +242,7 @@ export function Outbox() {
           <Link href="/accounts" className={button.save}>
             Go to General
           </Link>
+          {bulk.emptyHint}
         </div>
       ) : me ? (
         <>
@@ -302,6 +305,7 @@ export function Outbox() {
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <SortBy {...sortBy} />
+            {bulk.toggle}
             <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
             <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
           </div>
