@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { connectDb } from "../src/server/db/connect";
 import {
+  AccountGroupModel,
   BattlePartyModel,
   GoAccountModel,
   LuckyPairModel,
@@ -118,6 +119,72 @@ describe("accounts", () => {
       "BAD_USER_INPUT",
     );
     expect(await GoAccountModel.countDocuments()).toBe(0);
+  });
+
+  describe("created with a group and a note", () => {
+    const CREATE = `mutation ($input: AccountInput!, $groupId: ID, $newGroupName: String, $note: NewAccountNoteInput) {
+      createAccount(input: $input, groupId: $groupId, newGroupName: $newGroupName, note: $note) {
+        groups { id name }
+        accounts { name groupId notes { tab text priority category } }
+        notes { text }
+      }
+    }`;
+    const groupId = async (userId: string, name: string) =>
+      (
+        await run(
+          userId,
+          `mutation ($n: String!) { createGroup(input: { name: $n }) { groups { id name } } }`,
+          {
+            n: name,
+          },
+        )
+      ).createGroup.groups.find((g: { name: string }) => g.name === name).id as string;
+
+    it("join an existing group and get a General note", async () => {
+      const raids = await groupId(ann, "Raids");
+      const data = await run(ann, CREATE, {
+        input: { name: "Ash" },
+        groupId: raids,
+        note: { text: " Trade the Shinies ", priority: "HIGH", category: "TRADE" },
+      });
+      const ash = data.createAccount.accounts[0];
+      expect(ash.groupId).toBe(raids);
+      expect(ash.notes).toEqual([
+        { tab: "GENERAL", text: "Trade the Shinies", priority: "HIGH", category: "TRADE" },
+      ]);
+      expect(data.createAccount.notes).toEqual([{ text: "Trade the Shinies" }]);
+    });
+
+    it("make a new group named for them", async () => {
+      const data = await run(ann, CREATE, { input: { name: "Ash" }, newGroupName: " Alts " });
+      const [alts] = data.createAccount.groups;
+      expect(alts.name).toBe("Alts");
+      expect(data.createAccount.accounts[0].groupId).toBe(alts.id);
+      expect(data.createAccount.accounts[0].notes).toEqual([]);
+    });
+
+    it("save nothing when any part is wrong", async () => {
+      const raids = await groupId(ann, "Raids");
+      const bobs = await groupId(bob, "Bob's");
+      const bad = [
+        { input: { name: "Ash" }, newGroupName: "RAIDS" }, // taken, ignoring case
+        { input: { name: "Ash" }, newGroupName: " " },
+        { input: { name: "Ash" }, newGroupName: "x".repeat(31) },
+        { input: { name: "Ash" }, groupId: raids, newGroupName: "Other" },
+        { input: { name: "Ash" }, note: { text: "  " } },
+        { input: { name: "" }, newGroupName: "Fresh", note: { text: "hi" } },
+      ];
+      for (const variables of bad) {
+        expect(await errorCode(ann, CREATE, variables)).toBe("BAD_USER_INPUT");
+      }
+      // Someone else's group is not found, as if it didn't exist.
+      expect(await errorCode(ann, CREATE, { input: { name: "Ash" }, groupId: bobs })).toBe(
+        "NOT_FOUND",
+      );
+      expect(await GoAccountModel.countDocuments()).toBe(0);
+      expect(await NoteModel.countDocuments()).toBe(0);
+      expect(await AccountGroupModel.countDocuments({ ownerId: ann })).toBe(1);
+    });
   });
 
   it("update one field at a time, keeping the rest", async () => {

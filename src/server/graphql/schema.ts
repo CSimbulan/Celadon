@@ -693,6 +693,15 @@ function buildSchema() {
     }),
   });
 
+  const NewAccountNoteInput = builder.inputType("NewAccountNoteInput", {
+    description: "A General note written while adding an account.",
+    fields: (t) => ({
+      text: t.string({ required: true }),
+      priority: t.field({ type: NotePriorityEnum }),
+      category: t.field({ type: NoteCategoryEnum }),
+    }),
+  });
+
   const MedalInput = builder.inputType("MedalInput", {
     description: "A medal's name, description and targets (only the targets for a built-in one).",
     fields: (t) => ({
@@ -774,19 +783,60 @@ function buildSchema() {
     fields: (t) => ({
       createAccount: t.field({
         type: UserRef,
-        description: "Add an account at the end of the owner's order. Returns the owner.",
-        args: { input: t.arg({ type: AccountInput, required: true }) },
-        resolve: async (_root, { input }, ctx) => {
+        description:
+          "Add an account at the end of the owner's order, optionally in a group (an existing " +
+          "one, `groupId`, or a new one named `newGroupName`) and with a General note. " +
+          "Everything is checked before anything is saved. Returns the owner.",
+        args: {
+          input: t.arg({ type: AccountInput, required: true }),
+          groupId: t.arg.id(),
+          newGroupName: t.arg.string({ description: "Create a group with this name for it." }),
+          note: t.arg({ type: NewAccountNoteInput }),
+        },
+        resolve: async (_root, { input, groupId, newGroupName, note }, ctx) => {
           const ownerId = requireUserId(ctx);
           const fields = parse(newAccountSchema, given(input));
+          if (groupId && newGroupName != null) {
+            throw badInput("Pick a group or name a new one, not both");
+          }
+          const group = groupId ? await ownedGroup(ctx, groupId) : null;
+          const groupName =
+            newGroupName != null ? parse(newGroupSchema.shape.name, newGroupName) : null;
+          if (
+            groupName &&
+            (await AccountGroupModel.exists({ ownerId, nameKey: groupName.toLowerCase() }))
+          ) {
+            throw duplicateGroupName();
+          }
+          const noteText = note ? parse(noteTextSchema, note.text) : null;
+
+          const created = groupName
+            ? await AccountGroupModel.create({
+                name: groupName,
+                ownerId,
+                nameKey: groupName.toLowerCase(),
+              }).catch(rethrowDuplicate)
+            : null;
           const last = (await accountsOf(ownerId)).at(-1);
           const [position] = positionsAfter(last ? positionOn(last, "GENERAL") : null, 1);
-          await GoAccountModel.create({
+          const account = await GoAccountModel.create({
             ...ACCOUNT_DEFAULTS,
             ...fields,
             ownerId,
+            groupId: (group ?? created)?._id ?? null,
             positions: { GENERAL: position },
           });
+          if (note && noteText) {
+            await NoteModel.create({
+              ownerId,
+              accountId: account._id,
+              tab: "GENERAL",
+              text: noteText,
+              priority: (note.priority ?? "NORMAL") as NotePriority,
+              category: (note.category ?? DEFAULT_NOTE_CATEGORY) as NoteCategory,
+              ownedPokemonId: null,
+            });
+          }
           return me(ctx);
         },
       }),

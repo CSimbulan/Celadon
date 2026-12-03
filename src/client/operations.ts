@@ -78,15 +78,26 @@ export const DashboardQuery = graphql(`
 `);
 
 export const CreateAccountMutation = graphql(`
-  mutation CreateAccount($input: AccountInput!) {
-    createAccount(input: $input) {
+  mutation CreateAccount(
+    $input: AccountInput!
+    $groupId: ID
+    $newGroupName: String
+    $note: NewAccountNoteInput
+  ) {
+    createAccount(input: $input, groupId: $groupId, newGroupName: $newGroupName, note: $note) {
       id
+      groups {
+        ...GroupFields
+      }
       accounts {
         ...AccountFields
         position(tab: GENERAL)
         notes {
           ...NoteFields
         }
+      }
+      notes {
+        ...NoteFields
       }
     }
   }

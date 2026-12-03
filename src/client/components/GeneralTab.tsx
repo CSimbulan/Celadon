@@ -76,7 +76,7 @@ export function GeneralTab() {
 
       {me && accounts.length > 0 && <NotesFeed notes={me.notes} accounts={accounts} />}
 
-      <AddAccountDialog open={adding} onClose={() => setAdding(false)} />
+      <AddAccountDialog open={adding} groups={me?.groups ?? []} onClose={() => setAdding(false)} />
       <ManageGroupsDialog
         open={managing}
         groups={me?.groups ?? []}

@@ -196,8 +196,17 @@ type Mutation {
   """
   addTradeFodder(accountId: ID!, note: String, pokemon: OwnedPokemonInput!, quantity: Int = 1): User!
 
-  """Add an account at the end of the owner's order. Returns the owner."""
-  createAccount(input: AccountInput!): User!
+  """
+  Add an account at the end of the owner's order, optionally in a group (an existing one, `groupId`, or a new one named `newGroupName`) and with a General note. Everything is checked before anything is saved. Returns the owner.
+  """
+  createAccount(
+    groupId: ID
+    input: AccountInput!
+
+    """Create a group with this name for it."""
+    newGroupName: String
+    note: NewAccountNoteInput
+  ): User!
 
   """Add an account group. Returns the owner (with `groups`)."""
   createGroup(input: GroupInput!): User!
@@ -287,6 +296,13 @@ type Mutation {
   Change an entry's tags, quantity or note (leave out what stays). Changing the tags to match another entry of the same account merges the two. Returns the owner.
   """
   updateTradeFodder(id: ID!, note: String, pokemon: OwnedPokemonInput, quantity: Int): User!
+}
+
+"""A General note written while adding an account."""
+input NewAccountNoteInput {
+  category: NoteCategory
+  priority: NotePriority
+  text: String!
 }
 
 type Note {

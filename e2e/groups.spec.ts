@@ -104,6 +104,51 @@ const tableUnits = (page: Page) =>
       ),
     );
 
+test("add accounts straight into a new or existing group, with a note", async ({
+  page,
+}, testInfo) => {
+  await signIn(page, testInfo.project.name);
+  const open = async () => {
+    await page.getByRole("button", { name: "Add Account" }).first().click();
+    return page.getByRole("dialog", { name: "Add Account" });
+  };
+
+  // A new group named in the dialog, made with the account, plus a High note.
+  let dialog = await open();
+  await dialog.getByLabel("Name", { exact: true }).fill("Ash");
+  await dialog.getByLabel("Group", { exact: true }).selectOption("__new__");
+  // A blank name is caught before anything is saved.
+  await dialog.getByRole("button", { name: "Add Account" }).click();
+  await expect(dialog.getByText("Enter a name")).toBeVisible();
+  await dialog.getByLabel("New Group Name").fill("Raid Team");
+  await dialog.getByLabel("New Note").fill("Save passes for Mewtwo");
+  await dialog.getByLabel("High priority").check();
+  await dialog.getByRole("button", { name: "Add Account" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Group for Ash")).toHaveValue(/.+/);
+  await expect(page.getByLabel("Group for Ash").locator("option:checked")).toHaveText("Raid Team");
+  await expect(page.getByRole("button", { name: "Notes for Ash (1 open)" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Notes feed" })).toContainText(
+    "Save passes for Mewtwo",
+  );
+
+  // The next account picks the group that now exists; the same name can't be made twice.
+  dialog = await open();
+  await dialog.getByLabel("Name", { exact: true }).fill("Brock");
+  await dialog.getByLabel("Group", { exact: true }).selectOption("__new__");
+  await dialog.getByLabel("New Group Name").fill("raid team");
+  await dialog.getByRole("button", { name: "Add Account" }).click();
+  await expect(dialog.getByText("A group with that name already exists")).toBeVisible();
+  await dialog.getByLabel("Group", { exact: true }).selectOption({ label: "Raid Team" });
+  await expect(dialog.getByLabel("New Group Name")).toBeHidden();
+  await dialog.getByRole("button", { name: "Add Account" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("Group for Brock").locator("option:checked")).toHaveText(
+    "Raid Team",
+  );
+  await expect(page.getByRole("button", { name: "Notes for Brock" })).toBeVisible();
+});
+
 test("tables box a group's rows and move the group as one item", async ({ page }, testInfo) => {
   await signIn(page, testInfo.project.name);
   const gql = async (query: string, variables: Record<string, unknown> = {}) => {

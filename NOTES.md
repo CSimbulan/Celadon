@@ -123,7 +123,10 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   `GroupChip` plus a 3px color strip (`groupStripStyle`).
 - Note categories (`src/lib/notes.ts`): new notes default to `NONE`, a blank white chip; notes
   saved before categories existed read as `OTHER`. Adding a Pokémon from an empty battle slot can
-  include a note (`NoteDraftFields`), created right after the Pokémon is saved.
+  include a note (`NoteDraftFields`), created right after the Pokémon is saved. Add Account can
+  pick a group or name a new one, and write a General note: one `createAccount` call (`groupId` /
+  `newGroupName` / `note`) checks all of it before saving anything, so a bad note or taken group
+  name leaves no half-made account or empty group.
 - Lucky Chart (`/lucky`, `LuckyChart.tsx`): a `LuckyPair` document exists only while two accounts
   are lucky friends, unique per owner by `pairKey` ("<id>:<id>", sorted). Don't put a unique index
   on the `accountIds` array: that would allow only one lucky friend per account. Wider screens
