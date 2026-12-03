@@ -189,21 +189,38 @@ test("tables box a group's rows and move the group as one item", async ({ page }
     .poll(() => tableUnits(page))
     .toEqual(["Raid Team group", "Misty", "Raid Team group"]);
 
-  // Brock moved up next to Ash joins Ash's box.
+  // Brock moved up next to Ash joins Ash's box. Each step waits for what a screen reader
+  // announces, so no key lands before the drag has caught up.
   const announcement = page.locator("[role=status][aria-live=assertive]");
-  await page.getByRole("button", { name: "Drag Brock" }).focus();
+  // The move's save: the next drag waits for it, as the rows re-render when it comes back.
+  const moveSaved = () =>
+    page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/graphql") && !!res.request().postData()?.includes("moveAccounts"),
+    );
+  const brock = page.getByRole("button", { name: "Drag Brock" });
+  await brock.focus();
   await page.keyboard.press("Space");
+  await expect(brock).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("ArrowUp");
   await expect(announcement).toContainText("Brock moved to position");
+  let saved = moveSaved();
   await page.keyboard.press("Space");
+  await expect(announcement).toContainText("Dropped Brock");
+  await saved;
   await expect.poll(() => tableUnits(page)).toEqual(["Raid Team group", "Misty"]);
 
   // The whole group is one item: one step down puts it after Misty, and saves.
-  await page.getByRole("button", { name: "Drag the Raid Team group" }).focus();
+  const group = page.getByRole("button", { name: "Drag the Raid Team group" });
+  await group.focus();
   await page.keyboard.press("Space");
+  await expect(group).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("ArrowDown");
   await expect(announcement).toHaveText("the Raid Team group moved to position 2 of 2.");
+  saved = moveSaved();
   await page.keyboard.press("Space");
+  await expect(announcement).toHaveText("Dropped the Raid Team group at position 2 of 2.");
+  await saved;
   await expect.poll(() => tableUnits(page)).toEqual(["Misty", "Raid Team group"]);
   await page.reload();
   await expect.poll(() => tableUnits(page)).toEqual(["Misty", "Raid Team group"]);
