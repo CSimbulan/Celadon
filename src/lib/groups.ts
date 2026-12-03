@@ -142,3 +142,24 @@ export function groupRuns<A extends { id: string; groupId?: string | null }>(
   }
   return runs;
 }
+
+/**
+ * Groups in the order their first account appears in `accounts` (already in page order), then
+ * groups with no accounts, in their given order.
+ */
+export function groupsInOrder<G extends { id: string }>(
+  groups: readonly G[],
+  accounts: readonly { groupId?: string | null }[],
+): G[] {
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  const seen = new Set<string>();
+  const ordered: G[] = [];
+  for (const { groupId } of accounts) {
+    const group = groupId ? byId.get(groupId) : undefined;
+    if (group && !seen.has(group.id)) {
+      seen.add(group.id);
+      ordered.push(group);
+    }
+  }
+  return [...ordered, ...groups.filter((g) => !seen.has(g.id))];
+}

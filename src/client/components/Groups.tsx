@@ -290,26 +290,32 @@ function inOrder<T extends { id: string }>(order: readonly string[] | null, list
 /** How far the pointer must move after the order changes before it can change again. */
 const MOVE_AGAIN_PX = 16;
 
-const CARD_MIN_REM = 27;
-const GAP_PX = 12;
+/** The gap between cards inside a "grid" layout's group box (`gap-2`). */
+const BOX_GAP_PX = 8;
+/** A "grid" layout group box's 2px border and 6px padding (`border-2 p-1.5`), each side. */
+const BOX_FRAME_PX = 2 * (2 + 6);
 
-/** How many card columns fit in the list's width (like auto-fill with a 27rem minimum). */
-function useColumns(enabled: boolean) {
+/**
+ * How many `cardRem`-wide cards fit side by side inside a group box spanning the list's width:
+ * a box with more accounts than that wraps them onto more rows.
+ */
+function useColumns(cardRem: number | undefined) {
   const ref = useRef<HTMLUListElement>(null);
   const [columns, setColumns] = useState(1);
   useEffect(() => {
     const node = ref.current;
-    if (!enabled || !node) return;
+    if (!cardRem || !node) return;
     const measure = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const card = CARD_MIN_REM * rem;
-      setColumns(Math.max(1, Math.floor((node.clientWidth + GAP_PX) / (card + GAP_PX))));
+      const card = cardRem * rem;
+      const room = node.clientWidth - BOX_FRAME_PX;
+      setColumns(Math.max(1, Math.floor((room + BOX_GAP_PX) / (card + BOX_GAP_PX))));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [enabled]);
+  }, [cardRem]);
   return { ref, columns };
 }
 
@@ -688,25 +694,31 @@ export function GroupedDragContext<A>({
 /**
  * A page's account cards in the owner's order for `tab`, each run of one group's accounts in a
  * box labelled with the group, dragged as `useGroupedDrag` describes. A card's header is its
- * drag handle.
+ * drag handle. In the "grid" layout cards are a fixed width (`cardRem`, set by the card itself)
+ * and wrap; a group's box is as wide as the cards in it, wrapping them once the row is full.
  */
 export function GroupedAccountList<A extends GroupedAccount>({
   label,
   renderCard,
+  cardRem,
   ...options
 }: GroupedDragOptions<A> & {
   /** The list's accessible name. */
   label: string;
   renderCard: (account: A, sortable: CardSortable) => ReactNode;
+  /** "grid" layout: each card's width (it sets that width itself; this only counts columns). */
+  cardRem?: number;
 }) {
   const { layout, groups } = options;
   const drag = useGroupedDrag(options);
   const { runs, disabled, draggedCard, draggedBox } = drag;
-  const { ref: listRef, columns } = useColumns(layout === "grid");
+  const { ref: listRef, columns } = useColumns(layout === "grid" ? cardRem : undefined);
   const strategy = layout === "grid" ? rectSortingStrategy : verticalListSortingStrategy;
-  const listClass = layout === "grid" ? "grid items-start gap-3" : "flex flex-col gap-6";
-  const listStyle: CSSProperties | undefined =
-    layout === "grid" ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined;
+  // Phones fit one card per row: centred, so the spare room is shared on both sides.
+  const listClass =
+    layout === "grid"
+      ? "flex flex-wrap items-start gap-3 max-sm:justify-center"
+      : "flex flex-col gap-6";
 
   const overlay = (
     <>
@@ -734,7 +746,7 @@ export function GroupedAccountList<A extends GroupedAccount>({
 
   return (
     <GroupedDragContext drag={drag} overlay={overlay}>
-      <ul ref={listRef} className={listClass} style={listStyle} aria-label={label}>
+      <ul ref={listRef} className={listClass} aria-label={label}>
         {runs.map((run) =>
           run.kind === "single" ? (
             <SortableCard
@@ -847,7 +859,6 @@ function GroupBox<A extends GroupedAccount>({
       handleProps={disabled ? attributes : { ...attributes, ...listeners }}
       draggable={!disabled}
       faded={isDragging}
-      gridSpan
     >
       <SortableContext id={run.id} items={run.accounts.map((a) => a.id)} strategy={strategy}>
         {run.accounts.map((account) => (
@@ -874,7 +885,6 @@ function GroupBoxFrame({
   draggable = true,
   faded = false,
   lifted = false,
-  gridSpan = false,
   children,
 }: {
   info: GroupInfo;
@@ -888,8 +898,6 @@ function GroupBoxFrame({
   faded?: boolean;
   /** The dragged copy. */
   lifted?: boolean;
-  /** Spans `span` columns of the page's grid (not in the dragged copy). */
-  gridSpan?: boolean;
   children: ReactNode;
 }) {
   const { group, color } = info;
@@ -898,12 +906,14 @@ function GroupBoxFrame({
       ref={setNode}
       aria-label={`${group.name} group`}
       style={{
-        gridColumn: layout === "grid" && gridSpan ? `span ${span} / span ${span}` : undefined,
         opacity: faded ? 0.35 : undefined,
         ...groupBorderVar(color),
       }}
+      // The "grid" box is as wide as its cards (BOX_FRAME_PX is its border and padding).
       className={
-        "flex flex-col gap-2 rounded-2xl border-2 p-2 " +
+        (layout === "grid" ? "w-min " : "") +
+        "flex flex-col gap-2 rounded-2xl border-2 " +
+        (layout === "grid" ? "p-1.5 " : "p-2 ") +
         (color ? `${GROUP_BORDER} ${GROUP_TINT} ` : `border-border ${NEUTRAL_TINT} `) +
         (lifted ? "shadow-lg" : "")
       }
@@ -913,8 +923,9 @@ function GroupBoxFrame({
         {...handleProps}
         aria-label={`Drag the ${group.name} group`}
         style={color ? { background: color.background, color: color.text } : undefined}
+        // contain-inline-size: a long name or many tags wrap or cut short instead of widening the box.
         className={
-          "flex min-h-9 touch-none flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-1 " +
+          "flex min-h-9 touch-none flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-1 contain-inline-size " +
           (draggable ? "cursor-grab active:cursor-grabbing " : "") +
           (color ? "" : "bg-surface text-foreground border-border border")
         }
@@ -922,9 +933,9 @@ function GroupBoxFrame({
         <GroupLabel group={group} draggable={draggable} />
       </div>
       <ul
-        className={layout === "grid" ? "grid items-start gap-3" : "flex flex-col gap-3"}
+        className={layout === "grid" ? "grid items-start gap-2" : "flex flex-col gap-3"}
         style={
-          layout === "grid" ? { gridTemplateColumns: `repeat(${span}, minmax(0, 1fr))` } : undefined
+          layout === "grid" ? { gridTemplateColumns: `repeat(${span}, max-content)` } : undefined
         }
         aria-label={`${group.name} accounts`}
       >

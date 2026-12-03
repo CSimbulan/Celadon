@@ -12,6 +12,7 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   lucky: ["/lucky"],
   medals: ["/medals"],
   pokemon: ["/dev/pokemon"],
+  "side-nav": ["/trade"],
   theme: [],
   trade: ["/trade"],
   unown: ["/unown"],

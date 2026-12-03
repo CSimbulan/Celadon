@@ -121,6 +121,14 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   a one-card box there, which merges back when dropped next to the rest of its group. Trade now has
   its own order (`positions.TRADE`). Dragging is off while a filter hides accounts. Tables show
   `GroupChip` plus a 3px color strip (`groupStripStyle`).
+- Side nav (`SideNav.tsx`, in `AppShell`): Groups then Accounts (team emblem, General order;
+  groups by their first account, then empty ones, `groupsInOrder`), from its own `SideNav` query
+  that the cache keeps current. Docked at `lg`+, a Headless UI drawer below; the top bar's menu
+  button hides or opens it. Open/collapsed state per device in localStorage (`celadon.sideNav`,
+  `src/lib/side-nav.ts`); an inline script in the root layout marks closed parts on `<html>`
+  before the first paint and `globals.css` hides them, so a hidden nav doesn't flash open.
+  Items aren't links yet. Its empty text is "None yet." so it doesn't clash with page text in
+  e2e tests; its lists have no accessible name (the battle page's list is named "Accounts").
 - Note categories (`src/lib/notes.ts`): new notes default to `NONE`, a blank white chip; notes
   saved before categories existed read as `OTHER`. Adding a Pokémon from an empty battle slot can
   include a note (`NoteDraftFields`), created right after the Pokémon is saved. Add Account can
@@ -144,9 +152,11 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   toggle. Use `PokemonType` only for Pokémon themselves (search filters, types).
 - Battle Parties page (`BattleParties.tsx`): three views, switched by the View buttons and
   remembered per device (localStorage `celadon.battleView`): Party Icons Large (default; each
-  cell shows the party's six Pokémon at twice the fitted size, with a 3px level-rank border and
-  shiny/shadow/purified badges, so the table scrolls sideways), Party Icons Small (pictures on
-  their level-rank color, sized so the table fills the page width) and Compact (letter only).
+  cell shows the party's six Pokémon with a 3px level-rank border and shiny/shadow/purified
+  badges, so the table scrolls sideways), Party Icons Small (pictures on their level-rank color)
+  and Compact (letter only). Icon sizes are fixed (`ICON_SIZES`: Large 38px, Small 24px) on
+  every screen, side nav open or not; the table scrolls sideways when it doesn't fit. Phones
+  show one account's parties as a list instead, with the same icon sizes.
   Every party icon's picture has a soft black drop shadow (`ICON_SHADOW`).
   The grid scrolls inside a box about a screen tall, so its header row and account column stay
   in place (sticky). Hovering a type badge or account name lights its whole column or row.
@@ -155,15 +165,18 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   color), bold with the 2px black outline, on an unfilled cell or chip. Ratings
   saved before the ranks (Strong, OK, Needs Work) read as not rated (`ratingOf`) until saved again.
 - Battle type pages (`/battle/fire`, `BattleTypeView.tsx`): each account card's six Pokémon are
-  fixed-height cards (3 per row from `md`, 2 on phones; account cards are at least 27rem wide,
-  so a 1920px screen fits 4): a line each for name and types, level and CP, IV percent and IVs,
-  and each move with its type icon ("–" when missing). From the `desktop` breakpoint (924px,
-  defined in `globals.css`) a 64px picture sits on top and the text is centred; below it a 48px
-  picture (32px below `sm`, on phones) sits to the left and the text is left-aligned. CP shows the
-  saved value, or one worked out from level, IVs and base stats (`workedOutCp`). The game's shiny badge and the shadow
-  or purified badge sit (20px) in the card's top-left corner, stacked from `desktop` and side by
-  side below it
-  (`STATUS_ICONS` in `src/lib/game-images.ts`).
+  cards of one fixed size on every screen (116×180px, `SLOT_SIZE`; 3 per row, 2 on phones
+  narrower than 418px), so account cards are a fixed 370px (`ACCOUNT_CARD_REM`) and wrap; a
+  group's box (6px padding, 8px gaps on these pages) is as wide as the cards in a row
+  (`GroupedAccountList` with `cardRem`). A group of 4 is 1520px, so it fits in one row from a
+  1823px-wide window with the side nav open; widening any card or padding raises that. Each card: a 64px picture on top with the Pokémon's
+  type icons (white-ringed, to stand out on a background) in the picture's bottom-right corner
+  (so the name gets the card's whole width), then a line each for name, level and CP, IV percent
+  and IVs (no "·" between them, to save room), and each move with its type icon
+  ("–" when missing). CP shows the saved value, or one worked out from level, IVs and base stats
+  (`workedOutCp`). The game's shiny badge and the shadow or purified badge sit (20px, stacked) in
+  the card's top-left corner (`STATUS_ICONS` in `src/lib/game-images.ts`); open notes on the
+  Pokémon count in the top-right one.
   Level, percent and IVs are colored by rank (gold, purple, blue, orange, plain: rules in `src/lib/battle-rank.ts`), and
   the 3px card border takes the level's rank color (for the lowest rank or no level, a 1px line
   in the theme's border color instead).
@@ -205,10 +218,9 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   data doesn't say which Pokémon can have which background, so the details editor's Background
   search box (`BackgroundPicker`) offers all of them; picking one also turns on the Background tag. Stored as the
   owned Pokémon's `locationCard`, and shown on its battle card behind the picture (the top band
-  up to the name from `desktop`, filled edge to edge; below it the picture's column, fitted to
-  height and showing the middle strip; 77 cards end in an empty strip, which `SCENE_HEIGHT` and
-  `locationCardUrl` crop off), with a soft white glow around the
-  picture so it stands out from the scene.
+  up to the name, filled edge to edge; 77 cards end in an empty strip, which `SCENE_HEIGHT` and
+  `locationCardUrl` crop off), with a soft white glow around the picture so it stands out from
+  the scene.
 - Move types aren't served either: `src/lib/move-types.ts` is generated from the pokemon-go-api
   repo's `data/gamemaster.json` (`npm run data:move-types`, expects the repo at
   `../pokemon-go-api`); re-run it when the game adds moves. Typed-in moves have no type. The

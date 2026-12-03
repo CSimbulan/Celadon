@@ -73,7 +73,7 @@ const ratingContent = (rating: BattleRating | null) =>
 /**
  * How the grid shows each party: Party Icons Large (the default; big pictures with rank borders
  * and shiny/shadow/purified badges, scrolling sideways), Party Icons Small (pictures on rank
- * colors, sized to fill the page width) or Compact (only the rank letter).
+ * colors) or Compact (only the rank letter). Icon sizes are in ICON_SIZES.
  */
 const VIEWS = ["large", "small", "compact"] as const;
 type View = (typeof VIEWS)[number];
@@ -265,9 +265,11 @@ const CORNER_DIVIDER = "shadow-[inset_-1px_-1px_0_var(--border)]";
 const HEADER_HIGHLIGHT =
   "[background:linear-gradient(var(--highlight),var(--highlight)),var(--surface)]";
 
-/** The fitted icon size (Party Icons Small): smallest it goes (it scrolls below that) and largest. */
-const ICON_MIN = 18;
-const ICON_MAX = 56;
+/**
+ * Party icon sizes in pixels, the same on every screen (the grid and the phone list), whether the
+ * side nav is open or not; the grid scrolls sideways when it doesn't fit.
+ */
+const ICON_SIZES: Record<Exclude<View, "compact">, number> = { small: 24, large: 38 };
 
 /**
  * A party icons cell's box for icons `icon` pixels wide: three across with 2px gaps, 2px padding and
@@ -276,35 +278,6 @@ const ICON_MAX = 56;
 function detailedCellSize(icon: number) {
   const letter = icon >= 28 ? 20 : 16;
   return { width: 3 * icon + 10, height: letter + 2 + 2 * icon + 2 + 10 };
-}
-
-/**
- * The icon size that makes the Party Icons Small table fill `box`'s width: what's left beside the name
- * column, split across the party columns (each cell also has 1px padding each side). Measured
- * again when either changes size.
- */
-function useFitIconSize(
-  box: RefObject<HTMLElement | null>,
-  nameCol: RefObject<HTMLElement | null>,
-  active: boolean,
-): number {
-  const [icon, setIcon] = useState(ICON_MIN);
-  useEffect(() => {
-    const el = box.current;
-    if (!active || !el) return;
-    const measure = () => {
-      const free = el.clientWidth - 2 - (nameCol.current?.offsetWidth ?? 0);
-      const perColumn = free / PARTY_TYPES.length;
-      const fit = Math.floor((perColumn - 2 - 10) / 3);
-      setIcon(Math.max(ICON_MIN, Math.min(ICON_MAX, fit)));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    if (nameCol.current) observer.observe(nameCol.current);
-    return () => observer.disconnect();
-  }, [box, nameCol, active]);
-  return icon;
 }
 
 /**
@@ -351,8 +324,6 @@ export function BattleParties() {
   const [view, setView] = useSavedView();
   // The row (account) or column (party type) whose header is hovered, lit up across the grid.
   const [hovered, setHovered] = useState<{ row?: string; col?: PartyType } | null>(null);
-  const fitRef = useRef<HTMLDivElement>(null);
-  const nameColRef = useRef<HTMLTableCellElement>(null);
   const gridBoxRef = useRef<HTMLDivElement>(null);
 
   const me = data?.me;
@@ -374,9 +345,7 @@ export function BattleParties() {
   const accounts = drag.settled;
   const infoOf = (a: { groupId: string | null }) =>
     a.groupId ? groupInfo.get(a.groupId) : undefined;
-  const fitted = useFitIconSize(fitRef, nameColRef, view !== "compact" && accounts.length > 0);
-  // Party Icons Large doubles the size that fills the page, so its table scrolls sideways.
-  const iconSize = view === "large" ? fitted * 2 : fitted;
+  const iconSize = ICON_SIZES[view === "large" ? "large" : "small"];
   const iconLook = view === "large" ? "border" : "fill";
   const gridHeight = useFitHeight(gridBoxRef, accounts.length > 0);
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
@@ -439,9 +408,9 @@ export function BattleParties() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="text-center">
+      <div>
         <h1 className="text-2xl font-bold tracking-tight">Battle Parties</h1>
-        <p className="text-muted mx-auto mt-1 max-w-2xl text-sm">
+        <p className="text-muted mt-1 max-w-2xl text-sm">
           Your best attackers of each type, plus a Generic party of any type, per account. Tap a
           party to change it and rate it, or a type to compare every account&apos;s party for it.
         </p>
@@ -455,7 +424,7 @@ export function BattleParties() {
           Loading the parties…
         </div>
       ) : me && accounts.length === 0 ? (
-        <div className="border-border mx-auto flex w-full max-w-lg flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
+        <div className="border-border flex w-full max-w-lg flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">
             Battle parties are kept per account, one for each type plus a Generic one.
@@ -466,7 +435,7 @@ export function BattleParties() {
         </div>
       ) : me ? (
         <>
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <SortBy {...sortBy} />
             <p className="text-sm" role="status">
               <span className="font-semibold">{needingWork}</span> of {allParties.length}{" "}
@@ -510,10 +479,7 @@ export function BattleParties() {
                 </button>
               ))}
             </div>
-            <ul
-              className="flex flex-wrap items-center justify-center gap-2 text-xs"
-              aria-label="Ratings"
-            >
+            <ul className="flex flex-wrap items-center gap-2 text-xs" aria-label="Ratings">
               {[null, ...BATTLE_RATINGS].map((r) => (
                 <li
                   key={r ?? "none"}
@@ -525,24 +491,20 @@ export function BattleParties() {
             </ul>
           </div>
 
-          {/* Wider screens: accounts against types. The outer box is the full width the table may
-              fill; the party icons views size their icons from it. */}
-          <div ref={fitRef} className="hidden md:block">
+          {/* Wider screens: accounts against types. */}
+          <div className="hidden md:block">
             {/* Scrolls both ways inside a box that ends on screen (useFitHeight), so the header row,
                 the account column and the sideways scrollbar all stay in view. */}
             <div
               ref={gridBoxRef}
-              className="border-border bg-surface mx-auto w-fit max-w-full overflow-auto rounded-xl border"
+              className="border-border bg-surface w-fit max-w-full overflow-auto rounded-xl border"
               style={{ maxHeight: gridHeight }}
             >
               <TableDragContext drag={drag}>
                 <table className="border-collapse text-sm">
                   <thead>
                     <tr>
-                      <th
-                        ref={nameColRef}
-                        className={`bg-surface sticky top-0 left-0 z-[3] ${CORNER_DIVIDER}`}
-                      />
+                      <th className={`bg-surface sticky top-0 left-0 z-[3] ${CORNER_DIVIDER}`} />
                       {PARTY_TYPES.map((type) => (
                         <th
                           key={type}
@@ -570,7 +532,7 @@ export function BattleParties() {
                             "left",
                             "inset -1px 0 0 var(--border)",
                           )}
-                          className={`sticky left-0 z-[1] py-1.5 pr-8 pl-3 text-left font-medium whitespace-nowrap ${NAME_DIVIDER} ${hovered?.row === account.id ? HEADER_HIGHLIGHT : row.cellBg}`}
+                          className={`sticky left-0 z-[1] py-1.5 pr-4 pl-3 text-left font-medium whitespace-nowrap ${NAME_DIVIDER} ${hovered?.row === account.id ? HEADER_HIGHLIGHT : row.cellBg}`}
                         >
                           {view !== "compact" ? (
                             // The party icons views have tall cells: the notes go under the name.
@@ -676,9 +638,9 @@ export function BattleParties() {
                 </div>
                 {notesButton(selected)}
               </div>
-              <div className="flex flex-col gap-1.5 text-center">
+              <div className="flex flex-col gap-1.5">
                 <p className="text-sm font-medium">Compare Accounts</p>
-                <div className="flex flex-wrap justify-center gap-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {PARTY_TYPES.map((type) => (
                     <span key={type}>{typeLink(type)}</span>
                   ))}
@@ -702,9 +664,9 @@ export function BattleParties() {
                           {view !== "compact" && party.members.length > 0 ? (
                             <span className="min-w-0 flex-1">
                               {view === "large" ? (
-                                <PartyIcons party={party} size={40} look="border" />
+                                <PartyIcons party={party} size={ICON_SIZES.large} look="border" />
                               ) : (
-                                <PartyIcons party={party} size={24} perRow={6} />
+                                <PartyIcons party={party} size={ICON_SIZES.small} perRow={6} />
                               )}
                             </span>
                           ) : (

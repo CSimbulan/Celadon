@@ -142,7 +142,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await expect(page.getByRole("heading", { name: "Fire Parties" })).toBeVisible();
   const ashCard = page.getByRole("listitem", { name: "Ash", exact: true });
   await expect(ashCard.getByRole("listitem")).toHaveText([
-    /Charizard\s*Lv 40 · CP 2889\s*100% · 15\/15\/15\s*Fire Spin\s*Blast Burn\s*–/,
+    /Charizard\s*Lv 40 · CP 2889\s*100% 15\/15\/15\s*Fire Spin\s*Blast Burn\s*–/,
     "Empty",
     "Empty",
     "Empty",

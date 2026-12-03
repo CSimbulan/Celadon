@@ -30,8 +30,6 @@
   --color-rank-purple: #c084fc;
   --color-rank-blue: #60a5fa;
   --color-rank-orange: #f97316;
-  /* `desktop:`: where the battle type pages fit two account cards (27rem each) side by side. */
-  --breakpoint-desktop: 57.75rem;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
@@ -274,4 +272,16 @@ select.category-options option {
   -webkit-text-stroke: 2px #000;
   paint-order: stroke fill;
   padding-inline: 2px;
+}
+
+/* The side nav and its sections as saved on this device, applied before the first paint (the
+   attributes on <html> come from src/lib/side-nav.ts) so a closed one doesn't flash open. */
+html[data-side-nav-open="closed"] #side-nav,
+html[data-side-nav-groups="closed"] [data-side-nav-list="groups"],
+html[data-side-nav-accounts="closed"] [data-side-nav-list="accounts"] {
+  display: none;
+}
+html[data-side-nav-groups="closed"] [data-side-nav-chevron="groups"],
+html[data-side-nav-accounts="closed"] [data-side-nav-chevron="accounts"] {
+  rotate: -90deg;
 }

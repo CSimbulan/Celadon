@@ -77,6 +77,24 @@ export const DashboardQuery = graphql(`
   }
 `);
 
+/** The side nav on every signed-in page: groups, and accounts in General order. */
+export const SideNavQuery = graphql(`
+  query SideNav {
+    me {
+      id
+      groups {
+        ...GroupFields
+      }
+      accounts {
+        id
+        name
+        team
+        groupId
+      }
+    }
+  }
+`);
+
 export const CreateAccountMutation = graphql(`
   mutation CreateAccount(
     $input: AccountInput!

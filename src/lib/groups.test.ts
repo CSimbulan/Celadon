@@ -5,6 +5,7 @@ import {
   GROUP_COLOR_INFO,
   groupColor,
   groupRuns,
+  groupsInOrder,
   sortGroups,
   TEAM_GROUP_COLORS,
 } from "./groups";
@@ -88,5 +89,29 @@ describe("planInsertMany", () => {
     const all = [plan.rebalance[0].position, ...plan.positions, plan.rebalance[1].position];
     expect(new Set(all).size).toBe(4);
     expect([...all].sort()).toEqual(all);
+  });
+});
+
+describe("groupsInOrder", () => {
+  const groups = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
+
+  it("orders groups by their first account, then groups with no accounts", () => {
+    const accounts = [
+      { groupId: null },
+      { groupId: "c" },
+      { groupId: "a" },
+      { groupId: "c" },
+      { groupId: "gone" },
+    ];
+    expect(groupsInOrder(groups, accounts).map((g) => g.id)).toEqual(["c", "a", "b", "d"]);
+  });
+
+  it("keeps the given order when no account is in a group", () => {
+    expect(groupsInOrder(groups, [{ groupId: null }]).map((g) => g.id)).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+    ]);
   });
 });
