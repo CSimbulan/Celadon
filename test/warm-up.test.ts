@@ -28,7 +28,7 @@ describe("e2e warm-up pages", () => {
 
   it("warms only the pages of the files being run", () => {
     expect(pagesToWarm(["e2e/medals.spec.ts"])).toEqual(["/medals"]);
-    expect(pagesToWarm(["battle", "trade"])).toEqual(["/battle", "/battle/fire", "/trade"]);
+    expect(pagesToWarm(["battle", "outbox"])).toEqual(["/battle", "/battle/fire", "/outbox"]);
     expect(pagesToWarm(["accounts"])).toEqual([]);
   });
 });

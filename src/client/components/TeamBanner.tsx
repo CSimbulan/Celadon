@@ -5,7 +5,7 @@ import type { Team } from "@/lib/teams";
 const STRIPS = {
   /** An account's card on a type page (/battle/fire): up to ~615px wide. */
   card: { width: 640, height: 56, className: "h-14" },
-  /** An account's section on Trade Fodder: up to the page's 1,120px. */
+  /** An account's section on the Outbox: up to the page's 1,120px. */
   section: { width: 1120, height: 40, className: "h-10" },
 } as const;
 

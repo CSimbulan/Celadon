@@ -2,7 +2,7 @@
 
 // An owned Pokémon (src/lib/owned-pokemon.ts) on screen: its picture, name, tags and details,
 // with toggles for the tags (the details editor is in OwnedPokemonDetails.tsx). Battle Parties
-// and Trade Fodder use it.
+// and the Outbox (Trade Fodder) use it.
 
 import type { OwnedPokemonFieldsFragment } from "@/gql/graphql";
 import {

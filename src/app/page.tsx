@@ -12,7 +12,7 @@ const FEATURES = [
   { title: "General", text: "Every account at a glance: team, level, raid passes, Max Particles." },
   { title: "Lucky Chart", text: "Which of your accounts are lucky friends with each other." },
   { title: "Battle Parties", text: "A party per type, so you know which account needs work." },
-  { title: "Trade Fodder", text: "The valuable Pokémon each account has ready to trade." },
+  { title: "Outbox", text: "The Pokémon each alt account will send to your main." },
   { title: "Unown Tracker", text: "Which Unown letters each account still needs." },
   { title: "Medals", text: "Medal tiers and progress for every account." },
 ];

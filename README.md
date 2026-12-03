@@ -1,8 +1,8 @@
 # Celadon
 
 A dashboard for managing several Pokémon GO accounts: teams, levels, friend and referral codes,
-raid passes and Max Particles, plus trackers for lucky friends, battle parties, trade fodder,
-Unown letters and medals, with per-account notes.
+raid passes and Max Particles, plus trackers for lucky friends, battle parties, the Pokémon
+to send to your main (Outbox), Unown letters and medals, with per-account notes.
 
 Built with Next.js (App Router), GraphQL, MongoDB and Tailwind CSS. Pokémon data comes from
 [pokemon-go-api](https://github.com/CSimbulan/pokemon-go-api).

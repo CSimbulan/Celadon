@@ -11,10 +11,10 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   home: ["/", "/privacy"],
   lucky: ["/lucky"],
   medals: ["/medals"],
+  outbox: ["/outbox"],
   pokemon: ["/dev/pokemon"],
-  "side-nav": ["/trade"],
+  "side-nav": ["/outbox"],
   theme: [],
-  trade: ["/trade"],
   unown: ["/unown"],
 };
 

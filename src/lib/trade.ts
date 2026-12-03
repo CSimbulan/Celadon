@@ -1,5 +1,7 @@
-// Trade Fodder: the Pokémon each account has to trade. One entry per account and Pokémon-with-
-// tags (ownedKey): adding the same one again adds to its quantity.
+// The Outbox: the Pokémon each account will send to the main account. The model, the GraphQL API
+// and the TRADE note tab keep the page's old name, Trade Fodder, so saved data needs no change.
+// One entry per account and Pokémon-with-tags (ownedKey): adding the same one again adds to its
+// quantity.
 
 import { z } from "zod";
 import { TRADE_FLAGS, type OwnedPokemonFlag } from "./owned-pokemon";

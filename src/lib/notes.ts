@@ -11,7 +11,7 @@ export const NOTE_TAB_INFO: Record<NoteTab, { label: string; href: string }> = {
   GENERAL: { label: "General", href: "/accounts" },
   LUCKY: { label: "Lucky Chart", href: "/lucky" },
   BATTLE: { label: "Battle Parties", href: "/battle" },
-  TRADE: { label: "Trade Fodder", href: "/trade" },
+  TRADE: { label: "Outbox", href: "/outbox" },
   UNOWN: { label: "Unown", href: "/unown" },
   MEDALS: { label: "Medals", href: "/medals" },
 };

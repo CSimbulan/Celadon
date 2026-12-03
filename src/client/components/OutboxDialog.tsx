@@ -26,7 +26,7 @@ import { PokemonPicker, type PickedPokemon } from "./PokemonPicker";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
 
-export type TradeEntry = {
+export type OutboxEntry = {
   id: string;
   accountId: string;
   quantity: number;
@@ -37,34 +37,46 @@ export type TradeEntry = {
 type Account = { id: string; name: string };
 
 /** What the dialog is doing: adding (to `accountId` first) or editing one entry. */
-export type TradeDialogMode =
-  { kind: "add"; accountId: string } | { kind: "edit"; entry: TradeEntry };
+export type OutboxDialogMode =
+  { kind: "add"; accountId: string } | { kind: "edit"; entry: OutboxEntry };
 
-const FORM_ID = "trade-fodder-form";
+const FORM_ID = "outbox-form";
 
 /**
- * Add a Pokémon an account has to trade, or edit one: tags, quantity and note. Adding one the
- * account already has (same Pokémon and tags) adds to it, and the dialog says so first.
+ * Add a Pokémon an account will send to the main account, or edit one: tags, details (background
+ * included), quantity and note. Adding one the account already has (same Pokémon and tags) adds to
+ * it, and the dialog says so first. When editing, `onDelete` adds a Delete button (the page offers Undo).
  */
-export function TradeFodderDialog({
+export function OutboxDialog({
   mode,
   accounts,
   entries,
   onClose,
+  onDelete,
 }: {
-  mode: TradeDialogMode | null;
+  mode: OutboxDialogMode | null;
   accounts: Account[];
-  entries: TradeEntry[];
+  entries: OutboxEntry[];
   onClose: () => void;
+  onDelete?: (entry: OutboxEntry) => void;
 }) {
   const editing = mode?.kind === "edit" ? mode.entry : null;
   return (
     <Dialog
       open={!!mode}
       onClose={onClose}
-      title={editing ? `Edit ${ownedName(editing.pokemon, TRADE_FLAGS)}` : "Add Pokémon to Trade"}
+      title={editing ? `Edit ${ownedName(editing.pokemon, TRADE_FLAGS)}` : "Add Pokémon to Outbox"}
       actions={
         <>
+          {editing && onDelete && (
+            <button
+              type="button"
+              className={`${button.danger} mr-auto`}
+              onClick={() => onDelete(editing)}
+            >
+              Delete
+            </button>
+          )}
           <button type="button" className={button.cancel} onClick={onClose}>
             Cancel
           </button>
@@ -94,9 +106,9 @@ function TradeForm({
   entries,
   onClose,
 }: {
-  mode: TradeDialogMode;
+  mode: OutboxDialogMode;
   accounts: Account[];
-  entries: TradeEntry[];
+  entries: OutboxEntry[];
   onClose: () => void;
 }) {
   const editing = mode.kind === "edit" ? mode.entry : null;
@@ -179,11 +191,11 @@ function TradeForm({
       ) : (
         <>
           <div className="flex flex-col gap-1">
-            <label htmlFor="trade-account" className="text-sm font-medium">
+            <label htmlFor="outbox-account" className="text-sm font-medium">
               Account
             </label>
             <select
-              id="trade-account"
+              id="outbox-account"
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
               className="border-border bg-field rounded-lg border px-3 py-2.5 text-base sm:text-sm"
@@ -212,7 +224,7 @@ function TradeForm({
       )}
 
       <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium" id="trade-tags">
+        <p className="text-sm font-medium" id="outbox-tags">
           Tags
         </p>
         <FlagToggles pokemon={tags} flags={TRADE_FLAGS} onChange={setTags} />

@@ -105,7 +105,7 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   has no row dragging.
 - Every other page has a Sort By dropdown (`SortBy.tsx`, `usePageSort`, `sortForPage`),
   remembered per device as `celadon.sort.<page>`: Same as General (follows General's current
-  sort, the default for Lucky, Unown and Medals), the page's own drag order (Battle Order / Trade
+  sort, the default for Lucky, Unown and Medals), the page's own drag order (Battle Order / Outbox
   Order, the default there; Lucky Order / Unown Order, `ownByDefault: false`), Name, Team, Group,
   Level and one page count (Lucky
   Friends, Letters Caught, Platinum Medals, Top-Rated Parties, Party Rank, Pokémon Count). Page
@@ -120,7 +120,7 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   at most one group; names are unique per owner ignoring case (`nameKey`). Groups are edited only on
   the General tab (the Group section of each row's ⋮ menu, `GroupDialogs.tsx`); deleting one leaves its accounts in no group.
   Box color: the picked `GROUP_COLORS` swatch, else a darker team color when every member shares a
-  team, else neutral (`groupColor`). Card pages (battle type pages, Trade Fodder) draw through
+  team, else neutral (`groupColor`). Card pages (battle type pages, Outbox) draw through
   `GroupedAccountList` (`Groups.tsx`; every drag, card or box, shows a lifted copy following the
   pointer, a `DragOverlay`, with a faded placeholder where it will land; top-level moves re-lay the
   order out live in `onDragOver`, only once the pointer has moved `MOVE_AGAIN_PX` since the last
@@ -129,8 +129,8 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   (a labelled box, even for one account) and single accounts; dragging a box's label sends
   `moveAccounts` (the run as one block); a card moves inside its box, or out of it between top-level
   cards and boxes (the other cards and boxes make room as it moves): it keeps its group and shows in
-  a one-card box there, which merges back when dropped next to the rest of its group. Trade now has
-  its own order (`positions.TRADE`). Dragging is off while a filter hides accounts. Tables show
+  a one-card box there, which merges back when dropped next to the rest of its group. The Outbox
+  has its own order (`positions.TRADE`). Dragging is off while a filter hides accounts. Tables show
   `GroupChip` plus a 3px color strip (`groupStripStyle`).
 - Side nav (`SideNav.tsx`, in `AppShell`): Groups then Accounts (team emblem, General order;
   groups by their first account, then empty ones, `groupsInOrder`), from its own `SideNav` query
@@ -175,9 +175,9 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   needing work. Shown everywhere as `RatingLetter`: the letter in its rank color (D in the text
   color), bold with the 2px black outline, on an unfilled cell or chip. Ratings
   saved before the ranks (Strong, OK, Needs Work) read as not rated (`ratingOf`) until saved again.
-- Battle type pages (`/battle/fire`, `BattleTypeView.tsx`): each account card's six Pokémon are
-  cards of one fixed size on every screen (116×180px, `SLOT_SIZE`; 3 per row, 2 on phones
-  narrower than 418px), so account cards are a fixed 370px (`ACCOUNT_CARD_REM`) and wrap; a
+- Battle type pages (`/battle/fire`, `BattleTypeView.tsx`): each account card (`AccountCardShell`)
+  holds six Pokémon cards (`PokemonTile.tsx`, shared with the Outbox) of one fixed size on every
+  screen (116×180px, `SLOT_SIZE`; 3 per row, 2 on phones narrower than 418px), so account cards are a fixed 370px (`ACCOUNT_CARD_REM`) and wrap; a
   group's box (6px padding, 8px gaps on these pages) is as wide as the cards in a row
   (`GroupedAccountList` with `cardRem`). A group of 4 is 1520px, so it fits in one row from a
   1823px-wide window with the side nav open; widening any card or padding raises that. Each card: a 64px picture on top with the Pokémon's
@@ -191,6 +191,25 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   Level, percent and IVs are colored by rank (gold, purple, blue, orange, plain: rules in `src/lib/battle-rank.ts`), and
   the 3px card border takes the level's rank color (for the lowest rank or no level, a 1px line
   in the theme's border color instead).
+
+## Outbox
+
+- `/outbox` (`Outbox.tsx`, `OutboxDialog.tsx`) is the page that was Trade Fodder: what each alt
+  will send to the main account. Only the UI was renamed: the model, the GraphQL API
+  (`tradeFodder`, `addTradeFodder`…), the `TRADE` note tab and `positions.TRADE` keep the old
+  name, and `src/app/trade/page.tsx` redirects `/trade` to `/outbox`.
+- Two views, List and Cards (`ViewToggle.tsx`'s `useSavedView`, localStorage
+  `celadon.outboxView`; Battle Parties uses the same hook). List is a row per account (emblem,
+  name and count on the left, dragged by that part; a divider; its Pokémon wrapping on the right,
+  then a dashed + card); on phones the account sits above its Pokémon. Cards is the battle type
+  pages' card grid (`AccountCardShell`, `SLOT_GRID_FIXED` so every card is the same width).
+- Both use `OutboxTile.tsx`: battle-slot width (116px) but only 80px tall, picture (background
+  scene behind it) and name; shiny/purified icons top-left, X top-right, ×quantity bottom-right,
+  a note icon bottom-left. Other tags show in the tooltip and Edit. Clicking it opens Edit
+  (quantity is changed there).
+- X (and Delete in Edit) removes the entry at once and shows an Undo bar for 8 seconds. Undo calls
+  `addTradeFodder` with the saved Pokémon, quantity and note; the Pokémon keeps its own `id`, so
+  notes on it (which deleting doesn't remove) show again.
 
 ## Pokémon data
 

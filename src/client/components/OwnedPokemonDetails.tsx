@@ -460,7 +460,7 @@ export function OwnedPokemonDetails({
           onChange({
             ...pokemon,
             locationCard: card,
-            // Picking a background also marks it with the Background tag (Trade Fodder's).
+            // Picking a background also marks it with the Background tag (the Outbox's).
             background: card ? true : pokemon.background,
           })
         }

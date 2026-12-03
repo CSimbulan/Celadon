@@ -50,7 +50,7 @@ test("docked side nav lists groups and accounts, collapses and remembers it", as
   // Collapse Groups; it stays collapsed after a reload and on another page.
   await side.getByRole("button", { name: /Groups/ }).click();
   await expect(groups.getByRole("listitem")).toBeHidden();
-  await page.goto("/trade");
+  await page.goto("/outbox");
   await expect(nav(page).getByRole("button", { name: /Groups/ })).toHaveAttribute(
     "aria-expanded",
     "false",

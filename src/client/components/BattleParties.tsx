@@ -28,6 +28,7 @@ import { TeamEmblem } from "./TeamChip";
 import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { SortBy, usePageSort } from "./SortBy";
+import { useSavedView, ViewToggle } from "./ViewToggle";
 import { Alert, button } from "./ui";
 
 type Account = BattlePartiesData["me"]["accounts"][number];
@@ -88,32 +89,6 @@ const VIEW_SHORT_LABELS: Record<View, string> = {
   compact: "Compact",
 };
 const VIEW_STORAGE_KEY = "celadon.battleView";
-
-/** The view chosen on this device (kept in localStorage, which can be unavailable). */
-function useSavedView(): [View, (view: View) => void] {
-  const [view, setView] = useState<View>("large");
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(VIEW_STORAGE_KEY);
-      // Read after mounting, so the server render and the first browser render match.
-      if ((VIEWS as readonly (string | null)[]).includes(saved)) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setView(saved as View);
-      }
-    } catch {
-      // Private window or blocked storage: keep the default.
-    }
-  }, []);
-  const save = (next: View) => {
-    setView(next);
-    try {
-      localStorage.setItem(VIEW_STORAGE_KEY, next);
-    } catch {
-      // Not saved; it still applies until the page is reloaded.
-    }
-  };
-  return [view, save];
-}
 
 /** A small party icon's background, from its Pokémon's level rank (none for the lowest). */
 const ICON_FILL: Record<Rank, string> = {
@@ -321,7 +296,7 @@ export function BattleParties() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [onlyNeedsWork, setOnlyNeedsWork] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [view, setView] = useSavedView();
+  const [view, setView] = useSavedView(VIEW_STORAGE_KEY, VIEWS, "large");
   // The row (account) or column (party type) whose header is hovered, lit up across the grid.
   const [hovered, setHovered] = useState<{ row?: string; col?: PartyType } | null>(null);
   const gridBoxRef = useRef<HTMLDivElement>(null);
@@ -454,31 +429,13 @@ export function BattleParties() {
             >
               Needs Work Only
             </button>
-            <div
-              role="group"
-              aria-label="View"
-              className="border-border flex overflow-hidden rounded-full border text-sm font-medium"
-            >
-              {VIEWS.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={view === v}
-                  aria-label={VIEW_LABELS[v]}
-                  onClick={() => setView(v)}
-                  className={
-                    "px-3 py-1.5 transition-colors " +
-                    (view === v
-                      ? "bg-celadon-blue text-on-blue"
-                      : "text-foreground hover:bg-highlight")
-                  }
-                >
-                  {/* Phones show the short names, so the switch stays on one line. */}
-                  <span className="sm:hidden">{VIEW_SHORT_LABELS[v]}</span>
-                  <span className="hidden sm:inline">{VIEW_LABELS[v]}</span>
-                </button>
-              ))}
-            </div>
+            <ViewToggle
+              views={VIEWS}
+              labels={VIEW_LABELS}
+              shortLabels={VIEW_SHORT_LABELS}
+              value={view}
+              onChange={setView}
+            />
             <ul className="flex flex-wrap items-center gap-2 text-xs" aria-label="Ratings">
               {[null, ...BATTLE_RATINGS].map((r) => (
                 <li
