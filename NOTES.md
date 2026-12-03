@@ -18,11 +18,22 @@ only some test files run (`npx playwright test e2e/medals.spec.ts`), it opens on
 single-file re-run skips most of the wait. Add each new page and test file to
 `e2e/warm-up-pages.ts` (a unit test fails if a test file is missing).
 
-Next's development cache (`.next`) grows with every dev server start and test run. At 1.1 GB it
-made `next-server` use 5 GB of memory, pages hang on "Loading…" and sign-in reload in a loop, so
-most e2e tests failed. `npm run dev:memory` (and so the e2e run) prints a `[cache]` warning above
-1 GB; `npm run clean` deletes it (`scripts/next-cache.mts`, `scripts/clean.mts`), refusing while
-anything from the folder is running.
+Turbopack's saved dev cache is off (`turbopackFileSystemCacheForDev: false` in `next.config.ts`).
+With it on, `next dev` restarting on the cache an earlier run saved (`npm run dev`, dev:memory and
+e2e runs all share `.next`) sent signed-out pages into a reload loop: the dev server reported
+Next's own entry chunk as changed on every page load ("restart", then "HMR hash mismatch"), so
+each page reloaded hundreds of times, the warm-up's sign-in never finished, and e2e tests failed
+at sign-in (vercel/next.js#100267, open in 16.4). Each dev start now compiles pages fresh on
+first visit. Try turning it back on once that issue is fixed.
+
+The cache also made `.next` grow with every dev server start and test run; at 1.1 GB
+`next-server` used 5 GB of memory and pages hung on "Loading…". `npm run dev:memory` (and so the
+e2e run) still prints a `[cache]` warning above 1 GB; `npm run clean` deletes `.next`
+(`scripts/next-cache.mts`, `scripts/clean.mts`), refusing while anything from the folder is
+running.
+
+e2e waits 20 seconds for each page or element (`expect.timeout`), locally as on CI: six workers
+signing in at once on a dev server that is still compiling can take longer than 5.
 
 ## Theme
 
