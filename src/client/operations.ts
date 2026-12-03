@@ -546,6 +546,117 @@ export const SetUnownMutation = graphql(`
   }
 `);
 
+export const WishlistColumnFields = graphql(`
+  fragment WishlistColumnFields on WishlistColumn {
+    id
+    count
+    pokemon {
+      ...OwnedPokemonFields
+    }
+  }
+`);
+
+/** Wishlist: the columns, and every account (with notes, for the Wishlist notes) and its boxes. */
+export const WishlistQuery = graphql(`
+  query Wishlist {
+    me {
+      id
+      groups {
+        ...GroupFields
+      }
+      wishlistColumns {
+        ...WishlistColumnFields
+      }
+      accounts {
+        ...SortFields
+        id
+        name
+        team
+        groupId
+        position(tab: WISHLIST)
+        notes {
+          ...NoteFields
+        }
+        wishlist {
+          columnId
+          slots
+        }
+      }
+    }
+  }
+`);
+
+export const SetWishlistSlotMutation = graphql(`
+  mutation SetWishlistSlot($accountId: ID!, $columnId: ID!, $index: Int!, $state: WishState!) {
+    setWishlistSlot(accountId: $accountId, columnId: $columnId, index: $index, state: $state) {
+      id
+      wishlist {
+        columnId
+        slots
+      }
+    }
+  }
+`);
+
+/** Column changes return the columns and every account's boxes (a count or delete trims them). */
+export const AddWishlistColumnMutation = graphql(`
+  mutation AddWishlistColumn($pokemon: OwnedPokemonInput!, $count: Int) {
+    addWishlistColumn(pokemon: $pokemon, count: $count) {
+      id
+      wishlistColumns {
+        ...WishlistColumnFields
+      }
+    }
+  }
+`);
+
+export const UpdateWishlistColumnMutation = graphql(`
+  mutation UpdateWishlistColumn($id: ID!, $count: Int!) {
+    updateWishlistColumn(id: $id, count: $count) {
+      id
+      wishlistColumns {
+        ...WishlistColumnFields
+      }
+      accounts {
+        id
+        wishlist {
+          columnId
+          slots
+        }
+      }
+    }
+  }
+`);
+
+export const MoveWishlistColumnMutation = graphql(`
+  mutation MoveWishlistColumn($id: ID!, $beforeId: ID, $afterId: ID) {
+    moveWishlistColumn(id: $id, beforeId: $beforeId, afterId: $afterId) {
+      id
+      wishlistColumns {
+        ...WishlistColumnFields
+      }
+    }
+  }
+`);
+
+export const DeleteWishlistColumnMutation = graphql(`
+  mutation DeleteWishlistColumn($id: ID!) {
+    deleteWishlistColumn(id: $id) {
+      id
+      wishlistColumns {
+        ...WishlistColumnFields
+      }
+      accounts {
+        id
+        wishlist {
+          columnId
+          slots
+        }
+      }
+    }
+  }
+`);
+
 export const MedalFields = graphql(`
   fragment MedalFields on Medal {
     id

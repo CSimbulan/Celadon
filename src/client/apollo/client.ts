@@ -13,6 +13,7 @@ function makeCache() {
           tradeFodder: { merge: false },
           medals: { merge: false },
           groups: { merge: false },
+          wishlistColumns: { merge: false },
         },
       },
       GoAccount: {
@@ -20,10 +21,12 @@ function makeCache() {
           notes: { merge: false },
           battleParties: { merge: false },
           medalProgress: { merge: false },
+          wishlist: { merge: false },
         },
       },
       AccountGroup: { fields: { tags: { merge: false } } },
       BattleParty: { fields: { members: { merge: false } } },
+      WishlistMark: { fields: { slots: { merge: false } } },
       UnownCollection: {
         fields: Object.fromEntries(
           ["normal", "shiny", "lucky", "xxl", "xxs"].map((v) => [v, { merge: false }]),

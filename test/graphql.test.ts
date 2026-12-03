@@ -14,6 +14,8 @@ import {
   TradeFodderModel,
   UnownModel,
   UserModel,
+  WishlistColumnModel,
+  WishlistMarkModel,
 } from "../src/server/db/models";
 import { createContext } from "../src/server/graphql/context";
 import { schema } from "../src/server/graphql/schema";
@@ -902,6 +904,114 @@ describe("trade fodder", () => {
 
     await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
     expect((await list(ann)).map((e: Data) => [e.accountId, e.quantity])).toEqual([[misty.id, 1]]);
+  });
+});
+
+describe("wishlist", () => {
+  const COLUMNS = `{ me { wishlistColumns { id count pokemon { pokemonId shiny } } } }`;
+  const columnsOf = async (userId: string) => (await run(userId, COLUMNS)).me.wishlistColumns;
+  const ADD = `mutation ($p: OwnedPokemonInput!, $n: Int) {
+    addWishlistColumn(pokemon: $p, count: $n) { wishlistColumns { id count pokemon { pokemonId shiny } } }
+  }`;
+  const SET = `mutation ($a: ID!, $c: ID!, $i: Int!, $s: WishState!) {
+    setWishlistSlot(accountId: $a, columnId: $c, index: $i, state: $s) { wishlist { columnId slots } }
+  }`;
+  const COUNT = `mutation ($id: ID!, $n: Int!) { updateWishlistColumn(id: $id, count: $n) { id } }`;
+  const MOVE = `mutation ($id: ID!, $b: ID, $a: ID) {
+    moveWishlistColumn(id: $id, beforeId: $b, afterId: $a) { wishlistColumns { pokemon { pokemonId } } }
+  }`;
+  const DELETE = `mutation ($id: ID!) { deleteWishlistColumn(id: $id) { wishlistColumns { id } } }`;
+  const DEFAULTS = ["ZACIAN", "ZAMAZENTA", "NECROZMA", "KYUREM", "RAYQUAZA", "KYOGRE", "GROUDON"];
+
+  it("starts with the default columns once, even after deleting them all", async () => {
+    const [first, again] = await Promise.all([columnsOf(ann), columnsOf(ann)]);
+    expect(first.map((c: Data) => c.pokemon.pokemonId)).toEqual(DEFAULTS);
+    expect(again).toHaveLength(7);
+    expect(await WishlistColumnModel.countDocuments({ ownerId: ann })).toBe(7);
+    for (const c of first) await run(ann, DELETE, { id: c.id });
+    expect(await columnsOf(ann)).toEqual([]);
+    // Bob's are his own.
+    expect(await columnsOf(bob)).toHaveLength(7);
+  });
+
+  it("adds, counts, moves and rejects duplicates and bad tags", async () => {
+    for (const c of await columnsOf(ann)) await run(ann, DELETE, { id: c.id });
+    await run(ann, ADD, { p: { pokemonId: "MEWTWO" }, n: 3 });
+    const data = await run(ann, ADD, { p: { pokemonId: "MEWTWO", shiny: true } });
+    expect(data.addWishlistColumn.wishlistColumns).toMatchObject([
+      { count: 3, pokemon: { pokemonId: "MEWTWO", shiny: false } },
+      { count: 1, pokemon: { pokemonId: "MEWTWO", shiny: true } },
+    ]);
+    expect(await errorCode(ann, ADD, { p: { pokemonId: "MEWTWO" } })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, ADD, { p: { pokemonId: "EEVEE", mega: true } })).toBe(
+      "BAD_USER_INPUT",
+    );
+    expect(await errorCode(ann, ADD, { p: { pokemonId: "EEVEE" }, n: 11 })).toBe("BAD_USER_INPUT");
+    // Details aren't kept on a column.
+    await run(ann, ADD, { p: { pokemonId: "EEVEE", level: 30 } });
+    expect(
+      (await WishlistColumnModel.findOne({ "pokemon.pokemonId": "EEVEE" }))!.pokemon.level,
+    ).toBe(null);
+
+    const [mewtwo, shinyMewtwo, eevee] = await columnsOf(ann);
+    const moved = await run(ann, MOVE, { id: eevee.id, a: mewtwo.id });
+    expect(moved.moveWishlistColumn.wishlistColumns.map((c: Data) => c.pokemon.pokemonId)).toEqual([
+      "EEVEE",
+      "MEWTWO",
+      "MEWTWO",
+    ]);
+    await run(ann, MOVE, { id: eevee.id, b: shinyMewtwo.id });
+    expect((await columnsOf(ann)).map((c: Data) => c.id)).toEqual([
+      mewtwo.id,
+      shinyMewtwo.id,
+      eevee.id,
+    ]);
+    expect(await errorCode(ann, COUNT, { id: mewtwo.id, n: 0 })).toBe("BAD_USER_INPUT");
+  });
+
+  it("saves boxes, trims them with the count and cleans up after deletes", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    const [zacian, zamazenta] = await columnsOf(ann);
+    await run(ann, COUNT, { id: zacian.id, n: 3 });
+
+    await run(ann, SET, { a: ash.id, c: zacian.id, i: 1, s: "HAS" });
+    const data = await run(ann, SET, { a: ash.id, c: zacian.id, i: 2, s: "REPLACE" });
+    expect(data.setWishlistSlot.wishlist).toEqual([
+      { columnId: zacian.id, slots: ["NEED", "HAS", "REPLACE"] },
+    ]);
+    // Out of range, or someone else's: refused.
+    expect(await errorCode(ann, SET, { a: ash.id, c: zacian.id, i: 3, s: "HAS" })).toBe(
+      "BAD_USER_INPUT",
+    );
+    expect(await errorCode(bob, SET, { a: ash.id, c: zacian.id, i: 0, s: "HAS" })).toBe(
+      "NOT_FOUND",
+    );
+    const bobs = (await columnsOf(bob))[0];
+    expect(await errorCode(ann, SET, { a: ash.id, c: bobs.id, i: 0, s: "HAS" })).toBe("NOT_FOUND");
+    expect(await errorCode(bob, COUNT, { id: zacian.id, n: 2 })).toBe("NOT_FOUND");
+
+    // Fewer boxes drop the ones past the count (and the mark, once it's all Needs).
+    await run(ann, COUNT, { id: zacian.id, n: 2 });
+    expect((await WishlistMarkModel.findOne({ accountId: ash.id }))!.slots).toEqual([
+      "NEED",
+      "HAS",
+    ]);
+    await run(ann, COUNT, { id: zacian.id, n: 1 });
+    expect(await WishlistMarkModel.countDocuments()).toBe(0);
+
+    // Back to all Needs saves nothing.
+    await run(ann, SET, { a: misty.id, c: zamazenta.id, i: 0, s: "SKIP" });
+    await run(ann, SET, { a: misty.id, c: zamazenta.id, i: 0, s: "NEED" });
+    expect(await WishlistMarkModel.countDocuments()).toBe(0);
+
+    // Deleting a column or an account deletes its boxes.
+    await run(ann, SET, { a: ash.id, c: zacian.id, i: 0, s: "HAS" });
+    await run(ann, SET, { a: misty.id, c: zamazenta.id, i: 0, s: "HAS" });
+    await run(ann, DELETE, { id: zacian.id });
+    expect(await WishlistMarkModel.countDocuments()).toBe(1);
+    await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: misty.id });
+    expect(await WishlistMarkModel.countDocuments()).toBe(0);
   });
 });
 

@@ -16,6 +16,7 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   "side-nav": ["/outbox"],
   theme: [],
   unown: ["/unown"],
+  wishlist: ["/wishlist"],
 };
 
 /** Every page, for a full run (signed-out pages first). */

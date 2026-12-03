@@ -5,6 +5,7 @@ export const DASHBOARD_TABS = [
   { href: "/lucky", label: "Lucky Chart", ready: true },
   { href: "/battle", label: "Battle Parties", ready: true },
   { href: "/outbox", label: "Outbox", ready: true },
+  { href: "/wishlist", label: "Wishlist", ready: true },
   { href: "/unown", label: "Unown", ready: true },
   { href: "/medals", label: "Medals", ready: true },
 ] as const;

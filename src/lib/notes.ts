@@ -4,7 +4,15 @@ import { z } from "zod";
 import { contrastRatio } from "./contrast";
 
 /** Which tab a note belongs to (in the order the tabs appear). */
-export const NOTE_TABS = ["GENERAL", "LUCKY", "BATTLE", "TRADE", "UNOWN", "MEDALS"] as const;
+export const NOTE_TABS = [
+  "GENERAL",
+  "LUCKY",
+  "BATTLE",
+  "TRADE",
+  "WISHLIST",
+  "UNOWN",
+  "MEDALS",
+] as const;
 export type NoteTab = (typeof NOTE_TABS)[number];
 
 export const NOTE_TAB_INFO: Record<NoteTab, { label: string; href: string }> = {
@@ -12,6 +20,7 @@ export const NOTE_TAB_INFO: Record<NoteTab, { label: string; href: string }> = {
   LUCKY: { label: "Lucky Chart", href: "/lucky" },
   BATTLE: { label: "Battle Parties", href: "/battle" },
   TRADE: { label: "Outbox", href: "/outbox" },
+  WISHLIST: { label: "Wishlist", href: "/wishlist" },
   UNOWN: { label: "Unown", href: "/unown" },
   MEDALS: { label: "Medals", href: "/medals" },
 };

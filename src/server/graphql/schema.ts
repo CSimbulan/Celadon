@@ -16,6 +16,7 @@ import {
   type NoteTab,
 } from "../../lib/notes";
 import {
+  NO_DETAILS,
   OWNED_POKEMON_FLAGS,
   ownedKey,
   ownedPokemonSchema,
@@ -25,7 +26,13 @@ import { pokemonImage } from "../../lib/game-images";
 import { moveName, searchPokemon, type PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES } from "../../lib/pokemon-types";
 import { GROUP_COLORS, groupPatchSchema, newGroupSchema, sortGroups } from "../../lib/groups";
-import { insertIndex, planInsertMany, positionsAfter } from "../../lib/position";
+import {
+  insertIndex,
+  planInsert,
+  planInsertMany,
+  positionsAfter,
+  sortByPosition,
+} from "../../lib/position";
 import { TEAMS } from "../../lib/teams";
 import {
   BUILT_IN_KEYS,
@@ -39,6 +46,15 @@ import {
 import { sortLetters, unownLetterSchema, UNOWN_VARIANTS } from "../../lib/unown";
 import { isTradeFlag, QUANTITY_MAX, quantitySchema, tradeNoteSchema } from "../../lib/trade";
 import {
+  COLUMN_LIMIT,
+  columnCountSchema,
+  DEFAULT_WISHLIST_SPECIES,
+  slotsOf,
+  trimSlots,
+  WISH_STATES,
+  WISHLIST_FLAGS,
+} from "../../lib/wishlist";
+import {
   AccountGroupModel,
   BattlePartyModel,
   GoAccountModel,
@@ -49,6 +65,8 @@ import {
   TradeFodderModel,
   UnownModel,
   UserModel,
+  WishlistColumnModel,
+  WishlistMarkModel,
   type AccountGroupDoc,
   type BattlePartyDoc,
   type GoAccountDoc,
@@ -59,6 +77,8 @@ import {
   type TradeFodderDoc,
   type UnownDoc,
   type UserDoc,
+  type WishlistColumnDoc,
+  type WishlistMarkDoc,
 } from "../db/models";
 import { pokemonIndex, PokemonDataUnavailable } from "../pokemon";
 import type { Context } from "./context";
@@ -182,6 +202,7 @@ function forget(ctx: Context, accountId: Types.ObjectId) {
   ctx.loaders.battlePartiesByAccount.clear(accountId.toString());
   ctx.loaders.unownByAccount.clear(accountId.toString());
   ctx.loaders.medalProgressByAccount.clear(accountId.toString());
+  ctx.loaders.wishlistByAccount.clear(accountId.toString());
 }
 
 /** A medal as the owner sees it: built-in (maybe with their targets) or their own. */
@@ -256,6 +277,67 @@ function tradePokemon(input: Record<string, unknown>): OwnedPokemon {
   if (wrong.includes("shadow")) throw badInput("Shadow Pokémon can't be traded");
   if (wrong.length) throw badInput("Mega isn't a tag for trades");
   return pokemon;
+}
+
+/** A Wishlist column's Pokémon: valid, tags a wanted Pokémon can have, and no details. */
+function wishPokemon(input: Record<string, unknown>): OwnedPokemon {
+  const pokemon = parse(ownedPokemonSchema, given(input));
+  if (
+    OWNED_POKEMON_FLAGS.some(
+      (f) => pokemon[f] && !(WISHLIST_FLAGS as readonly string[]).includes(f),
+    )
+  )
+    throw badInput("Mega and Background aren't Wishlist tags");
+  return { ...pokemon, ...NO_DETAILS, id: null };
+}
+
+async function ownedColumn(ctx: Context, id: string): Promise<WishlistColumnDoc> {
+  const ownerId = requireUserId(ctx);
+  const column = await WishlistColumnModel.findOne({
+    _id: objectId(id, "Wishlist column"),
+    ownerId,
+  }).lean<WishlistColumnDoc>();
+  if (!column) throw notFound("Wishlist column");
+  return column;
+}
+
+const columnsOf = async (ownerId: Types.ObjectId) =>
+  sortByPosition(await WishlistColumnModel.find({ ownerId }).lean<WishlistColumnDoc[]>());
+
+const duplicateColumn = () => badInput("That Pokémon is already a column");
+
+/**
+ * The owner's Wishlist columns, in order. The first time, it adds the default ones (each
+ * species' base form that the Pokémon data has); after that, deleting them all leaves none. If
+ * the Pokémon data can't be loaded, it tries again next time.
+ */
+async function wishlistColumnsOf(ctx: Context, user: UserDoc): Promise<WishlistColumnDoc[]> {
+  if (!user.wishlistSeeded) {
+    let known: Set<string> | null = null;
+    try {
+      known = new Set((await pokemonList(ctx)).map((p) => p.id));
+    } catch {
+      // Seeded on a later load.
+    }
+    if (known) {
+      const species = DEFAULT_WISHLIST_SPECIES.filter((id) => known.has(id));
+      const existing = await columnsOf(user._id);
+      const positions = positionsAfter(existing.at(-1)?.position ?? null, species.length);
+      for (const [i, id] of species.entries()) {
+        const pokemon = { ...ownedPokemonSchema.parse({ pokemonId: id }), ...NO_DETAILS };
+        // Upserts, so two first loads at once can't add a column twice.
+        await WishlistColumnModel.updateOne(
+          { ownerId: user._id, key: ownedKey(pokemon) },
+          { $setOnInsert: { pokemon, count: 1, position: positions[i] } },
+          { upsert: true },
+        ).catch((err: { code?: number }) => {
+          if (err.code !== 11000) throw err;
+        });
+      }
+      await UserModel.updateOne({ _id: user._id }, { $set: { wishlistSeeded: true } });
+    }
+  }
+  return columnsOf(user._id);
 }
 
 const byIdCache = new WeakMap<PokemonEntry[], Map<string, PokemonEntry>>();
@@ -336,6 +418,13 @@ function buildSchema() {
   const UnownRef = builder.objectRef<{ accountId: string; doc: UnownDoc | null }>(
     "UnownCollection",
   );
+  const WishStateEnum = builder.enumType("WishState", {
+    description:
+      "One Wishlist box: the account needs it, has it, has one to replace, or not needed.",
+    values: WISH_STATES,
+  });
+  const WishlistColumnRef = builder.objectRef<WishlistColumnDoc>("WishlistColumn");
+  const WishlistMarkRef = builder.objectRef<WishlistMarkDoc>("WishlistMark");
 
   const iso = (d: Date) => d.toISOString();
 
@@ -506,6 +595,24 @@ function buildSchema() {
     }),
   });
 
+  WishlistColumnRef.implement({
+    description: "A Pokémon on the Wishlist, and how many of it each account should have.",
+    fields: (t) => ({
+      id: t.id({ resolve: (c) => c._id.toString() }),
+      pokemon: t.field({ type: OwnedPokemonRef, resolve: (c) => c.pokemon }),
+      count: t.exposeInt("count"),
+    }),
+  });
+
+  WishlistMarkRef.implement({
+    description:
+      "One account's boxes in one Wishlist column, in order; boxes past the end are NEED.",
+    fields: (t) => ({
+      columnId: t.id({ resolve: (m) => m.columnId.toString() }),
+      slots: t.field({ type: [WishStateEnum], resolve: (m) => m.slots }),
+    }),
+  });
+
   UserRef.implement({
     description: "The signed-in person.",
     fields: (t) => ({
@@ -533,6 +640,13 @@ function buildSchema() {
         description: "Every account's Pokémon to trade, oldest first.",
         resolve: (u) =>
           TradeFodderModel.find({ ownerId: u._id }).sort({ createdAt: 1 }).lean<TradeFodderDoc[]>(),
+      }),
+      wishlistColumns: t.field({
+        type: [WishlistColumnRef],
+        description:
+          "Their Wishlist columns, in order. The first read adds the default ones (Zacian, " +
+          "Zamazenta, Necrozma, Kyurem, Rayquaza, Kyogre, Groudon).",
+        resolve: (u, _args, ctx) => wishlistColumnsOf(ctx, u),
       }),
       groups: t.field({
         type: [GroupRef],
@@ -627,6 +741,11 @@ function buildSchema() {
         type: [BattlePartyRef],
         description: "Its battle parties, in type order (types with none are left out).",
         resolve: (a, _args, ctx) => ctx.loaders.battlePartiesByAccount.load(a._id.toString()),
+      }),
+      wishlist: t.field({
+        type: [WishlistMarkRef],
+        description: "Its Wishlist boxes, for each column it has marked (the rest are all NEED).",
+        resolve: (a, _args, ctx) => ctx.loaders.wishlistByAccount.load(a._id.toString()),
       }),
     }),
   });
@@ -1003,6 +1122,7 @@ function buildSchema() {
           await TradeFodderModel.deleteMany({ accountId: account._id });
           await UnownModel.deleteMany({ accountId: account._id });
           await MedalProgressModel.deleteMany({ accountId: account._id });
+          await WishlistMarkModel.deleteMany({ accountId: account._id });
           await GoAccountModel.deleteOne({ _id: account._id });
           forget(ctx, account._id);
           return me(ctx);
@@ -1303,6 +1423,142 @@ function buildSchema() {
           const entry = await ownedFodder(ctx, id);
           await TradeFodderModel.deleteOne({ _id: entry._id });
           return me(ctx);
+        },
+      }),
+
+      addWishlistColumn: t.field({
+        type: UserRef,
+        description:
+          "Add a Pokémon (with tags) to the end of the Wishlist, with `count` boxes per account. " +
+          "Returns the owner.",
+        args: {
+          pokemon: t.arg({ type: OwnedPokemonInput, required: true }),
+          count: t.arg.int({ defaultValue: 1 }),
+        },
+        resolve: async (_root, args, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const user = await me(ctx);
+          const pokemon = wishPokemon(args.pokemon);
+          const count = parse(columnCountSchema, args.count ?? 1);
+          const columns = await wishlistColumnsOf(ctx, user);
+          if (columns.length >= COLUMN_LIMIT)
+            throw badInput(`The Wishlist can have at most ${COLUMN_LIMIT} columns`);
+          const key = ownedKey(pokemon);
+          if (columns.some((c) => c.key === key)) throw duplicateColumn();
+          const [position] = positionsAfter(columns.at(-1)?.position ?? null, 1);
+          await WishlistColumnModel.create({ ownerId, pokemon, key, count, position }).catch(
+            (err: { code?: number }) => {
+              throw err.code === 11000 ? duplicateColumn() : err;
+            },
+          );
+          return user;
+        },
+      }),
+
+      updateWishlistColumn: t.field({
+        type: UserRef,
+        description:
+          "Change how many boxes a Wishlist column has. Fewer drops each account's boxes past " +
+          "the new count. Returns the owner.",
+        args: { id: t.arg.id({ required: true }), count: t.arg.int({ required: true }) },
+        resolve: async (_root, { id, count }, ctx) => {
+          const column = await ownedColumn(ctx, id);
+          const n = parse(columnCountSchema, count);
+          await WishlistColumnModel.updateOne({ _id: column._id }, { $set: { count: n } });
+          if (n < column.count) {
+            const marks = await WishlistMarkModel.find({ columnId: column._id }).lean<
+              WishlistMarkDoc[]
+            >();
+            for (const mark of marks) {
+              const slots = trimSlots(mark.slots.slice(0, n));
+              if (slots.length === 0) await WishlistMarkModel.deleteOne({ _id: mark._id });
+              else await WishlistMarkModel.updateOne({ _id: mark._id }, { $set: { slots } });
+            }
+          }
+          return me(ctx);
+        },
+      }),
+
+      moveWishlistColumn: t.field({
+        type: UserRef,
+        description:
+          "Put a Wishlist column between two others: `beforeId` is the column directly left of " +
+          "it, `afterId` the one directly right (neither: the end). Returns the owner.",
+        args: { id: t.arg.id({ required: true }), beforeId: t.arg.id(), afterId: t.arg.id() },
+        resolve: async (_root, { id, beforeId, afterId }, ctx) => {
+          const column = await ownedColumn(ctx, id);
+          const siblings = (await columnsOf(column.ownerId))
+            .filter((c) => !c._id.equals(column._id))
+            .map((c) => ({ id: c._id.toString(), position: c.position }));
+          const index = insertIndex(siblings, beforeId, afterId);
+          if (index === -1) throw badInput("Can't move next to a column that isn't there");
+          const plan = planInsert(siblings, index);
+          await WishlistColumnModel.bulkWrite([
+            ...plan.rebalance.map((r) => ({
+              updateOne: { filter: { _id: r.id }, update: { $set: { position: r.position } } },
+            })),
+            {
+              updateOne: {
+                filter: { _id: column._id },
+                update: { $set: { position: plan.position } },
+              },
+            },
+          ]);
+          return me(ctx);
+        },
+      }),
+
+      deleteWishlistColumn: t.field({
+        type: UserRef,
+        description: "Remove a Wishlist column and every account's boxes in it. Returns the owner.",
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) => {
+          const column = await ownedColumn(ctx, id);
+          await WishlistMarkModel.deleteMany({ columnId: column._id });
+          await WishlistColumnModel.deleteOne({ _id: column._id });
+          ctx.loaders.wishlistByAccount.clearAll();
+          return me(ctx);
+        },
+      }),
+
+      setWishlistSlot: t.field({
+        type: AccountRef,
+        description:
+          "Set one of an account's boxes in a Wishlist column (`index` from 0). Returns the " +
+          "account.",
+        args: {
+          accountId: t.arg.id({ required: true }),
+          columnId: t.arg.id({ required: true }),
+          index: t.arg.int({ required: true }),
+          state: t.arg({ type: WishStateEnum, required: true }),
+        },
+        resolve: async (_root, { accountId, columnId, index, state }, ctx) => {
+          const account = await ownedAccount(ctx, accountId);
+          const column = await ownedColumn(ctx, columnId);
+          if (!Number.isInteger(index) || index < 0 || index >= column.count)
+            throw badInput(`Pick a box from 1 to ${column.count}`);
+          const filter = { accountId: account._id, columnId: column._id };
+          const mark = await WishlistMarkModel.findOne(filter).lean<WishlistMarkDoc>();
+          const slots = slotsOf(mark?.slots, column.count);
+          slots[index] = state;
+          const saved = trimSlots(slots);
+          if (saved.length === 0) {
+            await WishlistMarkModel.deleteOne(filter);
+          } else {
+            const write = () =>
+              WishlistMarkModel.updateOne(
+                filter,
+                { $set: { slots: saved }, $setOnInsert: { ownerId: account.ownerId } },
+                { upsert: true },
+              );
+            await write().catch((err: { code?: number }) => {
+              // Two first marks at once both tried to create it: write over the one that won.
+              if (err.code !== 11000) throw err;
+              return write();
+            });
+          }
+          forget(ctx, account._id);
+          return account;
         },
       }),
 

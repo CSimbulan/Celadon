@@ -103,6 +103,11 @@ type GoAccount {
 
   """Which Unown letters it has, per kind."""
   unown: UnownCollection!
+
+  """
+  Its Wishlist boxes, for each column it has marked (the rest are all NEED).
+  """
+  wishlist: [WishlistMark!]!
 }
 
 """A color picked for a group's box."""
@@ -197,6 +202,11 @@ type Mutation {
   addTradeFodder(accountId: ID!, note: String, pokemon: OwnedPokemonInput!, quantity: Int = 1): User!
 
   """
+  Add a Pokémon (with tags) to the end of the Wishlist, with `count` boxes per account. Returns the owner.
+  """
+  addWishlistColumn(count: Int = 1, pokemon: OwnedPokemonInput!): User!
+
+  """
   Add an account at the end of the owner's order, optionally in a group (an existing one, `groupId`, or a new one named `newGroupName`) and with a General note. Everything is checked before anything is saved. Returns the owner.
   """
   createAccount(
@@ -235,6 +245,11 @@ type Mutation {
   deleteTradeFodder(id: ID!): User!
 
   """
+  Remove a Wishlist column and every account's boxes in it. Returns the owner.
+  """
+  deleteWishlistColumn(id: ID!): User!
+
+  """
   Put an account between two others in its order on one dashboard tab (GENERAL by default): `beforeId` is the one directly above it, `afterId` the one directly below (neither: the end). Only that tab's order changes. Returns the owner.
   """
   moveAccount(afterId: ID, beforeId: ID, id: ID!, tab: NoteTab = GENERAL): User!
@@ -243,6 +258,11 @@ type Mutation {
   Move several accounts (a group's run) together, side by side in the given order, between two others in one tab's order: `beforeId` directly above the block, `afterId` directly below (neither: the end). Returns the owner.
   """
   moveAccounts(afterId: ID, beforeId: ID, ids: [ID!]!, tab: NoteTab = GENERAL): User!
+
+  """
+  Put a Wishlist column between two others: `beforeId` is the column directly left of it, `afterId` the one directly right (neither: the end). Returns the owner.
+  """
+  moveWishlistColumn(afterId: ID, beforeId: ID, id: ID!): User!
 
   """
   Without a key, add a medal of the owner's own. With a built-in key, change its targets (the built-in name stays). With the key of their own medal, change it. Returns the owner.
@@ -281,6 +301,11 @@ type Mutation {
     variant: UnownVariant!
   ): GoAccount!
 
+  """
+  Set one of an account's boxes in a Wishlist column (`index` from 0). Returns the account.
+  """
+  setWishlistSlot(accountId: ID!, columnId: ID!, index: Int!, state: WishState!): GoAccount!
+
   """Change some of an account's fields (one cell at a time, or several)."""
   updateAccount(id: ID!, input: AccountInput!): GoAccount!
 
@@ -296,6 +321,11 @@ type Mutation {
   Change an entry's tags, quantity or note (leave out what stays). Changing the tags to match another entry of the same account merges the two. Returns the owner.
   """
   updateTradeFodder(id: ID!, note: String, pokemon: OwnedPokemonInput, quantity: Int): User!
+
+  """
+  Change how many boxes a Wishlist column has. Fewer drops each account's boxes past the new count. Returns the owner.
+  """
+  updateWishlistColumn(count: Int!, id: ID!): User!
 }
 
 """A General note written while adding an account."""
@@ -358,6 +388,7 @@ enum NoteTab {
   MEDALS
   TRADE
   UNOWN
+  WISHLIST
 }
 
 """
@@ -573,4 +604,36 @@ type User {
 
   """Every account's Pokémon to trade, oldest first."""
   tradeFodder: [TradeFodder!]!
+
+  """
+  Their Wishlist columns, in order. The first read adds the default ones (Zacian, Zamazenta, Necrozma, Kyurem, Rayquaza, Kyogre, Groudon).
+  """
+  wishlistColumns: [WishlistColumn!]!
+}
+
+"""
+One Wishlist box: the account needs it, has it, has one to replace, or not needed.
+"""
+enum WishState {
+  HAS
+  NEED
+  REPLACE
+  SKIP
+}
+
+"""
+A Pokémon on the Wishlist, and how many of it each account should have.
+"""
+type WishlistColumn {
+  count: Int!
+  id: ID!
+  pokemon: OwnedPokemon!
+}
+
+"""
+One account's boxes in one Wishlist column, in order; boxes past the end are NEED.
+"""
+type WishlistMark {
+  columnId: ID!
+  slots: [WishState!]!
 }

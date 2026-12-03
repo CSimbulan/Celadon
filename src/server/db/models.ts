@@ -14,6 +14,7 @@ import {
 import { GROUP_COLORS, type GroupColor } from "../../lib/groups";
 import { TEAMS, type Team } from "../../lib/teams";
 import { UNOWN_VARIANTS, type UnownVariant } from "../../lib/unown";
+import { WISH_STATES, type WishState } from "../../lib/wishlist";
 import type { MedalTargets } from "../../lib/medals";
 
 // Explicit interfaces: Mongoose's InferSchemaType is slow enough to exhaust tsc's memory.
@@ -38,6 +39,8 @@ export interface UserDoc extends Timestamps {
   sessionVersion?: number;
   /** How they've signed in: "google", "password" (and "dev" in development). */
   signInMethods?: string[];
+  /** Whether their Wishlist has been given its default columns (only ever once). */
+  wishlistSeeded?: boolean;
 }
 
 /** Whether a user's email is confirmed: only an explicit null means it isn't. */
@@ -177,6 +180,31 @@ export interface TradeFodderDoc extends Timestamps {
 }
 
 /**
+ * One Wishlist column: a Pokémon (with tags, no details) and how many of it each account should
+ * have. Unique per owner and Pokémon-with-tags (`key`, see ownedKey); ordered by `position`.
+ */
+export interface WishlistColumnDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  pokemon: OwnedPokemon;
+  key: string;
+  count: number;
+  position: string;
+}
+
+/**
+ * One account's boxes in one Wishlist column (src/lib/wishlist.ts). Missing slots are Needs; the
+ * document is removed when every box is Needs again.
+ */
+export interface WishlistMarkDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  accountId: Types.ObjectId;
+  columnId: Types.ObjectId;
+  slots: WishState[];
+}
+
+/**
  * Which Unown letters one account has, a list per kind (normal, shiny, lucky, XXL, XXS). At most
  * one per account, created on the first mark.
  */
@@ -218,6 +246,7 @@ const userSchema = new Schema<UserDoc>(
     emailVerifiedAt: { type: Date },
     sessionVersion: { type: Number },
     signInMethods: { type: [String], default: undefined },
+    wishlistSeeded: { type: Boolean },
   },
   { timestamps: true },
 );
@@ -363,6 +392,29 @@ const tradeFodderSchema = new Schema<TradeFodderDoc>(
 tradeFodderSchema.index({ accountId: 1, key: 1 }, { unique: true });
 tradeFodderSchema.index({ ownerId: 1, createdAt: 1 });
 
+const wishlistColumnSchema = new Schema<WishlistColumnDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    pokemon: { type: ownedPokemonSchema, required: true },
+    key: { type: String, required: true },
+    count: { type: Number, required: true, default: 1 },
+    position: { type: String, required: true },
+  },
+  { timestamps: true },
+);
+wishlistColumnSchema.index({ ownerId: 1, key: 1 }, { unique: true });
+
+const wishlistMarkSchema = new Schema<WishlistMarkDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    accountId: { type: ObjectId, ref: "GoAccount", required: true },
+    columnId: { type: ObjectId, ref: "WishlistColumn", required: true, index: true },
+    slots: { type: [{ type: String, enum: WISH_STATES }], default: [] },
+  },
+  { timestamps: true },
+);
+wishlistMarkSchema.index({ accountId: 1, columnId: 1 }, { unique: true });
+
 const unownSchema = new Schema<UnownDoc>(
   {
     ownerId: { type: ObjectId, ref: "User", required: true },
@@ -431,5 +483,7 @@ export const LuckyPairModel = model("LuckyPair", luckyPairSchema);
 export const BattlePartyModel = model("BattleParty", battlePartySchema);
 export const TradeFodderModel = model("TradeFodder", tradeFodderSchema);
 export const UnownModel = model("Unown", unownSchema);
+export const WishlistColumnModel = model("WishlistColumn", wishlistColumnSchema);
+export const WishlistMarkModel = model("WishlistMark", wishlistMarkSchema);
 export const MedalDefinitionModel = model("MedalDefinition", medalDefinitionSchema);
 export const MedalProgressModel = model("MedalProgress", medalProgressSchema);

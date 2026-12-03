@@ -211,6 +211,29 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   `addTradeFodder` with the saved Pokémon, quantity and note; the Pokémon keeps its own `id`, so
   notes on it (which deleting doesn't remove) show again.
 
+## Wishlist
+
+- `/wishlist` (`WishlistTracker.tsx`, `WishlistColumnsDialog.tsx`, shared rules in
+  `src/lib/wishlist.ts`): what each account still needs. Columns are the owner's
+  (`WishlistColumn`: an owned Pokémon with tags but no details, a count 1–10, a fractional
+  position; unique per owner on `ownedKey`). Each account has `count` boxes per column, each
+  `NEED`, `HAS`, `REPLACE` or `SKIP` (Not Needed); a click moves it on in that order.
+- Boxes are stored per account and column (`WishlistMark.slots`) without the trailing `NEED`s,
+  and the doc is deleted when nothing is left, so a missing doc or slot means Needs. Lowering a
+  count trims the marks; deleting a column or an account deletes its marks. The client ignores
+  marks for columns it doesn't have and pads with `slotsOf`.
+- Defaults (Zacian, Zamazenta, Necrozma, Kyurem, Rayquaza, Kyogre, Groudon; base forms, one box
+  each) are added the first time `me.wishlistColumns` is read, with upserts so two first loads
+  can't duplicate them, then `User.wishlistSeeded` is set: deleting every column doesn't bring
+  them back. If the Pokémon data is unavailable it waits for a later load. `sample.ts` has all
+  seven, so dev:memory and the tests do too.
+- Two views (localStorage `celadon.wishlistView`): List is a table like Unown (sticky account
+  column, scrolls sideways inside its box, Needed = Needs + Replace); Cards lists only the
+  Pokémon an account still needs, or all with "Show finished Pokémon too". Its own note tab and
+  drag order (`WISHLIST`).
+- Box looks differ by icon and outline, not only color: Needs an empty box, Has a check on brand
+  green, Replace ⇄ on gold, Not Needed a dash with a dashed outline.
+
 ## Pokémon data
 
 pokemon-go-api (`https://pokemon-go-api.onrender.com`, Rails, REST only) needs an `X-API-Key`,
