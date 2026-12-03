@@ -1,4 +1,4 @@
-import { gameImage, TEAM_BACKGROUNDS } from "@/lib/game-images";
+import { gameImage, TEAM_BACKGROUND_CARD_TOP, TEAM_BACKGROUNDS } from "@/lib/game-images";
 import type { Team } from "@/lib/teams";
 
 /** Strip sizes, in CSS pixels: the widest each one gets, and its height. */
@@ -22,8 +22,8 @@ export const BANNER_INK: Record<Team, "white" | "black"> = {
 
 /**
  * A strip of the team's background across the top of an account's card or section (decorative).
- * Cloudinary crops it to the strip from the middle of the image; narrower screens crop the sides
- * further. With `cover`, it fills its positioned parent instead (a header row drawn on top of it).
+ * Cloudinary crops it to the strip from the middle of the image (a little higher on cards, for
+ * some teams: TEAM_BACKGROUND_CARD_TOP); narrower screens crop the sides further. With `cover`, it fills its positioned parent instead (a header row drawn on top of it).
  */
 export function TeamBanner({
   team,
@@ -41,7 +41,11 @@ export function TeamBanner({
   return (
     // eslint-disable-next-line @next/next/no-img-element -- Cloudinary sizes it (src/lib/game-images.ts)
     <img
-      src={gameImage(TEAM_BACKGROUNDS[team], { width: strip.width, height: strip.height })}
+      src={gameImage(TEAM_BACKGROUNDS[team], {
+        width: strip.width,
+        height: strip.height,
+        keepTop: size === "card" ? TEAM_BACKGROUND_CARD_TOP[team] : undefined,
+      })}
       alt=""
       aria-hidden
       loading="lazy"

@@ -68,14 +68,26 @@ export const TEAM_EMBLEMS: Record<Team, string> = {
 };
 
 /**
- * The owner's own team backgrounds (2172×724, dots fading into bubbles), one per team and one for
- * no team. The app crops whatever strip it needs from the middle (see TeamBanner).
+ * The owner's own team backgrounds (about 3:1, dots fading into bubbles; Mystic 2172×724, the
+ * others 2000×667), one per team and one for no team. The app crops whatever strip it needs from
+ * the middle (see TeamBanner).
  */
 export const TEAM_BACKGROUNDS: Record<Team, string> = {
   MYSTIC: "v1796119346/Pokemon-Go-Assets/team-backgrounds/mystic-banner_xe41qb.png",
-  VALOR: "v1796119346/Pokemon-Go-Assets/team-backgrounds/valor-banner_ectnmm.png",
-  INSTINCT: "v1796119347/Pokemon-Go-Assets/team-backgrounds/instinct-banner_ctzc7q.png",
-  NONE: "v1796119348/Pokemon-Go-Assets/team-backgrounds/noteam-banner_p270jm.png",
+  VALOR: "v1796326914/Pokemon-Go-Assets/team-backgrounds/valor-banner-2.webp",
+  INSTINCT: "v1796326914/Pokemon-Go-Assets/team-backgrounds/instinct-banner-2.webp",
+  NONE: "v1796326913/Pokemon-Go-Assets/team-backgrounds/noteam-banner-2.webp",
+};
+
+/**
+ * The 2000×667 backgrounds' dots fade out before they end, so a strip from the middle shows almost
+ * none. For an account card's header, keep only their top 602px first: the strip then starts 32%
+ * down, showing the same band of dots over bubbles as Mystic's middle strip.
+ */
+export const TEAM_BACKGROUND_CARD_TOP: Partial<Record<Team, { width: number; height: number }>> = {
+  VALOR: { width: 2000, height: 602 },
+  INSTINCT: { width: 2000, height: 602 },
+  NONE: { width: 2000, height: 602 },
 };
 
 /** Small badges for a Pokémon's state: the game's gold shiny badge (42×42), the purple shadow
