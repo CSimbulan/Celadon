@@ -18,6 +18,12 @@ import { Alert, button } from "./ui";
 const NONE: never[] = [];
 
 /** The key of a pair, the same whichever way round: "<id>:<id>" sorted, as the server stores it. */
+/** Column headers: a fixed-width column with its name running up and to the right at 45°,
+ *  cut short with "…" when it's long (the full name is in the tooltip). */
+const DIAGONAL_TH = "relative h-28 w-11 min-w-11 max-w-11 p-0 align-bottom";
+const DIAGONAL_LABEL =
+  "text-muted absolute bottom-2 left-1/2 block w-32 origin-bottom-left -rotate-45 truncate text-left text-xs font-semibold";
+
 const pairKey = (a: string, b: string) => [a, b].sort().join(":");
 
 /**
@@ -229,18 +235,15 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
                       <th
                         key={col.id}
                         scope="col"
-                        className="text-muted max-w-24 px-1 py-2 text-xs font-semibold"
+                        className={DIAGONAL_TH}
                         style={groupStripStyle(infoOf(col), "top")}
                         title={infoOf(col) ? `${col.name} (${infoOf(col)!.group.name})` : col.name}
                       >
-                        <span className="block truncate">{col.name}</span>
+                        <span className={DIAGONAL_LABEL}>{col.name}</span>
                       </th>
                     ))}
-                    <th
-                      scope="col"
-                      className="text-muted px-3 py-2 text-left text-xs font-semibold"
-                    >
-                      Lucky
+                    <th scope="col" className="relative h-28 min-w-24 p-0 align-bottom">
+                      <span className={DIAGONAL_LABEL}>Lucky</span>
                     </th>
                   </tr>
                 </thead>
