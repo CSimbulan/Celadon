@@ -169,8 +169,13 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   them in their own Bulk Accounts section, collapsed by default.
 - Lucky Chart (`/lucky`, `LuckyChart.tsx`): a `LuckyPair` document exists only while two accounts
   are lucky friends, unique per owner by `pairKey` ("<id>:<id>", sorted). Don't put a unique index
-  on the `accountIds` array: that would allow only one lucky friend per account. Wider screens
-  show a grid, phones one account's list; both use the same "Ash and Misty" toggle buttons.
+  on the `accountIds` array: that would allow only one lucky friend per account. Table view:
+  wider screens show a grid (Headers switch: Horizontal, Diagonal, Vertical), phones one
+  account's list; both use the same "Ash and Misty" toggle buttons. Cards view (all widths):
+  each account's lucky friends with a remove button and a count of open Lucky notes (no notes
+  button). Hide duplicates (off by default, not saved) lists a pair only on the earlier card in
+  the current order, hides cards left empty and turns dragging off. View and Headers are saved
+  per device (`celadon.luckyView`, `celadon.luckyHeaders`).
 
 ### Chip search
 

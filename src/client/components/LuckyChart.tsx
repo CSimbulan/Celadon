@@ -1,13 +1,20 @@
 "use client";
 
 import { useMutation, useQuery } from "@apollo/client/react";
-import { Clover, StickyNote } from "lucide-react";
+import { Clover, StickyNote, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { LuckyChartQuery, SetLuckyMutation } from "../operations";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
-import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { AccountCardShell } from "./AccountCardShell";
+import {
+  type CardSortable,
+  GroupedAccountList,
+  groupStripStyle,
+  nameWithGroup,
+  useGroupInfo,
+} from "./Groups";
 import { useAccountsOnlySearch } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { useBulkFilter } from "./BulkToggle";
@@ -17,6 +24,13 @@ import { Alert, button } from "./ui";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 
 const NONE: never[] = [];
+
+/** Table: every account against every other (a list on phones). Cards: each account's friends. */
+const VIEWS = ["table", "cards"] as const;
+type View = (typeof VIEWS)[number];
+const VIEW_LABELS: Record<View, string> = { table: "Table", cards: "Cards" };
+/** A card's list is 15rem; plus the shell's padding (0.75rem) and border (2px). */
+const LUCKY_CARD_REM = 15.875;
 
 /**
  * How the table's column headers are drawn, chosen per device. Every style keeps the columns a
@@ -64,9 +78,11 @@ const HEADERS: Record<
 const pairKey = (a: string, b: string) => [a, b].sort().join(":");
 
 /**
- * The Lucky Chart: which of the owner's accounts are lucky friends with each other. Wider screens
- * show every account against every other; phones show one account's friends at a time. Both use
- * the same toggle buttons ("Ash and Misty"), pressed when the pair is lucky. With `scopeId`
+ * The Lucky Chart: which of the owner's accounts are lucky friends with each other. The Table view
+ * shows every account against every other on wider screens and one account's friends at a time on
+ * phones; both use the same toggle buttons ("Ash and Misty"), pressed when the pair is lucky. The
+ * Cards view lists each account's lucky friends, each with a button to remove the pair; Hide
+ * duplicates lists a pair only on the first of its two cards. With `scopeId`
  * (/lucky/<id>, from the side nav) the rows are that account or group's; every account stays a
  * column.
  */
@@ -82,6 +98,8 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
     "horizontal",
   );
   const headers = HEADERS[headerStyle];
+  const [view, setView] = useSavedView("celadon.luckyView", VIEWS, "table");
+  const [hideDuplicates, setHideDuplicates] = useState(false);
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
@@ -135,6 +153,18 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
     onProblem: setProblem,
   });
   const accounts = drag.settled;
+  // Cards: each account's lucky friends, in the columns' order. Hiding duplicates, a pair is
+  // listed only on whichever of its two cards comes first; cards left with none are hidden.
+  const cardAccounts = rows.filter(search.matches);
+  const cardIndex = new Map(cardAccounts.map((a, i) => [a.id, i]));
+  const friendsOf = (account: { id: string }) =>
+    sorted.filter(
+      (o) =>
+        o.id !== account.id &&
+        isLucky(account.id, o.id) &&
+        !(hideDuplicates && (cardIndex.get(o.id) ?? Infinity) < cardIndex.get(account.id)!),
+    );
+  const cards = hideDuplicates ? cardAccounts.filter((a) => friendsOf(a).length > 0) : cardAccounts;
   const columns = search.filtering || pageScope.scoped ? sorted : accounts;
   // Filtered from the side nav: the pairs the picked accounts are in.
   const pairCount = pageScope.scoped
@@ -212,6 +242,64 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
     );
   };
 
+  const luckyCard = (account: (typeof cards)[number], sortable: CardSortable) => {
+    const friends = friendsOf(account);
+    const openNotes = account.notes.filter((n) => n.tab === "LUCKY" && !n.done).length;
+    return (
+      <AccountCardShell
+        key={account.id}
+        account={account}
+        sortable={sortable}
+        actions={
+          <>
+            <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums">
+              <Clover size={15} aria-hidden />
+              <span className="sr-only">Lucky friends: </span>
+              {countFor(account.id)}
+            </span>
+            {openNotes > 0 && (
+              <span
+                title="Open Lucky Notes"
+                className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums"
+              >
+                <StickyNote size={15} aria-hidden />
+                <span className="sr-only">Open Lucky notes: </span>
+                {openNotes}
+              </span>
+            )}
+          </>
+        }
+      >
+        <div className="w-60 max-w-[calc(100vw-2.5rem)]">
+          {friends.length === 0 ? (
+            <p className="text-muted p-3 text-center text-sm">No lucky friends yet.</p>
+          ) : (
+            <ul
+              className="divide-border flex flex-col divide-y"
+              aria-label={`${account.name}'s lucky friends`}
+            >
+              {friends.map((friend) => (
+                <li key={friend.id} className="flex items-center gap-2 py-1 pr-0.5 pl-1.5">
+                  <TeamEmblem team={friend.team} />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{friend.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => toggle(account, friend)}
+                    aria-label={`Remove ${account.name} and ${friend.name} as lucky friends`}
+                    title="Remove Lucky Pair"
+                    className="text-muted hover:text-danger-text hover:bg-highlight grid size-8 shrink-0 place-items-center rounded-md"
+                  >
+                    <X size={16} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </AccountCardShell>
+    );
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -248,8 +336,14 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             {!pageScope.single && <SortBy {...sortBy} />}
             {!pageScope.scoped && bulk.toggle}
+            <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
             {/* Only the wider screens' table has column headers. */}
-            <div className="hidden items-center gap-2 text-sm font-medium md:flex">
+            <div
+              className={
+                "hidden items-center gap-2 text-sm font-medium " +
+                (view === "table" ? "md:flex" : "")
+              }
+            >
               <span id="lucky-headers-label">Headers</span>
               <ViewToggle
                 views={HEADER_STYLES}
@@ -271,126 +365,162 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
             </p>
           )}
 
-          {/* Wider screens: every account against every other. */}
-          <div
-            className={
-              "border-border bg-surface hidden overflow-x-auto rounded-xl border " +
-              (accounts.length ? "md:block" : "")
-            }
-          >
-            <TableDragContext drag={drag}>
-              <table className="border-collapse text-sm">
-                <thead>
-                  <tr>
-                    <th className="bg-surface sticky left-0 z-[1]" />
-                    {columns.map((col) => (
-                      <th
-                        key={col.id}
-                        scope="col"
-                        className={`group relative ${headers.th}`}
-                        style={groupStripStyle(infoOf(col), "top")}
-                      >
-                        <span className={headers.label}>{col.name}</span>
-                        {/* The full name, shown straight away on hover (screen readers already
-                            get it from the label, which is only cut short visually). */}
-                        <span
-                          aria-hidden
-                          className="bg-surface border-border text-foreground pointer-events-none absolute bottom-1 left-1/2 z-10 hidden w-max -translate-x-1/2 rounded-md border px-2 py-1 text-xs font-semibold shadow-md group-hover:block"
-                        >
-                          {nameWithGroup(col.name, infoOf(col))}
-                        </span>
-                      </th>
-                    ))}
-                    <th scope="col" className={headers.luckyTh}>
-                      <span className={headers.luckyLabel}>Lucky</span>
-                    </th>
-                  </tr>
-                </thead>
-                <GroupedRows
-                  drag={drag}
-                  colSpan={columns.length + 2}
-                  renderRow={(row, sortable) => (
-                    <tr
-                      ref={sortable.setNode}
-                      style={sortable.style}
-                      className="border-border border-t"
-                    >
-                      <th
-                        scope="row"
-                        style={groupStripStyle(infoOf(row))}
-                        className={`${sortable.cellBg} sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap`}
-                      >
-                        <span className="flex items-center gap-2">
-                          {sortable.grip}
-                          <TeamEmblem team={row.team} />
-                          <span className="max-w-40 truncate">{row.name}</span>
-                          {notesButton({ account: row })}
-                        </span>
-                      </th>
-                      {columns.map((col) => (
-                        <td key={col.id} className="px-1 py-1.5 text-center">
-                          {col.id === row.id ? (
-                            <span aria-hidden className="text-muted">
-                              —
-                            </span>
-                          ) : (
-                            toggleButton({
-                              a: row,
-                              b: col,
-                              className: `grid ${headers.cell} place-items-center rounded-lg border transition-colors`,
-                            })
-                          )}
-                        </td>
-                      ))}
-                      <td className="px-3 text-left tabular-nums">{countFor(row.id)}</td>
-                    </tr>
-                  )}
+          {view === "cards" ? (
+            <>
+              <label className="flex w-fit items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={hideDuplicates}
+                  onChange={(e) => setHideDuplicates(e.target.checked)}
+                  className="accent-celadon-blue size-4"
                 />
-              </table>
-            </TableDragContext>
-          </div>
-
-          {/* Phones: one account's friends at a time. */}
-          {selected && (
-            <div className="flex flex-col gap-3 md:hidden">
-              <div className="flex items-end gap-2">
-                <div className="flex flex-1 flex-col gap-1">
-                  <label htmlFor="lucky-account" className="text-sm font-medium">
-                    Account
-                  </label>
-                  <select
-                    id="lucky-account"
-                    value={selected.id}
-                    onChange={(e) => setSelectedId(e.target.value)}
-                    className="border-border bg-surface rounded-lg border px-3 py-2.5 text-base"
-                  >
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {nameWithGroup(a.name, infoOf(a))} ({countFor(a.id)} lucky)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {notesButton({ account: selected })}
+                Hide duplicates
+              </label>
+              {cardAccounts.length > 0 && cards.length === 0 ? (
+                <p className="text-muted border-border rounded-xl border border-dashed p-6 text-center text-sm">
+                  No lucky pairs yet.
+                </p>
+              ) : (
+                <GroupedAccountList
+                  accounts={cards}
+                  groups={groupInfo}
+                  tab="LUCKY"
+                  layout="grid"
+                  ownOrder={sort.key === "own"}
+                  onUseOwnOrder={() => sortBy.onChange({ key: "own", dir: "asc" })}
+                  // Hiding duplicates leaves some cards out, so their places can't be dragged to.
+                  disabled={search.filtering || pageScope.single || hideDuplicates}
+                  onProblem={setProblem}
+                  label="Accounts"
+                  cardRem={LUCKY_CARD_REM}
+                  renderCard={(account, sortable) => luckyCard(account, sortable)}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              {/* Wider screens: every account against every other. */}
+              <div
+                className={
+                  "border-border bg-surface hidden overflow-x-auto rounded-xl border " +
+                  (accounts.length ? "md:block" : "")
+                }
+              >
+                <TableDragContext drag={drag}>
+                  <table className="border-collapse text-sm">
+                    <thead>
+                      <tr>
+                        <th className="bg-surface sticky left-0 z-[1]" />
+                        {columns.map((col) => (
+                          <th
+                            key={col.id}
+                            scope="col"
+                            className={`group relative ${headers.th}`}
+                            style={groupStripStyle(infoOf(col), "top")}
+                          >
+                            <span className={headers.label}>{col.name}</span>
+                            {/* The full name, shown straight away on hover (screen readers already
+                            get it from the label, which is only cut short visually). */}
+                            <span
+                              aria-hidden
+                              className="bg-surface border-border text-foreground pointer-events-none absolute bottom-1 left-1/2 z-10 hidden w-max -translate-x-1/2 rounded-md border px-2 py-1 text-xs font-semibold shadow-md group-hover:block"
+                            >
+                              {nameWithGroup(col.name, infoOf(col))}
+                            </span>
+                          </th>
+                        ))}
+                        <th scope="col" className={headers.luckyTh}>
+                          <span className={headers.luckyLabel}>Lucky</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <GroupedRows
+                      drag={drag}
+                      colSpan={columns.length + 2}
+                      renderRow={(row, sortable) => (
+                        <tr
+                          ref={sortable.setNode}
+                          style={sortable.style}
+                          className="border-border border-t"
+                        >
+                          <th
+                            scope="row"
+                            style={groupStripStyle(infoOf(row))}
+                            className={`${sortable.cellBg} sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap`}
+                          >
+                            <span className="flex items-center gap-2">
+                              {sortable.grip}
+                              <TeamEmblem team={row.team} />
+                              <span className="max-w-40 truncate">{row.name}</span>
+                              {notesButton({ account: row })}
+                            </span>
+                          </th>
+                          {columns.map((col) => (
+                            <td key={col.id} className="px-1 py-1.5 text-center">
+                              {col.id === row.id ? (
+                                <span aria-hidden className="text-muted">
+                                  —
+                                </span>
+                              ) : (
+                                toggleButton({
+                                  a: row,
+                                  b: col,
+                                  className: `grid ${headers.cell} place-items-center rounded-lg border transition-colors`,
+                                })
+                              )}
+                            </td>
+                          ))}
+                          <td className="px-3 text-left tabular-nums">{countFor(row.id)}</td>
+                        </tr>
+                      )}
+                    />
+                  </table>
+                </TableDragContext>
               </div>
-              <ul className="border-border bg-surface divide-border divide-y rounded-xl border">
-                {columns
-                  .filter((other) => other.id !== selected.id)
-                  .map((other) => (
-                    <li key={other.id} className="flex items-center gap-3 px-3 py-2">
-                      <TeamEmblem team={other.team} />
-                      <span className="min-w-0 flex-1 truncate">{other.name}</span>
-                      {toggleButton({
-                        a: selected,
-                        b: other,
-                        className:
-                          "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
-                        children: isLucky(selected.id, other.id) ? "Lucky" : "Not lucky",
-                      })}
-                    </li>
-                  ))}
-              </ul>
-            </div>
+
+              {/* Phones: one account's friends at a time. */}
+              {selected && (
+                <div className="flex flex-col gap-3 md:hidden">
+                  <div className="flex items-end gap-2">
+                    <div className="flex flex-1 flex-col gap-1">
+                      <label htmlFor="lucky-account" className="text-sm font-medium">
+                        Account
+                      </label>
+                      <select
+                        id="lucky-account"
+                        value={selected.id}
+                        onChange={(e) => setSelectedId(e.target.value)}
+                        className="border-border bg-surface rounded-lg border px-3 py-2.5 text-base"
+                      >
+                        {accounts.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {nameWithGroup(a.name, infoOf(a))} ({countFor(a.id)} lucky)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {notesButton({ account: selected })}
+                  </div>
+                  <ul className="border-border bg-surface divide-border divide-y rounded-xl border">
+                    {columns
+                      .filter((other) => other.id !== selected.id)
+                      .map((other) => (
+                        <li key={other.id} className="flex items-center gap-3 px-3 py-2">
+                          <TeamEmblem team={other.team} />
+                          <span className="min-w-0 flex-1 truncate">{other.name}</span>
+                          {toggleButton({
+                            a: selected,
+                            b: other,
+                            className:
+                              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
+                            children: isLucky(selected.id, other.id) ? "Lucky" : "Not lucky",
+                          })}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+            </>
           )}
         </>
       ) : null}

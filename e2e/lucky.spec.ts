@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-// The Lucky Chart: a grid on desktop, one account's list on phones. Both use the same toggle
-// buttons ("Ash and Misty"), so this test runs unchanged on both projects.
+// The Lucky Chart's Table view: a grid on desktop, one account's list on phones. Both use the same
+// toggle buttons ("Ash and Misty"), so these tests run unchanged on both projects. The Cards view
+// is the same on both.
 
 test("mark pairs lucky, see them from both sides, and add a Lucky note", async ({
   page,
@@ -119,4 +120,62 @@ test("drag a row to reorder, saved as the Lucky Order", async ({ page, isMobile 
   await expect.poll(rowNames).toEqual(["Brock", "Ash", "Misty"]);
   await page.getByLabel("Sort By").selectOption("general");
   await expect.poll(rowNames).toEqual(["Ash", "Misty", "Brock"]);
+});
+
+test("Cards view lists each account's lucky friends, once each with Hide duplicates", async ({
+  page,
+}) => {
+  await page.goto("/signin?next=%2Flucky");
+  await page.getByLabel("Dev Email").fill(`lucky-cards-${Date.now()}@example.test`);
+  await page.getByRole("button", { name: "Sign In (Dev)" }).click();
+  await expect(page.getByText("Add at least two accounts")).toBeVisible();
+  const ids: Record<string, string> = {};
+  for (const name of ["Ash", "Misty", "Brock"]) {
+    const res = await page.request.post("/api/graphql", {
+      data: {
+        query: `mutation ($name: String!) { createAccount(input: { name: $name }) { id accounts { id name } } }`,
+        variables: { name },
+      },
+    });
+    const body = await res.json();
+    for (const a of body.data.createAccount.accounts) ids[a.name] = a.id;
+  }
+  for (const [a, b] of [
+    ["Ash", "Misty"],
+    ["Misty", "Brock"],
+  ]) {
+    const res = await page.request.post("/api/graphql", {
+      data: {
+        query: `mutation ($a: ID!, $b: ID!) { setLucky(accountId: $a, otherAccountId: $b, lucky: true) { id } }`,
+        variables: { a: ids[a], b: ids[b] },
+      },
+    });
+    expect(res.ok()).toBe(true);
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "Cards" }).click();
+
+  const friends = (name: string) => page.getByRole("list", { name: `${name}'s lucky friends` });
+  await expect(friends("Ash").getByRole("listitem")).toHaveText(["Misty"]);
+  await expect(friends("Misty").getByRole("listitem")).toHaveText(["Ash", "Brock"]);
+  await expect(friends("Brock").getByRole("listitem")).toHaveText(["Misty"]);
+
+  // Each pair once, on the earlier card; Brock has nothing left, so his card goes.
+  await page.getByLabel("Hide duplicates").check();
+  await expect(friends("Ash").getByRole("listitem")).toHaveText(["Misty"]);
+  await expect(friends("Misty").getByRole("listitem")).toHaveText(["Brock"]);
+  await expect(page.getByRole("listitem", { name: "Brock" })).toHaveCount(0);
+
+  // Remove a pair from its card.
+  await page.getByRole("button", { name: "Remove Misty and Brock as lucky friends" }).click();
+  await expect(page.getByText("1 lucky pair", { exact: true })).toBeVisible();
+  await page.getByLabel("Hide duplicates").uncheck();
+  await expect(friends("Misty").getByRole("listitem")).toHaveText(["Ash"]);
+  await expect(page.getByRole("listitem", { name: "Brock" })).toContainText(
+    "No lucky friends yet.",
+  );
+
+  // The view is remembered.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Cards" })).toHaveAttribute("aria-pressed", "true");
 });
