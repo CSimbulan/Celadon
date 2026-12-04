@@ -14,16 +14,53 @@ import { useBulkFilter } from "./BulkToggle";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
+import { useSavedView, ViewToggle } from "./ViewToggle";
 
 const NONE: never[] = [];
 
-/** The key of a pair, the same whichever way round: "<id>:<id>" sorted, as the server stores it. */
-/** Column headers: a fixed-width column with its name running up and to the right at 45°,
- *  cut short with "…" when it's long (the full name is in the tooltip). */
-const DIAGONAL_TH = "relative h-28 w-11 min-w-11 max-w-11 p-0 align-bottom";
-const DIAGONAL_LABEL =
-  "text-muted absolute bottom-2 left-1/2 block w-32 origin-bottom-left -rotate-45 truncate text-left text-xs font-semibold";
+/**
+ * How the table's column headers are drawn, chosen per device. Every style keeps the columns a
+ * fixed width and cuts long names short with "…" (hovering a header shows its full name):
+ * - diagonal: names run up and to the right at 45° over square cells;
+ * - horizontal: names read normally, cut shorter, over wider rectangular cells (the default);
+ * - vertical: names run straight up, bottom to top, over square cells.
+ */
+const HEADER_STYLES = ["diagonal", "horizontal", "vertical"] as const;
+type HeaderStyle = (typeof HEADER_STYLES)[number];
+const HEADER_STYLE_LABELS: Record<HeaderStyle, string> = {
+  diagonal: "Diagonal",
+  horizontal: "Horizontal",
+  vertical: "Vertical",
+};
+const LABEL = "text-muted text-xs font-semibold";
+const HEADERS: Record<
+  HeaderStyle,
+  { th: string; label: string; luckyTh: string; luckyLabel: string; cell: string }
+> = {
+  diagonal: {
+    th: "h-28 w-11 min-w-11 max-w-11 p-0 align-bottom",
+    label: `${LABEL} absolute bottom-2 left-1/2 block w-32 origin-bottom-left -rotate-45 truncate text-left`,
+    luckyTh: "relative h-28 min-w-24 p-0 align-bottom",
+    luckyLabel: `${LABEL} absolute bottom-2 left-1/2 block w-32 origin-bottom-left -rotate-45 truncate text-left`,
+    cell: "size-9",
+  },
+  horizontal: {
+    th: "w-16 min-w-16 max-w-16 px-1 py-2 align-bottom",
+    label: `${LABEL} block truncate text-center`,
+    luckyTh: "px-3 py-2 align-bottom",
+    luckyLabel: `${LABEL} block text-left`,
+    cell: "h-8 w-14",
+  },
+  vertical: {
+    th: "h-28 w-11 min-w-11 max-w-11 px-0 py-2 align-bottom",
+    label: `${LABEL} mx-auto block max-h-24 rotate-180 truncate [writing-mode:vertical-rl]`,
+    luckyTh: "h-28 px-3 py-2 text-left align-bottom",
+    luckyLabel: `${LABEL} block max-h-24 rotate-180 truncate [writing-mode:vertical-rl]`,
+    cell: "size-9",
+  },
+};
 
+/** The key of a pair, the same whichever way round: "<id>:<id>" sorted, as the server stores it. */
 const pairKey = (a: string, b: string) => [a, b].sort().join(":");
 
 /**
@@ -39,6 +76,12 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
   const [problem, setProblem] = useState<string | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [headerStyle, setHeaderStyle] = useSavedView(
+    "celadon.luckyHeaders",
+    HEADER_STYLES,
+    "horizontal",
+  );
+  const headers = HEADERS[headerStyle];
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
@@ -202,12 +245,21 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
         <>
           {pageScope.bar}
           {search.box}
-          {!pageScope.single && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-              <SortBy {...sortBy} />
-              {!pageScope.scoped && bulk.toggle}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            {!pageScope.single && <SortBy {...sortBy} />}
+            {!pageScope.scoped && bulk.toggle}
+            {/* Only the wider screens' table has column headers. */}
+            <div className="hidden items-center gap-2 text-sm font-medium md:flex">
+              <span id="lucky-headers-label">Headers</span>
+              <ViewToggle
+                views={HEADER_STYLES}
+                labels={HEADER_STYLE_LABELS}
+                value={headerStyle}
+                onChange={setHeaderStyle}
+                labelledBy="lucky-headers-label"
+              />
             </div>
-          )}
+          </div>
           <p className="text-sm" role="status">
             <span className="font-semibold">{pairCount}</span>{" "}
             {pairCount === 1 ? "lucky pair" : "lucky pairs"}
@@ -235,15 +287,22 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
                       <th
                         key={col.id}
                         scope="col"
-                        className={DIAGONAL_TH}
+                        className={`group relative ${headers.th}`}
                         style={groupStripStyle(infoOf(col), "top")}
-                        title={infoOf(col) ? `${col.name} (${infoOf(col)!.group.name})` : col.name}
                       >
-                        <span className={DIAGONAL_LABEL}>{col.name}</span>
+                        <span className={headers.label}>{col.name}</span>
+                        {/* The full name, shown straight away on hover (screen readers already
+                            get it from the label, which is only cut short visually). */}
+                        <span
+                          aria-hidden
+                          className="bg-surface border-border text-foreground pointer-events-none absolute bottom-1 left-1/2 z-10 hidden w-max -translate-x-1/2 rounded-md border px-2 py-1 text-xs font-semibold shadow-md group-hover:block"
+                        >
+                          {nameWithGroup(col.name, infoOf(col))}
+                        </span>
                       </th>
                     ))}
-                    <th scope="col" className="relative h-28 min-w-24 p-0 align-bottom">
-                      <span className={DIAGONAL_LABEL}>Lucky</span>
+                    <th scope="col" className={headers.luckyTh}>
+                      <span className={headers.luckyLabel}>Lucky</span>
                     </th>
                   </tr>
                 </thead>
@@ -278,8 +337,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
                             toggleButton({
                               a: row,
                               b: col,
-                              className:
-                                "grid size-9 place-items-center rounded-lg border transition-colors",
+                              className: `grid ${headers.cell} place-items-center rounded-lg border transition-colors`,
                             })
                           )}
                         </td>

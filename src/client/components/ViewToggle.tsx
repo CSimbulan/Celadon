@@ -39,7 +39,8 @@ export function useSavedView<V extends string>(
 
 /**
  * The View switch: one pill of buttons, the chosen one celadon blue. `shortLabels` (optional) are
- * shown on phones so the switch stays on one line.
+ * shown on phones so the switch stays on one line. `labelledBy` names the group after a visible
+ * label (otherwise it's "View").
  */
 export function ViewToggle<V extends string>({
   views,
@@ -47,17 +48,20 @@ export function ViewToggle<V extends string>({
   shortLabels,
   value,
   onChange,
+  labelledBy,
 }: {
   views: readonly V[];
   labels: Record<V, string>;
   shortLabels?: Record<V, string>;
   value: V;
   onChange: (view: V) => void;
+  labelledBy?: string;
 }) {
   return (
     <div
       role="group"
-      aria-label="View"
+      aria-label={labelledBy ? undefined : "View"}
+      aria-labelledby={labelledBy}
       className="border-border flex overflow-hidden rounded-full border text-sm font-medium"
     >
       {views.map((v) => (
