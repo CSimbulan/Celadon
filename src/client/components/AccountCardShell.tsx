@@ -13,17 +13,20 @@ import { CeladonGradient } from "./ui";
  * team's background with the emblem, name and `actions`, then `children`. Dragged by its header
  * only (GroupedAccountList's `sortable`), so what's inside can have buttons and drags of its own.
  * As wide as its content (w-min): the header's contain-inline-size keeps a long name from
- * widening it. With `href`, the name is a link.
+ * widening it. With `href`, the name is a link. With `highlight` (a short description, read out
+ * and shown on hover), the card gets a gold border (`HIGHLIGHT_BORDER`).
  */
 export function AccountCardShell({
   account,
   sortable: { setNode, style, isDragging, setHandle, handleProps },
   actions,
   href,
+  highlight,
   children,
 }: {
   account: { name: string; team: Team };
   href?: string;
+  highlight?: string | null;
   sortable: CardSortable;
   actions?: ReactNode;
   children: ReactNode;
@@ -34,8 +37,10 @@ export function AccountCardShell({
       ref={setNode}
       style={style}
       aria-label={account.name}
+      title={highlight ?? undefined}
       className={
-        "border-border bg-surface flex w-min flex-col overflow-hidden rounded-xl border " +
+        "bg-surface flex w-min flex-col overflow-hidden rounded-xl border " +
+        (highlight ? HIGHLIGHT_BORDER : "border-border ") +
         (isDragging ? "relative z-10 shadow-lg" : "")
       }
     >
@@ -64,6 +69,7 @@ export function AccountCardShell({
               account.name
             )}
           </h2>
+          {highlight && <span className="sr-only">{highlight}</span>}
           {actions}
         </div>
       </div>
@@ -72,6 +78,13 @@ export function AccountCardShell({
     </li>
   );
 }
+
+/**
+ * The gold border of a highlighted card or row (the Outbox's lucky friends of the main account):
+ * a 3px gold ring outside a 1px dark gold line, so it doesn't change the card's size and stands
+ * out on the sage surface and the page alike.
+ */
+export const HIGHLIGHT_BORDER = "border-gold-text ring-3 ring-gold ";
 
 /** A 32px icon button for a card header: it takes the header's text color. */
 export const headerButtonClass =

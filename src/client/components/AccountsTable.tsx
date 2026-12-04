@@ -19,8 +19,12 @@ import {
   type AccountPatch,
 } from "@/lib/accounts";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
-import { DeleteAccountMutation, UpdateAccountMutation } from "../operations";
-import { BulkChip } from "./BulkToggle";
+import {
+  DeleteAccountMutation,
+  SetMainAccountMutation,
+  UpdateAccountMutation,
+} from "../operations";
+import { AccountMarks } from "./AccountMarks";
 import { ConfirmDelete } from "./Dialog";
 import { GroupedRows, TableDragContext, useTableDrag, type RowSortable } from "./DraggableRows";
 import { EditableCell } from "./EditableCell";
@@ -99,6 +103,7 @@ export function AccountsTable({
 }) {
   const [sort, setSort] = useGeneralSort();
   const [update] = useMutation(UpdateAccountMutation);
+  const [setMainAccount] = useMutation(SetMainAccountMutation);
   const [remove, { loading: deleting }] = useMutation(DeleteAccountMutation);
   const [problem, setProblem] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<DashboardAccount | null>(null);
@@ -132,6 +137,14 @@ export function AccountsTable({
         updateAccount: { ...stripNotes(account), ...clean, __typename: "GoAccount" },
       },
     }).catch((err: Error) => setProblem(`Couldn't save ${account.name}: ${err.message}`));
+  }
+
+  /** Make it the main account (starred, moved to the top of Your Order), or stop it being main. */
+  function setMain(account: DashboardAccount, main: boolean) {
+    setProblem(null);
+    setMainAccount({ variables: { id: account.id, main } }).catch((err: Error) =>
+      setProblem(`Couldn't change the main account: ${err.message}`),
+    );
   }
 
   function headerClick(key: AccountSortKey) {
@@ -220,6 +233,7 @@ export function AccountsTable({
                   onNewGroup={() => setNewGroupFor(account)}
                   onProblem={setProblem}
                   onSave={(patch) => save(account, patch)}
+                  onSetMain={(main) => setMain(account, main)}
                   onOpenNotes={() => onOpenNotes(account)}
                   onDelete={() => setToDelete(account)}
                 />
@@ -307,6 +321,7 @@ function AccountRow({
   onNewGroup,
   onProblem,
   onSave,
+  onSetMain,
   onOpenNotes,
   onDelete,
 }: {
@@ -317,6 +332,7 @@ function AccountRow({
   onNewGroup: () => void;
   onProblem: (message: string | null) => void;
   onSave: (patch: AccountPatch) => void;
+  onSetMain: (main: boolean) => void;
   onOpenNotes: () => void;
   onDelete: () => void;
 }) {
@@ -349,7 +365,7 @@ function AccountRow({
           display={
             <span className="flex items-center gap-1.5">
               <span className="font-medium">{account.name}</span>
-              {account.bulk && <BulkChip />}
+              <AccountMarks account={account} />
             </span>
           }
         />,
@@ -464,6 +480,25 @@ function AccountRow({
                 className="flex w-full rounded-md px-3 py-2 data-focus:bg-highlight"
               >
                 {account.bulk ? "Unmark as Bulk" : "Mark as Bulk"}
+              </button>
+            </MenuItem>
+            <MenuItem disabled={account.main}>
+              <button
+                type="button"
+                onClick={() => onSave({ favorite: !account.favorite })}
+                title={account.main ? "The main account is always a favorite" : undefined}
+                className="flex w-full rounded-md px-3 py-2 data-disabled:opacity-60 data-focus:bg-highlight"
+              >
+                {account.favorite ? "Unmark as Favorite" : "Mark as Favorite"}
+              </button>
+            </MenuItem>
+            <MenuItem>
+              <button
+                type="button"
+                onClick={() => onSetMain(!account.main)}
+                className="flex w-full rounded-md px-3 py-2 data-focus:bg-highlight"
+              >
+                {account.main ? "Unmark as Main" : "Mark as Main"}
               </button>
             </MenuItem>
             <MenuSeparator className="bg-border my-1 h-px" />

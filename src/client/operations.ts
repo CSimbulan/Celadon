@@ -15,10 +15,13 @@ export const AccountFields = graphql(`
     maxParticles
     groupId
     bulk
+    favorite
+    main
   }
 `);
 
-/** What a page needs to sort its accounts, including the same way as General. */
+/** What a page needs to sort and filter its accounts (bulk, Favorites Only, the main account),
+ * including sorting the same way as General. */
 export const SortFields = graphql(`
   fragment SortFields on GoAccount {
     name
@@ -29,6 +32,8 @@ export const SortFields = graphql(`
     maxParticles
     groupId
     bulk
+    favorite
+    main
     generalPosition: position(tab: GENERAL)
   }
 `);
@@ -93,6 +98,8 @@ export const SideNavQuery = graphql(`
         team
         groupId
         bulk
+        favorite
+        main
       }
     }
   }
@@ -166,6 +173,19 @@ export const UpdateAccountMutation = graphql(`
   mutation UpdateAccount($id: ID!, $input: AccountInput!) {
     updateAccount(id: $id, input: $input) {
       ...AccountFields
+    }
+  }
+`);
+
+/** Make an account the main one (or not): it may unmark another and reorder General. */
+export const SetMainAccountMutation = graphql(`
+  mutation SetMainAccount($id: ID!, $main: Boolean!) {
+    setMainAccount(id: $id, main: $main) {
+      id
+      accounts {
+        ...AccountFields
+        position(tab: GENERAL)
+      }
     }
   }
 `);
@@ -555,6 +575,10 @@ export const TradeFodderQuery = graphql(`
       }
       tradeFodder {
         ...TradeFodderFields
+      }
+      luckyPairs {
+        id
+        accountIds
       }
     }
   }

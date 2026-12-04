@@ -296,6 +296,88 @@ describe("accounts", () => {
   });
 });
 
+describe("main account", () => {
+  const setMain = (userId: string, id: string, main = true) =>
+    run(
+      userId,
+      `mutation ($id: ID!, $main: Boolean!) {
+        setMainAccount(id: $id, main: $main) { accounts { name favorite main } }
+      }`,
+      { id, main },
+    ).then(
+      (d) => d.setMainAccount.accounts as { name: string; favorite: boolean; main: boolean }[],
+    );
+
+  it("is one account, starred and moved to the top of the General order", async () => {
+    await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    const brock = await addAccount(ann, { name: "Brock" });
+
+    expect(await setMain(ann, brock.id)).toEqual([
+      { name: "Brock", favorite: true, main: true },
+      { name: "Ash", favorite: false, main: false },
+      { name: "Misty", favorite: false, main: false },
+    ]);
+    // A new main replaces the old one, which keeps its star and its place.
+    expect(await setMain(ann, misty.id)).toEqual([
+      { name: "Misty", favorite: true, main: true },
+      { name: "Brock", favorite: true, main: false },
+      { name: "Ash", favorite: false, main: false },
+    ]);
+    // Unmarking leaves it starred and where it is.
+    expect(await setMain(ann, misty.id, false)).toEqual([
+      { name: "Misty", favorite: true, main: false },
+      { name: "Brock", favorite: true, main: false },
+      { name: "Ash", favorite: false, main: false },
+    ]);
+    // Only the General order moves.
+    const positions = await run(ann, `{ me { accounts { name position(tab: TRADE) } } }`);
+    expect(positions.me.accounts.map((a: { name: string }) => a.name)).toEqual([
+      "Misty",
+      "Brock",
+      "Ash",
+    ]);
+  });
+
+  it("can't be unstarred, while other accounts can", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    await setMain(ann, ash.id);
+    const update = `mutation ($id: ID!, $favorite: Boolean!) {
+      updateAccount(id: $id, input: { favorite: $favorite }) { favorite }
+    }`;
+    expect(await errorCode(ann, update, { id: ash.id, favorite: false })).toBe("BAD_USER_INPUT");
+    expect((await run(ann, update, { id: misty.id, favorite: true })).updateAccount).toEqual({
+      favorite: true,
+    });
+    expect((await run(ann, update, { id: misty.id, favorite: false })).updateAccount).toEqual({
+      favorite: false,
+    });
+  });
+
+  it("is per owner, and someone else's account is NOT_FOUND", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const brock = await addAccount(bob, { name: "Brock" });
+    await setMain(ann, ash.id);
+    expect(await setMain(bob, brock.id)).toEqual([{ name: "Brock", favorite: true, main: true }]);
+    expect(
+      await errorCode(bob, `mutation ($id: ID!) { setMainAccount(id: $id, main: true) { id } }`, {
+        id: ash.id,
+      }),
+    ).toBe("NOT_FOUND");
+    expect((await GoAccountModel.findById(ash.id).lean())?.main).toBe(true);
+  });
+
+  it("allows only one per owner in the database", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    await GoAccountModel.updateOne({ _id: ash.id }, { $set: { main: true } });
+    await expect(
+      GoAccountModel.updateOne({ _id: misty.id }, { $set: { main: true } }),
+    ).rejects.toMatchObject({ code: 11000 });
+  });
+});
+
 describe("bulk accounts", () => {
   const BULK = `mutation ($prefix: String!, $last: Int!, $digits: Int!, $startAt: Int!, $team: Team, $groupId: ID, $newGroupName: String) {
     createBulkAccounts(prefix: $prefix, last: $last, digits: $digits, startAt: $startAt, team: $team, groupId: $groupId, newGroupName: $newGroupName) {

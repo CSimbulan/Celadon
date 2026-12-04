@@ -14,6 +14,9 @@ Account fields. Leave a field out to keep it (or, when creating, to use its defa
 input AccountInput {
   bulk: Boolean
 
+  """The main account can't be unstarred."""
+  favorite: Boolean
+
   """12 digits; spaces and dashes are ignored."""
   friendCode: String
   level: Int
@@ -93,6 +96,11 @@ type GoAccount {
   bulk: Boolean!
   createdAt: String!
 
+  """
+  Starred: Favorites Only keeps it. The main account is always a favorite.
+  """
+  favorite: Boolean!
+
   """12 digits, or an empty string."""
   friendCode: String!
 
@@ -100,6 +108,9 @@ type GoAccount {
   groupId: ID
   id: ID!
   level: Int!
+
+  """The owner's main account (at most one): see setMainAccount."""
+  main: Boolean!
   maxParticles: Int!
 
   """Its progress on each medal above 0."""
@@ -322,6 +333,11 @@ type Mutation {
   Mark two of the owner's accounts as lucky friends, or not. Returns the owner.
   """
   setLucky(accountId: ID!, lucky: Boolean!, otherAccountId: ID!): User!
+
+  """
+  Make an account the owner's main account (`main: true`), or stop it being main. There's only one: the old main stops being main (it stays a favorite). The new one becomes a favorite and moves to the top of the General order. Returns the owner.
+  """
+  setMainAccount(id: ID!, main: Boolean!): User!
 
   """
   Set how far an account is on a medal (0 clears it). Returns the account.

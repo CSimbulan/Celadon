@@ -772,6 +772,14 @@ function buildSchema() {
         description: "A bulk account: pages hide it unless their Show bulk accounts toggle is on.",
         resolve: (a) => a.bulk ?? false,
       }),
+      favorite: t.boolean({
+        description: "Starred: Favorites Only keeps it. The main account is always a favorite.",
+        resolve: (a) => a.favorite ?? false,
+      }),
+      main: t.boolean({
+        description: "The owner's main account (at most one): see setMainAccount.",
+        resolve: (a) => a.main ?? false,
+      }),
       groupId: t.id({
         nullable: true,
         description: "The group it's in (see User.groups), or null.",
@@ -889,6 +897,7 @@ function buildSchema() {
       remoteRaidPasses: t.int(),
       maxParticles: t.int(),
       bulk: t.boolean(),
+      favorite: t.boolean({ description: "The main account can't be unstarred." }),
     }),
   });
 
@@ -1096,6 +1105,9 @@ function buildSchema() {
         resolve: async (_root, { id, input }, ctx) => {
           const account = await ownedAccount(ctx, id);
           const fields = parse(accountPatchSchema, given(input));
+          if (fields.favorite === false && account.main) {
+            throw badInput("The main account is always a favorite");
+          }
           const updated = await GoAccountModel.findByIdAndUpdate(
             account._id,
             { $set: fields },
@@ -1127,6 +1139,44 @@ function buildSchema() {
             afterId,
             (tab ?? "GENERAL") as NoteTab,
           );
+          ctx.loaders.accountById.clearAll();
+          return me(ctx);
+        },
+      }),
+
+      setMainAccount: t.field({
+        type: UserRef,
+        description:
+          "Make an account the owner's main account (`main: true`), or stop it being main. " +
+          "There's only one: the old main stops being main (it stays a favorite). The new one " +
+          "becomes a favorite and moves to the top of the General order. Returns the owner.",
+        args: {
+          id: t.arg.id({ required: true }),
+          main: t.arg.boolean({ required: true }),
+        },
+        resolve: async (_root, { id, main }, ctx) => {
+          const account = await ownedAccount(ctx, id);
+          const ownerId = account.ownerId;
+          if (!main) {
+            await GoAccountModel.updateOne({ _id: account._id }, { $set: { main: false } });
+          } else {
+            await GoAccountModel.updateMany(
+              { ownerId, main: true, _id: { $ne: account._id } },
+              { $set: { main: false } },
+            );
+            await GoAccountModel.updateOne(
+              { _id: account._id },
+              { $set: { main: true, favorite: true } },
+            ).catch((err: { code?: number }) => {
+              // Another account was made main at the same moment.
+              if (err.code === 11000) throw badInput("Another account just became main: try again");
+              throw err;
+            });
+            const first = (await accountsOf(ownerId))[0];
+            if (first && !first._id.equals(account._id)) {
+              await moveBlock(ownerId, [account._id], null, first._id.toString(), "GENERAL");
+            }
+          }
           ctx.loaders.accountById.clearAll();
           return me(ctx);
         },

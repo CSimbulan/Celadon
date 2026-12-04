@@ -11,6 +11,7 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   groups: ["/battle/fire"],
   home: ["/", "/privacy"],
   lucky: ["/lucky"],
+  "main-account": ["/outbox"],
   medals: ["/medals"],
   outbox: ["/outbox"],
   pokemon: ["/dev/pokemon"],

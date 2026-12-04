@@ -148,9 +148,16 @@ export const NO_GROUP_FILTER: GroupFilter = { favoritesOnly: false, tag: "" };
 
 export const isGroupFilterOn = (f: GroupFilter) => f.favoritesOnly || f.tag !== "";
 
-/** Whether an account passes the filter (accounts in no group pass only when it's off). */
-export function passesGroupFilter(filter: GroupFilter, info: GroupInfo | undefined): boolean {
-  if (filter.favoritesOnly && !info?.group.favorite) return false;
+/**
+ * Whether an account passes the filter: Favorites Only keeps starred accounts and accounts in a
+ * starred group; a tag keeps accounts in a group with that tag.
+ */
+export function passesGroupFilter(
+  filter: GroupFilter,
+  info: GroupInfo | undefined,
+  account: { favorite?: boolean | null },
+): boolean {
+  if (filter.favoritesOnly && !account.favorite && !info?.group.favorite) return false;
   if (filter.tag) {
     const tag = filter.tag.toLowerCase();
     if (!info?.group.tags.some((t) => t.toLowerCase() === tag)) return false;
@@ -158,13 +165,15 @@ export function passesGroupFilter(filter: GroupFilter, info: GroupInfo | undefin
   return true;
 }
 
-/** "Favorites Only" and a tag dropdown. Hidden while the owner has no groups. */
+/** "Favorites Only" and a tag dropdown. Hidden while the owner has no groups or starred accounts. */
 export function GroupFilterBar({
   groups,
+  accounts,
   value,
   onChange,
 }: {
   groups: readonly Group[];
+  accounts: readonly { favorite?: boolean | null }[];
   value: GroupFilter;
   onChange: (next: GroupFilter) => void;
 }) {
@@ -174,7 +183,7 @@ export function GroupFilterBar({
       for (const t of g.tags) if (!byKey.has(t.toLowerCase())) byKey.set(t.toLowerCase(), t);
     return [...byKey.values()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
   }, [groups]);
-  if (groups.length === 0) return null;
+  if (groups.length === 0 && !accounts.some((a) => a.favorite)) return null;
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Group filters">
       <button

@@ -56,6 +56,7 @@ export const accountPatchSchema = z.object({
   remoteRaidPasses: count("Remote raid passes").optional(),
   maxParticles: count("Max Particles").optional(),
   bulk: z.boolean().optional(),
+  favorite: z.boolean().optional(),
 });
 
 export type AccountPatch = z.infer<typeof accountPatchSchema>;
@@ -74,6 +75,7 @@ export const ACCOUNT_DEFAULTS = {
   remoteRaidPasses: 0,
   maxParticles: 0,
   bulk: false,
+  favorite: false,
 } as const;
 
 /** The first problem with a value for one field, or null if it's fine. */

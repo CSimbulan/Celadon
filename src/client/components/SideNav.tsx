@@ -33,6 +33,7 @@ import {
 import { scopedHref, splitScopedPath } from "@/lib/scope-path";
 import { useMediaQuery } from "../media";
 import { SideNavQuery } from "../operations";
+import { MainChip } from "./AccountMarks";
 import { FavoriteStar, groupBorderVar, useGroupInfo } from "./Groups";
 import { TeamEmblem } from "./TeamChip";
 import { CeladonGradient } from "./ui";
@@ -280,11 +281,17 @@ function SideNavContent() {
   );
 }
 
-function AccountItem({ account }: { account: { id: string; name: string; team: Team } }) {
+function AccountItem({
+  account,
+}: {
+  account: { id: string; name: string; team: Team; favorite: boolean; main: boolean };
+}) {
   return (
     <ItemLink id={account.id}>
       <TeamEmblem team={account.team} size={18} labelled />
       <span className="min-w-0 truncate text-sm">{account.name}</span>
+      {account.favorite && <FavoriteStar size={12} />}
+      {account.main && <MainChip />}
     </ItemLink>
   );
 }

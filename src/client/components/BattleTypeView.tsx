@@ -142,7 +142,7 @@ export function BattleTypeView({ type, scopeId }: { type: PartyType; scopeId?: s
   });
   const shown = accounts.filter(
     (a) =>
-      passesGroupFilter(activeFilter, a.groupId ? groupInfo.get(a.groupId) : undefined) &&
+      passesGroupFilter(activeFilter, a.groupId ? groupInfo.get(a.groupId) : undefined, a) &&
       search.matchesAccount(a) &&
       (!search.searchesPokemon ||
         search.pickedAccounts.has(a.id) ||
@@ -197,7 +197,12 @@ export function BattleTypeView({ type, scopeId }: { type: PartyType; scopeId?: s
           <SortBy {...sortBy} />
           {!pageScope.scoped && bulk.toggle}
           {!pageScope.scoped && (
-            <GroupFilterBar groups={me.groups} value={filter} onChange={setFilter} />
+            <GroupFilterBar
+              groups={me.groups}
+              accounts={me.accounts}
+              value={filter}
+              onChange={setFilter}
+            />
           )}
         </div>
       )}

@@ -105,7 +105,7 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
   const activeGroupFilter = pageScope.scoped ? NO_GROUP_FILTER : groupFilter;
   const shown = sorted.filter(
     (a) =>
-      passesGroupFilter(activeGroupFilter, infoOf(a)) &&
+      passesGroupFilter(activeGroupFilter, infoOf(a), a) &&
       search.matchesAccount(a) &&
       (!search.searchesPokemon ||
         search.pickedAccounts.has(a.id) ||
@@ -196,7 +196,12 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
             {!pageScope.scoped && bulk.toggle}
             <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
             {!pageScope.scoped && (
-              <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
+              <GroupFilterBar
+                groups={me.groups}
+                accounts={me.accounts}
+                value={groupFilter}
+                onChange={setGroupFilter}
+              />
             )}
           </div>
 

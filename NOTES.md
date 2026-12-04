@@ -167,6 +167,14 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   (`bulkNames`, at most `BULK_MAX`), skipping names the owner already has (ignoring case); a new
   group is only made if an account is. Rows' ⋮ menu marks or unmarks one. The side nav lists
   them in their own Bulk Accounts section, collapsed by default.
+- Favorites and the main account (`GoAccount.favorite`, `GoAccount.main`): rows' ⋮ menu on
+  General has Mark as Favorite and Mark as Main. A star (`FavoriteStar`) and a gold Main tag
+  (`AccountMarks.tsx`) show beside the name on General and in the side nav. Favorites Only
+  (`GroupFilterBar`, `passesGroupFilter`) keeps starred accounts and accounts in starred groups,
+  and shows once there's a group or a starred account. There's at most one main account per owner
+  (a unique partial index on `{ ownerId, main }`): `setMainAccount` unmarks the old one (which
+  keeps its star and place), stars the new one and moves it to the top of the General order once
+  (it can be dragged away after). The main account can't be unstarred (`updateAccount` refuses).
 - Lucky Chart (`/lucky`, `LuckyChart.tsx`): a `LuckyPair` document exists only while two accounts
   are lucky friends, unique per owner by `pairKey` ("<id>:<id>", sorted). Don't put a unique index
   on the `accountIds` array: that would allow only one lucky friend per account. Table view:
@@ -275,6 +283,14 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   scene behind it) and name; shiny/purified icons top-left, X top-right, ×quantity bottom-right,
   a note icon bottom-left. Other tags show in the tooltip and Edit. Clicking it opens Edit
   (quantity is changed there).
+- Accounts that are lucky friends with the main account get a gold border (`HIGHLIGHT_BORDER` in
+  `AccountCardShell.tsx`: a ring, so cards keep their size) and a "Lucky friends with <main>"
+  tooltip, in both views. The "Lucky with Main:" menu (shown only when there's a main account;
+  the button says only that, and turns blue while Show Only filters) has two checked items: Highlight (that border, saved per
+  device as `celadon.outboxLuckyMain`, on by default) and Show Only, a filter like the group
+  filters (not saved, turns dragging off, hidden when the page is on one account; the main
+  account itself isn't shown). Picking an item closes the menu. The
+  Pokémon total counts only the accounts shown, so it follows these filters.
 - One Search box replaces the old search, account and tag filters (see "Chip search" under
   Accounts). Here every chip widens the search (`matchesAny`): Ash + Lucky shows all of Ash's
   Pokémon and every lucky one. Text also matches each Pokémon's note.

@@ -1,12 +1,13 @@
 "use client";
 
 import { useMutation, useQuery } from "@apollo/client/react";
-import { Plus, StickyNote } from "lucide-react";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { Check, ChevronDown, Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { TRADE_FLAGS } from "@/lib/owned-pokemon";
 import { AddTradeFodderMutation, DeleteTradeFodderMutation, TradeFodderQuery } from "../operations";
-import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
+import { AccountCardShell, headerButtonClass, HIGHLIGHT_BORDER } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
 import {
   GroupedAccountList,
@@ -48,6 +49,10 @@ const UNDO_MS = 8000;
 
 const NONE: never[] = [];
 
+/** Lucky with Main's Highlight, saved per device; on by default. */
+const LUCKY_MAIN_KEY = "celadon.outboxLuckyMain";
+const ON_OFF = ["on", "off"] as const;
+
 /**
  * The Outbox: the Pokémon each account will send to the main account (stored as Trade Fodder).
  * Shown as a row per account (its Pokémon side by side) or as account cards; both drag to
@@ -67,6 +72,9 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
   const [problem, setProblem] = useState<string | null>(null);
   const [groupFilter, setGroupFilter] = useState(NO_GROUP_FILTER);
   const [view, setView] = useSavedView("celadon.outboxView", VIEWS, "list");
+  const [luckyMain, setLuckyMain] = useSavedView(LUCKY_MAIN_KEY, ON_OFF, "on");
+  // A filter, like the group filters: not saved, and off once the page is left.
+  const [luckyOnly, setLuckyOnly] = useState(false);
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
@@ -105,6 +113,23 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
     }));
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
+  // Accounts that are lucky friends with the main account get a gold border (unless switched off).
+  const mainAccount = me?.accounts.find((a) => a.main) ?? null;
+  const luckyWithMain = useMemo(() => {
+    const ids = new Set<string>();
+    if (!mainAccount) return ids;
+    for (const pair of me?.luckyPairs ?? NONE) {
+      if (pair.accountIds.includes(mainAccount.id)) {
+        for (const id of pair.accountIds) if (id !== mainAccount.id) ids.add(id);
+      }
+    }
+    return ids;
+  }, [me?.luckyPairs, mainAccount]);
+  const highlightOf = (accountId: string) =>
+    mainAccount && luckyMain === "on" && luckyWithMain.has(accountId)
+      ? `Lucky friends with ${mainAccount.name}`
+      : null;
+
   const search = useAccountSearch({
     accounts,
     groups: pageScope.scoped ? NONE : (me?.groups ?? NONE),
@@ -116,22 +141,27 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
   const accountOf = new Map(accounts.map((a) => [a.id, a]));
   // Filtered from the side nav, the group filters don't show (the pick decides).
   const activeGroupFilter = pageScope.scoped ? NO_GROUP_FILTER : groupFilter;
-  const dragOff = filtering || isGroupFilterOn(activeGroupFilter) || pageScope.single;
+  // Only the main account's lucky friends (while there's a main and the page isn't on one account).
+  const activeLuckyOnly = luckyOnly && !!mainAccount && !pageScope.single;
+  const dragOff =
+    filtering || isGroupFilterOn(activeGroupFilter) || activeLuckyOnly || pageScope.single;
   const shown = entries
     .filter((e) => {
       const account = accountOf.get(e.accountId);
       return !!account && search.matchesAny(account, e.pokemon, [e.note]);
     })
     .sort(compareEntries);
-  const total = shown.reduce((sum, e) => sum + e.quantity, 0);
   const itemsOf = (accountId: string) => shown.filter((e) => e.accountId === accountId);
   const countOf = (accountId: string) => itemsOf(accountId).reduce((sum, e) => sum + e.quantity, 0);
   const sections = accounts
     .filter((a) =>
-      passesGroupFilter(activeGroupFilter, a.groupId ? groupInfo.get(a.groupId) : undefined),
+      passesGroupFilter(activeGroupFilter, a.groupId ? groupInfo.get(a.groupId) : undefined, a),
     )
+    .filter((a) => !activeLuckyOnly || luckyWithMain.has(a.id))
     // While filtering, accounts with nothing that matches are left out (but not picked ones).
     .filter((a) => !filtering || itemsOf(a.id).length > 0 || pickedAccounts.has(a.id));
+  // Counts only the accounts shown, so the group and lucky filters change it too.
+  const total = sections.reduce((sum, a) => sum + countOf(a.id), 0);
 
   useEffect(() => {
     if (!removed) return;
@@ -256,8 +286,22 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
             {!pageScope.single && <SortBy {...sortBy} />}
             {!pageScope.scoped && bulk.toggle}
             <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
+            {mainAccount && (
+              <LuckyWithMainMenu
+                mainName={mainAccount.name}
+                highlight={luckyMain === "on"}
+                onHighlight={(on) => setLuckyMain(on ? "on" : "off")}
+                showOnly={pageScope.single ? null : luckyOnly}
+                onShowOnly={setLuckyOnly}
+              />
+            )}
             {!pageScope.scoped && (
-              <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
+              <GroupFilterBar
+                groups={me.groups}
+                accounts={me.accounts}
+                value={groupFilter}
+                onChange={setGroupFilter}
+              />
             )}
           </div>
 
@@ -276,58 +320,66 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
             <GroupedAccountList
               {...listProps}
               layout="stack"
-              renderCard={(account, { setNode, style, isDragging, setHandle, handleProps }) => (
-                <li
-                  key={account.id}
-                  ref={setNode}
-                  style={style}
-                  className={isDragging ? "relative z-10 rounded-xl shadow-lg" : undefined}
-                >
-                  <section
-                    aria-label={account.name}
-                    className="border-border bg-surface flex flex-col rounded-xl border sm:flex-row"
+              renderCard={(account, { setNode, style, isDragging, setHandle, handleProps }) => {
+                const highlight = highlightOf(account.id);
+                return (
+                  <li
+                    key={account.id}
+                    ref={setNode}
+                    style={style}
+                    className={isDragging ? "relative z-10 rounded-xl shadow-lg" : undefined}
                   >
-                    {/* The account, then a divider, then its Pokémon. Dragged by this part. */}
-                    <div
-                      ref={setHandle}
-                      {...handleProps}
+                    <section
+                      aria-label={account.name}
+                      title={highlight ?? undefined}
                       className={
-                        "border-border flex shrink-0 touch-none flex-col justify-center gap-1 border-b px-3 py-2 sm:w-44 sm:border-r sm:border-b-0 " +
-                        (dragOff ? "" : "cursor-grab active:cursor-grabbing")
+                        "bg-surface flex flex-col rounded-xl border sm:flex-row " +
+                        (highlight ? HIGHLIGHT_BORDER : "border-border")
                       }
                     >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <TeamEmblem team={account.team} />
-                        <h2 className="min-w-0 truncate font-semibold">{account.name}</h2>
+                      {/* The account, then a divider, then its Pokémon. Dragged by this part. */}
+                      <div
+                        ref={setHandle}
+                        {...handleProps}
+                        className={
+                          "border-border flex shrink-0 touch-none flex-col justify-center gap-1 border-b px-3 py-2 sm:w-44 sm:border-r sm:border-b-0 " +
+                          (dragOff ? "" : "cursor-grab active:cursor-grabbing")
+                        }
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <TeamEmblem team={account.team} />
+                          <h2 className="min-w-0 truncate font-semibold">{account.name}</h2>
+                          {highlight && <span className="sr-only">{highlight}</span>}
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-muted text-sm tabular-nums">
+                            {countOf(account.id)} Pokémon
+                          </span>
+                          {notesButton(
+                            account,
+                            "text-muted hover:text-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-1",
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-muted text-sm tabular-nums">
-                          {countOf(account.id)} Pokémon
-                        </span>
-                        {notesButton(
-                          account,
-                          "text-muted hover:text-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-1",
-                        )}
-                      </div>
-                    </div>
-                    <ol
-                      className="flex min-w-0 flex-1 flex-wrap gap-1.5 p-2"
-                      aria-label={`${account.name}'s Outbox`}
-                    >
-                      {itemsOf(account.id).map((entry) => (
-                        <OutboxTile
-                          key={entry.id}
-                          entry={entry}
-                          accountName={account.name}
-                          onEdit={() => setDialog({ kind: "edit", entry })}
-                          onRemove={() => remove(entry)}
-                        />
-                      ))}
-                      <OutboxAddTile accountName={account.name} onAdd={() => addTo(account.id)} />
-                    </ol>
-                  </section>
-                </li>
-              )}
+                      <ol
+                        className="flex min-w-0 flex-1 flex-wrap gap-1.5 p-2"
+                        aria-label={`${account.name}'s Outbox`}
+                      >
+                        {itemsOf(account.id).map((entry) => (
+                          <OutboxTile
+                            key={entry.id}
+                            entry={entry}
+                            accountName={account.name}
+                            onEdit={() => setDialog({ kind: "edit", entry })}
+                            onRemove={() => remove(entry)}
+                          />
+                        ))}
+                        <OutboxAddTile accountName={account.name} onAdd={() => addTo(account.id)} />
+                      </ol>
+                    </section>
+                  </li>
+                );
+              }}
             />
           ) : (
             <GroupedAccountList
@@ -339,6 +391,7 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
                   key={account.id}
                   account={account}
                   sortable={sortable}
+                  highlight={highlightOf(account.id)}
                   actions={
                     <>
                       <span className="text-sm font-semibold tabular-nums">
@@ -395,5 +448,66 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
       )}
       <NotesDialog account={notesAccount} tab="TRADE" onClose={() => setNotesFor(null)} />
     </div>
+  );
+}
+
+/**
+ * The "Lucky with Main:" menu: Highlight (a gold border on the main account's lucky friends) and
+ * Show Only (only those accounts), each checked when on. The button turns blue while Show Only
+ * filters. `showOnly` is null where it doesn't apply (the page is on one account).
+ */
+function LuckyWithMainMenu({
+  mainName,
+  highlight,
+  onHighlight,
+  showOnly,
+  onShowOnly,
+}: {
+  mainName: string;
+  highlight: boolean;
+  onHighlight: (on: boolean) => void;
+  showOnly: boolean | null;
+  onShowOnly: (on: boolean) => void;
+}) {
+  const item = (label: string, checked: boolean, onChange: (on: boolean) => void, hint: string) => (
+    <MenuItem>
+      <button
+        type="button"
+        title={hint}
+        onClick={() => onChange(!checked)}
+        className="data-focus:bg-highlight flex w-full items-center gap-2 rounded-md px-3 py-2"
+      >
+        <span className="grid size-4 place-items-center" aria-hidden>
+          {checked && <Check size={16} />}
+        </span>
+        {label}
+        {/* Headless UI makes every item a plain menuitem, so the state is read out as text. */}
+        {checked && <span className="sr-only"> (on)</span>}
+      </button>
+    </MenuItem>
+  );
+  return (
+    <Menu>
+      <MenuButton
+        title={`Accounts that are lucky friends with ${mainName}, your main account`}
+        className={
+          "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors " +
+          (showOnly
+            ? "border-blue-text/40 bg-celadon-blue text-on-blue"
+            : "border-border text-foreground hover:bg-highlight")
+        }
+      >
+        Lucky with Main:
+        <ChevronDown size={14} aria-hidden />
+      </MenuButton>
+      <MenuItems
+        anchor="bottom start"
+        className="border-border bg-surface z-20 mt-1 w-44 rounded-xl border p-1 text-sm shadow-lg outline-none"
+      >
+        {item("Highlight", highlight, onHighlight, `Gold border on ${mainName}'s lucky friends`)}
+        {showOnly !== null &&
+          item("Show Only", showOnly, onShowOnly, `Only ${mainName}'s lucky friends`)}
+      </MenuItems>
+    </Menu>
   );
 }

@@ -100,6 +100,10 @@ export interface GoAccountDoc extends Timestamps {
   groupId?: Types.ObjectId | null;
   /** A throwaway "bulk" account: hidden on every page unless its Show bulk accounts toggle is on. */
   bulk: boolean;
+  /** Starred by the owner: Favorites Only keeps it. The main account is always a favorite. */
+  favorite: boolean;
+  /** The owner's main account (at most one per owner): the Outbox marks its lucky friends. */
+  main: boolean;
 }
 
 /** A named group of the owner's accounts (src/lib/groups.ts). Private to its owner. */
@@ -290,6 +294,8 @@ const goAccountSchema = new Schema<GoAccountDoc>(
     remoteRaidPasses: { type: Number, required: true, default: 0 },
     maxParticles: { type: Number, required: true, default: 0 },
     bulk: { type: Boolean, default: false },
+    favorite: { type: Boolean, default: false },
+    main: { type: Boolean, default: false },
     groupId: { type: ObjectId, ref: "AccountGroup", default: null, index: true },
     positions: {
       type: new Schema(
@@ -303,6 +309,11 @@ const goAccountSchema = new Schema<GoAccountDoc>(
   { timestamps: true },
 );
 goAccountSchema.index({ ownerId: 1 });
+// At most one main account per owner.
+goAccountSchema.index(
+  { ownerId: 1, main: 1 },
+  { unique: true, partialFilterExpression: { main: true } },
+);
 
 const noteSchema = new Schema<NoteDoc>(
   {
