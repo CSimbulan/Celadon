@@ -1,26 +1,31 @@
-// A search box that collects chips: accounts, groups, teams, tags and bits of text, used on the
-// Outbox, Battle Parties and Wishlist pages. What's still being typed counts as one more text chip.
+// A search box that collects chips: accounts, groups, teams, tags (or a page's own items, such as
+// medals) and bits of text. Pages with Pokémon (Outbox, Battle Parties, Wishlist) and pages of
+// just accounts (General, Lucky Chart, Unown, Medals) use it. What's still being typed counts as
+// one more text chip.
 //
 // Two ways to combine chips:
-// - `matchesChips` (the Outbox): every chip widens the search. Ash, Lucky and "eevee" find all of
+// - `matchesChips` (the Outbox and the account pages): every chip widens the search. Ash, Lucky and "eevee" find all of
 //   Ash's Pokémon, every lucky one and every Eevee.
 // - `matchesAccount` + `matchesPokemon` (pages laid out as accounts against Pokémon): account,
-//   group and team chips pick the accounts, tag and text chips pick the Pokémon, and a Pokémon
+//   group and team chips pick the accounts, tag, item and text chips pick the Pokémon (or the
+//   medals), and a Pokémon
 //   shows only when both agree. Ash and "mewtwo" find Ash's Mewtwo. Within each side chips widen.
 //
 // A text chip can combine parts: "," is or, "&" is and, read left to right with neither first
 // ("ash, misty & lucky" is (ash or misty) and lucky); brackets group ("ash, (misty & lucky)").
 // Each part is plain text.
 
-export type ChipKind = "account" | "group" | "team" | "tag" | "text";
+export type ChipKind = "account" | "group" | "team" | "tag" | "item" | "text";
 
 export type SearchChip = {
   kind: ChipKind;
-  /** The account's or group's id, the team, the tag, or the folded text. */
+  /** The account's, group's or item's id, the team, the tag, or the folded text. */
   id: string;
   label: string;
   /** Shown after the label in the suggestions only (an account's group). */
   detail?: string;
+  /** What the suggestions call an item chip ("Medal"). */
+  kindLabel?: string;
 };
 
 /** Lower case without accents, so "pokemon" finds "Pokémon". */
@@ -122,10 +127,11 @@ export type ChipTarget = {
   text: string[];
   /** The dex number, which a text chip matches whole ("25" or "#25"). */
   dex?: number | null;
+  /** Whether it has the tag, or is the item, a tag or item chip names. */
   hasTag: (tag: string) => boolean;
 };
 
-/** Account, group and team chips pick accounts; tag and text chips pick Pokémon. */
+/** Account, group and team chips pick accounts; tag, item and text chips pick Pokémon (or items). */
 export const isAccountChip = (c: SearchChip) =>
   c.kind === "account" || c.kind === "group" || c.kind === "team";
 
@@ -144,7 +150,7 @@ function chipMatcher(target: ChipTarget) {
           ? c.id === target.groupId
           : c.kind === "team"
             ? c.id === target.team
-            : c.kind === "tag"
+            : c.kind === "tag" || c.kind === "item"
               ? target.hasTag(c.id)
               : textMatches(parseExpr(c.label)),
   };

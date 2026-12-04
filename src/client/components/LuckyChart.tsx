@@ -8,6 +8,7 @@ import { LuckyChartQuery, SetLuckyMutation } from "../operations";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
 import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { useAccountsOnlySearch } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { useBulkFilter } from "./BulkToggle";
 import { SortBy, usePageSort } from "./SortBy";
@@ -49,7 +50,15 @@ export function LuckyChart() {
     extraOf: (a) => countFor(a.id),
     groupInfo,
   });
-  const drag = useTableDrag(sorted, {
+  const search = useAccountsOnlySearch({
+    accounts: bulk.shown,
+    groups: me?.groups ?? NONE,
+    groupInfo,
+    placeholder: "Account, group, team, friend code or referral code",
+  });
+  // The search picks rows; every account stays a column, to see who each row is lucky with.
+  const drag = useTableDrag(sorted.filter(search.matches), {
+    disabled: search.filtering,
     groups: groupInfo,
     tab: "LUCKY",
     ownOrder: sort.key === "own",
@@ -57,6 +66,7 @@ export function LuckyChart() {
     onProblem: setProblem,
   });
   const accounts = drag.settled;
+  const columns = search.filtering ? sorted : accounts;
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
@@ -145,7 +155,7 @@ export function LuckyChart() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the chart…
         </div>
-      ) : me && accounts.length < 2 ? (
+      ) : me && sorted.length < 2 ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add at least two accounts</p>
           <p className="text-muted max-w-sm text-sm">
@@ -158,6 +168,7 @@ export function LuckyChart() {
         </div>
       ) : me ? (
         <>
+          {search.box}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <SortBy {...sortBy} />
             {bulk.toggle}
@@ -167,14 +178,25 @@ export function LuckyChart() {
             {lucky.size === 1 ? "lucky pair" : "lucky pairs"}
           </p>
 
+          {accounts.length === 0 && (
+            <p className="text-muted border-border rounded-xl border border-dashed p-6 text-center text-sm">
+              Nothing matches. Try another search.
+            </p>
+          )}
+
           {/* Wider screens: every account against every other. */}
-          <div className="border-border bg-surface hidden overflow-x-auto rounded-xl border md:block">
+          <div
+            className={
+              "border-border bg-surface hidden overflow-x-auto rounded-xl border " +
+              (accounts.length ? "md:block" : "")
+            }
+          >
             <TableDragContext drag={drag}>
               <table className="border-collapse text-sm">
                 <thead>
                   <tr>
                     <th className="bg-surface sticky left-0 z-[1]" />
-                    {accounts.map((col) => (
+                    {columns.map((col) => (
                       <th
                         key={col.id}
                         scope="col"
@@ -195,7 +217,7 @@ export function LuckyChart() {
                 </thead>
                 <GroupedRows
                   drag={drag}
-                  colSpan={accounts.length + 2}
+                  colSpan={columns.length + 2}
                   renderRow={(row, sortable) => (
                     <tr
                       ref={sortable.setNode}
@@ -214,7 +236,7 @@ export function LuckyChart() {
                           {notesButton({ account: row })}
                         </span>
                       </th>
-                      {accounts.map((col) => (
+                      {columns.map((col) => (
                         <td key={col.id} className="px-1 py-1.5 text-center">
                           {col.id === row.id ? (
                             <span aria-hidden className="text-muted">
@@ -262,7 +284,7 @@ export function LuckyChart() {
                 {notesButton({ account: selected })}
               </div>
               <ul className="border-border bg-surface divide-border divide-y rounded-xl border">
-                {accounts
+                {columns
                   .filter((other) => other.id !== selected.id)
                   .map((other) => (
                     <li key={other.id} className="flex items-center gap-3 px-3 py-2">

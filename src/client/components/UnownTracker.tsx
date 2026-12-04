@@ -20,6 +20,7 @@ import { Dialog } from "./Dialog";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
 import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { useAccountsOnlySearch } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { useBulkFilter } from "./BulkToggle";
 import { SortBy, usePageSort } from "./SortBy";
@@ -67,7 +68,14 @@ export function UnownTracker() {
     extraOf: lettersCaught,
     groupInfo,
   });
-  const drag = useTableDrag(sorted, {
+  const search = useAccountsOnlySearch({
+    accounts: bulk.shown,
+    groups: me?.groups ?? NONE,
+    groupInfo,
+    placeholder: "Account, group, team, friend code or referral code",
+  });
+  const drag = useTableDrag(sorted.filter(search.matches), {
+    disabled: search.filtering,
     groups: groupInfo,
     tab: "UNOWN",
     ownOrder: sort.key === "own",
@@ -173,7 +181,7 @@ export function UnownTracker() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the Unown…
         </div>
-      ) : me && accounts.length === 0 ? (
+      ) : me && sorted.length === 0 ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">Unown letters are tracked per account.</p>
@@ -184,6 +192,7 @@ export function UnownTracker() {
         </div>
       ) : me ? (
         <>
+          {search.box}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <SortBy {...sortBy} />
             {bulk.toggle}
@@ -217,8 +226,19 @@ export function UnownTracker() {
             </div>
           </fieldset>
 
+          {accounts.length === 0 && (
+            <p className="text-muted border-border rounded-xl border border-dashed p-6 text-center text-sm">
+              Nothing matches. Try another search.
+            </p>
+          )}
+
           {/* Wider screens: accounts against letters. */}
-          <div className="border-border bg-surface hidden overflow-x-auto rounded-xl border md:block">
+          <div
+            className={
+              "border-border bg-surface hidden overflow-x-auto rounded-xl border " +
+              (accounts.length ? "md:block" : "")
+            }
+          >
             <TableDragContext drag={drag}>
               <table className="border-collapse text-sm">
                 <thead>
@@ -298,7 +318,7 @@ export function UnownTracker() {
             </div>
           )}
 
-          <p className="text-sm" role="status">
+          <p className={accounts.length ? "text-sm" : "hidden"} role="status">
             {view === "any" ? "Missing in any form" : `Missing ${viewLabel}`}:{" "}
             {accounts.map((a, i) => (
               <span key={a.id}>

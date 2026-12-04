@@ -84,6 +84,18 @@ test("type counts, see tiers, fix targets, add a medal and add a Medal note", as
   await expect(page.getByRole("button", { name: /^Collector for Ash/ })).toBeVisible();
   await page.getByRole("button", { name: "Not Platinum Yet" }).click();
 
+  // Search: a medal chip keeps just that medal.
+  const search = page.getByRole("combobox", { name: "Search" });
+  await search.fill("jog");
+  await page
+    .getByRole("listbox", { name: "Suggestions" })
+    .getByRole("option", { name: /^Jogger/ })
+    .click();
+  await expect(jogger).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Collector for Ash/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await expect(page.getByRole("button", { name: /^Collector for Ash/ })).toBeVisible();
+
   // Delete the medal of one's own.
   await page.getByRole("button", { name: "Edit Shiny Hunter" }).click();
   await page

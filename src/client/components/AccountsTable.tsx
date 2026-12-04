@@ -83,8 +83,11 @@ export function AccountsTable({
   groupInfo,
   onOpenNotes,
   toolbar,
+  filtering = false,
 }: {
   accounts: DashboardAccount[];
+  /** Whether a search is narrowing the accounts (dragging is off, and an empty table says so). */
+  filtering?: boolean;
   /** Shown at the end of the row above the table (the Show bulk accounts switch). */
   toolbar?: ReactNode;
   groups: readonly Group[];
@@ -109,6 +112,7 @@ export function AccountsTable({
     [accounts, sort, custom, groupInfo],
   );
   const drag = useTableDrag(sorted, {
+    disabled: filtering,
     groups: groupInfo,
     tab: "GENERAL",
     ownOrder: custom,
@@ -220,7 +224,9 @@ export function AccountsTable({
               <tbody>
                 <tr>
                   <td colSpan={COLUMNS.length + 3} className="text-muted px-3 py-6 text-center">
-                    Every account is a bulk account. Turn on Show bulk accounts to see them.
+                    {filtering
+                      ? "Nothing matches. Try another search."
+                      : "Every account is a bulk account. Turn on Show bulk accounts to see them."}
                   </td>
                 </tr>
               </tbody>

@@ -28,6 +28,19 @@ test("mark letters per kind, see them in Any, and add an Unown note", async ({
   const status = page.getByRole("status").filter({ hasText: "Missing" });
   await expect(status).toHaveText("Missing in any form: Ash 28, Misty 28");
 
+  // Search picks accounts.
+  const search = page.getByRole("combobox", { name: "Search" });
+  await search.fill("zzz");
+  await expect(page.getByText("Nothing matches. Try another search.")).toBeVisible();
+  await search.fill("mis");
+  await page
+    .getByRole("listbox", { name: "Suggestions" })
+    .getByRole("option", { name: /^Misty/ })
+    .click();
+  await expect(status).toHaveText("Missing in any form: Misty 28");
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await expect(status).toHaveText("Missing in any form: Ash 28, Misty 28");
+
   // Shiny view: tapping marks and unmarks a shiny letter.
   const view = (label: string) =>
     page.locator("label").filter({ hasText: new RegExp(`^${label}$`) });

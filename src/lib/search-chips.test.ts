@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evalExpr,
+  isAccountChip,
   matchesAccount,
   matchesChips,
   matchesPokemon,
@@ -187,5 +188,30 @@ describe("matchesAccount and matchesPokemon (accounts against Pokémon)", () => 
     expect(searchesPokemon([ash, lucky])).toBe(true);
     expect(searchesPokemon([], "mew")).toBe(true);
     expect(searchesPokemon([], " & ")).toBe(false);
+  });
+});
+
+describe("item chips (a page's own things, such as medals)", () => {
+  const medal: SearchChip = { kind: "item", id: "jogger", label: "Jogger", kindLabel: "Medal" };
+  const onMedal = (id: string): ChipTarget => ({
+    accountId: "a1",
+    text: ["Ash", "Jogger", "Walk 10,000 km"],
+    hasTag: (chip) => chip === id,
+  });
+
+  it("matches the item it names, like a tag", () => {
+    expect(matchesPokemon(onMedal("jogger"), [medal])).toBe(true);
+    expect(matchesPokemon(onMedal("collector"), [medal])).toBe(false);
+    expect(matchesChips(onMedal("jogger"), [medal])).toBe(true);
+  });
+
+  it("picks items, not accounts", () => {
+    expect(isAccountChip(medal)).toBe(false);
+    expect(matchesAccount(onMedal("collector"), [medal])).toBe(true);
+    expect(searchesPokemon([medal])).toBe(true);
+  });
+
+  it("is suggested by its name", () => {
+    expect(suggest("jog", [medal], [])).toEqual([medal, textChip("jog")]);
   });
 });

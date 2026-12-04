@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@apollo/client/react";
-import { Pencil, Plus, StickyNote } from "lucide-react";
+import { Medal as MedalIcon, Pencil, Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import type { MedalFieldsFragment, MedalsQuery as MedalsData } from "@/gql/graphql";
@@ -14,6 +14,7 @@ import {
   tierOf,
 } from "@/lib/medals";
 import { MedalsQuery, SetMedalProgressMutation } from "../operations";
+import { useAccountsOnlySearch, type SearchItem } from "./AccountSearch";
 import { EditableCell } from "./EditableCell";
 import { formatNumber, MedalDialog } from "./MedalDialog";
 import { NotesDialog } from "./Notes";
@@ -84,14 +85,13 @@ export function MedalsTracker() {
   const [problem, setProblem] = useState<string | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [editing, setEditing] = useState<{ medal: Medal | null } | null>(null);
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const bulk = useBulkFilter("medals", me?.accounts ?? NONE);
-  const { sorted: accounts, sortBy } = usePageSort(bulk.shown, {
+  const { sorted, sortBy } = usePageSort(bulk.shown, {
     page: "medals",
     extraLabel: "Platinum Medals",
     extraOf: (a) =>
@@ -100,12 +100,38 @@ export function MedalsTracker() {
   });
   const infoOf = (a: { groupId: string | null }) =>
     a.groupId ? groupInfo.get(a.groupId) : undefined;
+  const medals = me?.medals ?? NONE;
+  const items = new Map<string, SearchItem>(
+    medals.map((m) => [
+      m.id,
+      { id: m.id, label: m.name, text: [m.name, m.description, CATEGORY_LABELS[m.category]] },
+    ]),
+  );
+  // Like the Wishlist: account, group and team chips pick the accounts, medal and text chips the
+  // medals, and an account shows when it's picked or one of its medals matches.
+  const search = useAccountsOnlySearch({
+    accounts: bulk.shown,
+    groups: me?.groups ?? NONE,
+    groupInfo,
+    placeholder: "Account, group, team, medal or code",
+    items: [...items.values()],
+    itemLabel: "Medal",
+    itemIcon: <MedalIcon size={13} aria-hidden className="text-muted shrink-0" />,
+  });
+  const medalMatches = (a: Account, m: Medal) => search.matchesItem(a, items.get(m.id)!);
+  const accounts = sorted.filter(
+    (a) =>
+      search.matchesAccount(a) &&
+      (!search.searchesItems ||
+        search.pickedAccounts.has(a.id) ||
+        medals.some((m) => medalMatches(a, m))),
+  );
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
-  const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
-  const q = search.trim().toLowerCase();
-  const shown = (me?.medals ?? []).filter(
+  const notesAccount = sorted.find((a) => a.id === notesFor) ?? null;
+  const shown = medals.filter(
     (m) =>
-      (!q || m.name.toLowerCase().includes(q) || m.description.toLowerCase().includes(q)) &&
+      accounts.length > 0 &&
+      (!search.searchesItems || accounts.some((a) => medalMatches(a, m))) &&
       (!onlyUnfinished || unfinished(m, accounts)),
   );
   const groups = MEDAL_CATEGORIES.map((c) => ({
@@ -206,9 +232,6 @@ export function MedalsTracker() {
     );
   };
 
-  const fieldClass =
-    "border-border bg-field rounded-lg border px-3 py-2 text-base outline-none focus:border-brand-text focus:ring-brand/30 focus:ring-2 sm:text-sm";
-
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -234,7 +257,7 @@ export function MedalsTracker() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the medals…
         </div>
-      ) : me && accounts.length === 0 ? (
+      ) : me && sorted.length === 0 ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">Medal progress is kept per account.</p>
@@ -245,20 +268,8 @@ export function MedalsTracker() {
         </div>
       ) : me ? (
         <>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="flex min-w-48 flex-1 flex-col gap-1 sm:max-w-xs">
-              <label htmlFor="medal-search" className="text-sm font-medium">
-                Search
-              </label>
-              <input
-                id="medal-search"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Medal name"
-                className={fieldClass}
-              />
-            </div>
+          {search.box}
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               aria-pressed={onlyUnfinished}
@@ -278,7 +289,7 @@ export function MedalsTracker() {
 
           {groups.length === 0 && (
             <p className="text-muted border-border rounded-xl border border-dashed p-6 text-center text-sm">
-              No medals match.
+              Nothing matches. Try another search or filter.
             </p>
           )}
 

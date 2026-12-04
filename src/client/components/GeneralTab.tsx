@@ -5,6 +5,7 @@ import { Layers, Plus, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { DashboardQuery } from "../operations";
 import { AccountsTable } from "./AccountsTable";
+import { useAccountsOnlySearch } from "./AccountSearch";
 import { AddAccountDialog } from "./AddAccountDialog";
 import { BulkAccountsDialog } from "./BulkAccountsDialog";
 import { useBulkFilter } from "./BulkToggle";
@@ -28,6 +29,13 @@ export function GeneralTab() {
   const accounts = me?.accounts ?? [];
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const bulk = useBulkFilter("general", accounts);
+  const search = useAccountsOnlySearch({
+    accounts: bulk.shown,
+    groups: me?.groups ?? [],
+    groupInfo,
+    placeholder: "Account, group, team, friend code or referral code",
+  });
+  const shown = bulk.shown.filter(search.matches);
   // Looked up by id on every render, so the dialog shows notes as they change.
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
@@ -82,13 +90,17 @@ export function GeneralTab() {
           </button>
         </div>
       ) : me ? (
-        <AccountsTable
-          accounts={bulk.shown}
-          toolbar={bulk.toggle}
-          groups={me.groups}
-          groupInfo={groupInfo}
-          onOpenNotes={(account) => setNotesFor(account.id)}
-        />
+        <div className="flex flex-col gap-4">
+          {search.box}
+          <AccountsTable
+            accounts={shown}
+            filtering={search.filtering}
+            toolbar={bulk.toggle}
+            groups={me.groups}
+            groupInfo={groupInfo}
+            onOpenNotes={(account) => setNotesFor(account.id)}
+          />
+        </div>
       ) : null}
 
       {me && accounts.length > 0 && (

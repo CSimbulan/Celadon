@@ -183,6 +183,14 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   a matching column), columns by tag/text chips; Needed counts only the columns shown.
 - The suggestion list isn't modal (`modal={false}`) and is named "Suggestions": while it's open
   the page must stay reachable (it stays open when picking several).
+- Pages without Pokémon (General, Lucky Chart, Unown, Medals, and new ones like them) use
+  `useAccountsOnlySearch`: the same box without tags. Text matches the account's name, group, team
+  and friend or referral code (the page's query must load both codes). `matches` ORs every chip.
+  General and Unown hide accounts that don't match; the Lucky Chart hides rows only (every account
+  stays a column, and on phones a friend in the list).
+- A page with its own things passes them as `items` (kind "item", named by `itemLabel`). Medals
+  does this: medal and text chips pick medals (name, description, category), account chips pick
+  accounts, like the Wishlist (`matchesAccount` + `matchesItem`). It replaced the medal-name box.
 
 ## Battle parties
 

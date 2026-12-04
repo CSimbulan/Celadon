@@ -91,6 +91,23 @@ test("add accounts, edit cells in place, sort and delete", async ({ page }) => {
   await page.reload();
   await expect.poll(() => rowNames(page)).toEqual(["Misty", "Ash"]);
 
+  // Search: part of a friend code finds Ash (dragging is off meanwhile), a team chip finds Misty.
+  const search = page.getByRole("combobox", { name: "Search" });
+  await search.fill("5678 90");
+  await expect.poll(() => rowNames(page)).toEqual(["Ash"]);
+  await expect(page.getByRole("button", { name: "Drag Ash" })).toHaveCount(0);
+  await search.fill("myst");
+  await page
+    .getByRole("listbox", { name: "Suggestions" })
+    .getByRole("option", { name: /^Mystic/ })
+    .click();
+  await expect.poll(() => rowNames(page)).toEqual(["Misty"]);
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await search.fill("zzz");
+  await expect(page.getByText("Nothing matches. Try another search.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await expect.poll(() => rowNames(page)).toEqual(["Misty", "Ash"]);
+
   // Delete asks first.
   await page.getByRole("button", { name: "More for Ash" }).click();
   await page.getByRole("menuitem", { name: "Delete Account" }).click();

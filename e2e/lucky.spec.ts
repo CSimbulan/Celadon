@@ -50,6 +50,20 @@ test("mark pairs lucky, see them from both sides, and add a Lucky note", async (
   await page.getByRole("button", { name: "Misty and Ash", exact: true }).click();
   await expect(page.getByText("1 lucky pair", { exact: true })).toBeVisible();
 
+  // Search picks rows; every account stays a column (on phones, a friend in the list).
+  const search = page.getByRole("combobox", { name: "Search" });
+  await search.fill("mis");
+  await page
+    .getByRole("listbox", { name: "Suggestions" })
+    .getByRole("option", { name: /^Misty/ })
+    .click();
+  await expect(page.getByRole("button", { name: "Misty and Brock", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Ash|Brock) and / })).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  if (isMobile)
+    await expect(page.getByLabel("Account", { exact: true }).locator("option")).toHaveCount(3);
+  else await expect(page.getByRole("button", { name: "Brock and Ash", exact: true })).toBeVisible();
+
   // A Lucky note shows in the General tab's feed, linked back here.
   await page.getByRole("button", { name: "Lucky notes for Misty" }).click();
   const dialog = page.getByRole("dialog", { name: "Misty Notes · Lucky Chart" });

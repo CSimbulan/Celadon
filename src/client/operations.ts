@@ -375,6 +375,8 @@ export const LuckyChartQuery = graphql(`
         name
         team
         groupId
+        friendCode
+        referralCode
         position(tab: LUCKY)
         notes {
           ...NoteFields
@@ -582,6 +584,8 @@ export const UnownQuery = graphql(`
         name
         team
         groupId
+        friendCode
+        referralCode
         position(tab: UNOWN)
         notes {
           ...NoteFields
@@ -745,6 +749,8 @@ export const MedalsQuery = graphql(`
         name
         team
         groupId
+        friendCode
+        referralCode
         notes {
           ...NoteFields
         }

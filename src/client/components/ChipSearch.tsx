@@ -18,6 +18,7 @@ const KIND_LABELS = {
   group: "Group",
   team: "Team",
   tag: "Tag",
+  item: "Item",
   text: "Text",
 } as const;
 
@@ -31,7 +32,8 @@ const defaultIcon = (chip: SearchChip) =>
   ) : null;
 
 /**
- * One search box for several things at once: typing suggests accounts, groups, teams and tags (and the
+ * One search box for several things at once: typing suggests accounts, groups, teams, tags or items
+ * (and the
  * text itself, which can combine parts with , & and brackets), and each pick becomes a chip.
  * Backspace in an empty box removes the last chip. What's typed but not yet picked still searches
  * (see `matchesChips`).
@@ -45,6 +47,7 @@ export function ChipSearch({
   query,
   onQueryChange,
   iconOf,
+  example = "(ash, misty) & lucky",
 }: {
   label: string;
   placeholder: string;
@@ -56,6 +59,8 @@ export function ChipSearch({
   onQueryChange: (query: string) => void;
   /** An icon for a chip, such as a team's emblem; groups, tags and text have their own. */
   iconOf?: (chip: SearchChip) => ReactNode;
+  /** A combined search for the hint under the box, in terms the page's chips understand. */
+  example?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const suggestions = suggest(query, options, chips);
@@ -159,7 +164,10 @@ export function ChipSearch({
                       {chip.label}
                       {chip.detail && <span className="text-muted"> ({chip.detail})</span>}
                     </span>
-                    <span className="text-muted text-xs"> {KIND_LABELS[chip.kind]}</span>
+                    <span className="text-muted text-xs">
+                      {" "}
+                      {chip.kindLabel ?? KIND_LABELS[chip.kind]}
+                    </span>
                   </>
                 )}
               </ComboboxOption>
@@ -168,7 +176,7 @@ export function ChipSearch({
         </div>
       </Combobox>
       <Description className="text-muted text-xs">
-        Use , for or, &amp; for and, and brackets to group: (ash, misty) &amp; lucky
+        Use , for or, &amp; for and, and brackets to group: {example}
       </Description>
     </Field>
   );
