@@ -23,6 +23,7 @@ import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { useAccountsOnlySearch } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { useBulkFilter } from "./BulkToggle";
+import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
 
@@ -47,8 +48,9 @@ const lettersCaught = (account: Account) =>
  * The Unown tracker: which of the 28 letters each account has, kept apart for normal, shiny,
  * lucky, XXL and XXS. The view picks one kind (tapping a letter marks or unmarks it) or Any (a
  * letter counts if the account has any kind; tapping opens all five).
+ * With `scopeId` (/unown/<id>, from the side nav) it shows only that account or group.
  */
-export function UnownTracker() {
+export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
   const { data, loading, error } = useQuery(UnownQuery);
   const [setUnown] = useMutation(SetUnownMutation);
   const [view, setView] = useState<UnownView>("any");
@@ -60,7 +62,14 @@ export function UnownTracker() {
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const bulk = useBulkFilter("unown", me?.accounts ?? NONE);
-  const { sorted, sort, sortBy } = usePageSort(bulk.shown, {
+  const pageScope = usePageScope({
+    scopeId,
+    all: me?.accounts,
+    unscoped: bulk.shown,
+    groups: me?.groups,
+    groupInfo,
+  });
+  const { sorted, sort, sortBy } = usePageSort(pageScope.shown, {
     page: "unown",
     ownLabel: "Unown Order",
     ownByDefault: false,
@@ -69,13 +78,13 @@ export function UnownTracker() {
     groupInfo,
   });
   const search = useAccountsOnlySearch({
-    accounts: bulk.shown,
-    groups: me?.groups ?? NONE,
+    accounts: pageScope.shown,
+    groups: pageScope.scoped ? NONE : (me?.groups ?? NONE),
     groupInfo,
     placeholder: "Account, group, team, friend code or referral code",
   });
   const drag = useTableDrag(sorted.filter(search.matches), {
-    disabled: search.filtering,
+    disabled: search.filtering || pageScope.single,
     groups: groupInfo,
     tab: "UNOWN",
     ownOrder: sort.key === "own",
@@ -181,7 +190,9 @@ export function UnownTracker() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the Unown…
         </div>
-      ) : me && sorted.length === 0 ? (
+      ) : me && pageScope.missing ? (
+        pageScope.bar
+      ) : me && sorted.length === 0 && !pageScope.scoped ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">Unown letters are tracked per account.</p>
@@ -192,11 +203,14 @@ export function UnownTracker() {
         </div>
       ) : me ? (
         <>
+          {pageScope.bar}
           {search.box}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <SortBy {...sortBy} />
-            {bulk.toggle}
-          </div>
+          {!pageScope.single && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <SortBy {...sortBy} />
+              {!pageScope.scoped && bulk.toggle}
+            </div>
+          )}
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Show</legend>
             <div className="flex flex-wrap gap-2">

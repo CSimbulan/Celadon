@@ -84,10 +84,13 @@ export function AccountsTable({
   onOpenNotes,
   toolbar,
   filtering = false,
+  fixedOrder = false,
 }: {
   accounts: DashboardAccount[];
   /** Whether a search is narrowing the accounts (dragging is off, and an empty table says so). */
   filtering?: boolean;
+  /** One account (filtered from the side nav): no Your Order row and no dragging. */
+  fixedOrder?: boolean;
   /** Shown at the end of the row above the table (the Show bulk accounts switch). */
   toolbar?: ReactNode;
   groups: readonly Group[];
@@ -112,7 +115,7 @@ export function AccountsTable({
     [accounts, sort, custom, groupInfo],
   );
   const drag = useTableDrag(sorted, {
-    disabled: filtering,
+    disabled: filtering || fixedOrder,
     groups: groupInfo,
     tab: "GENERAL",
     ownOrder: custom,
@@ -138,27 +141,29 @@ export function AccountsTable({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <button
-          type="button"
-          onClick={() => setSort(DEFAULT_SORT)}
-          aria-pressed={custom}
-          className={
-            "rounded-full border px-3 py-1 font-medium " +
-            (custom
-              ? "border-brand bg-brand text-on-brand"
-              : "border-border text-muted hover:text-foreground")
-          }
-        >
-          Your Order
-        </button>
-        <span className="text-muted">
-          {custom
-            ? "Drag a row by its grip to reorder. Click a column heading to sort."
-            : "Sorted by a column. Dragging a row saves this order as Your Order."}
-        </span>
-        {toolbar && <div className="sm:ml-auto">{toolbar}</div>}
-      </div>
+      {!fixedOrder && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <button
+            type="button"
+            onClick={() => setSort(DEFAULT_SORT)}
+            aria-pressed={custom}
+            className={
+              "rounded-full border px-3 py-1 font-medium " +
+              (custom
+                ? "border-brand bg-brand text-on-brand"
+                : "border-border text-muted hover:text-foreground")
+            }
+          >
+            Your Order
+          </button>
+          <span className="text-muted">
+            {custom
+              ? "Drag a row by its grip to reorder. Click a column heading to sort."
+              : "Sorted by a column. Dragging a row saves this order as Your Order."}
+          </span>
+          {toolbar && <div className="sm:ml-auto">{toolbar}</div>}
+        </div>
+      )}
 
       {problem && <Alert tone="error">{problem}</Alert>}
 

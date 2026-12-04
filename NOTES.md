@@ -138,8 +138,20 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   button hides or opens it. Open/collapsed state per device in localStorage (`celadon.sideNav`,
   `src/lib/side-nav.ts`); an inline script in the root layout marks closed parts on `<html>`
   before the first paint and `globals.css` hides them, so a hidden nav doesn't flash open.
-  Items aren't links yet. Its empty text is "None yet." so it doesn't clash with page text in
-  e2e tests; its lists have no accessible name (the battle page's list is named "Accounts").
+  Its empty text is "None yet." so it doesn't clash with page text in e2e tests; its lists have
+  no accessible name (the battle page's list is named "Accounts").
+- Side nav filters: each item links to the page you're on filtered to that group or account,
+  `/<tab>/<id>` (`/outbox/<id>`, `/battle/<id>` for the grid, `/battle/fire/<id>`); off the tabs
+  (Settings) it goes to `/accounts/<id>`. Paths are read and built in `src/lib/scope-path.ts`;
+  `src/lib/scope.ts` picks the accounts (one, or a group's, bulk ones included). The picked item
+  is lit with a gold bar, and clicking it again clears the filter. The top tabs and the battle
+  type links keep the filter. `/battle/[slug]` is either a party type or an id (words vs 24 hex
+  digits). Each `[id]` page 404s on a malformed id and passes `scopeId` to the tab component,
+  which uses `usePageScope` (`Scope.tsx`): its bar ("Filtered to", Show All, or "isn't here any
+  more" for a deleted id), and the accounts. While filtered, Show bulk accounts and the group
+  filters are hidden; for one account Sort By and dragging are too (a group keeps them). The
+  search stays, without group chips. Lucky Chart filters rows only (every account stays a
+  column); General's notes feed shows only the picked accounts' notes.
 - Note categories (`src/lib/notes.ts`): new notes default to `NONE`, a blank white chip; notes
   saved before categories existed read as `OTHER`. Adding a Pokémon from an empty battle slot can
   include a note (`NoteDraftFields`), created right after the Pokémon is saved. Add Account can

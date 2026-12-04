@@ -30,6 +30,7 @@ import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { useAccountSearch } from "./AccountSearch";
 import { useBulkFilter } from "./BulkToggle";
+import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 import { Alert, button } from "./ui";
@@ -295,9 +296,11 @@ function useFitHeight(box: RefObject<HTMLElement | null>, active: boolean): numb
  * Phones show one account's 19 parties. Tapping a party opens its editor. "Needs Work Only" (C, D and
  * unrated) fades (grid) or hides (list) the rest. The search picks accounts (account, group and
  * team chips) and Pokémon (tag and text chips): parties without a matching Pokémon fade (grid) or
- * hide (list) the same way, and accounts with none are left out unless picked.
+ * hide (list) the same way, and accounts with none are left out unless picked. With `scopeId`
+ * (/battle/<id>, from the side nav) the rows are that account or group's, and the type links keep
+ * it (/battle/fire/<id>).
  */
-export function BattleParties() {
+export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
   const { data, loading, error } = useQuery(BattlePartiesQuery);
   const [editing, setEditing] = useState<{ accountId: string; type: PartyType } | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null);
@@ -312,7 +315,17 @@ export function BattleParties() {
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const bulk = useBulkFilter("battle", me?.accounts ?? NONE);
-  const { sorted, sort, sortBy } = usePageSort(bulk.shown, {
+  const pageScope = usePageScope({
+    scopeId,
+    all: me?.accounts,
+    unscoped: bulk.shown,
+    groups: me?.groups,
+    groupInfo,
+  });
+  /** A type's page, keeping the side nav's filter. */
+  const typeHref = (type: PartyType) =>
+    `/battle/${partyTypeSlug(type)}${scopeId ? `/${scopeId}` : ""}`;
+  const { sorted, sort, sortBy } = usePageSort(pageScope.shown, {
     page: "battle",
     ownLabel: "Battle Order",
     extraLabel: "Top-Rated Parties",
@@ -321,7 +334,7 @@ export function BattleParties() {
   });
   const search = useAccountSearch({
     accounts: sorted,
-    groups: me?.groups ?? NONE,
+    groups: pageScope.scoped ? NONE : (me?.groups ?? NONE),
     groupInfo,
     flags: PARTY_SEARCH_FLAGS,
     placeholder: "Account, group, team, Pokémon, tag or dex number",
@@ -337,7 +350,7 @@ export function BattleParties() {
         PARTY_TYPES.some((t) => partyMatches(a, t))),
   );
   const drag = useTableDrag(rows, {
-    disabled: search.filtering,
+    disabled: search.filtering || pageScope.single,
     groups: groupInfo,
     tab: "BATTLE",
     ownOrder: sort.key === "own",
@@ -386,7 +399,7 @@ export function BattleParties() {
   /** A type's badge as a link to that type's parties, one card per account. */
   const typeLink = (type: PartyType) => (
     <Link
-      href={`/battle/${partyTypeSlug(type)}`}
+      href={typeHref(type)}
       aria-label={`Compare ${partyTypeLabel(type)} parties`}
       title={`Compare ${partyTypeLabel(type)} parties`}
       className="inline-block rounded ring-offset-1 hover:ring-2 hover:ring-foreground/40"
@@ -401,7 +414,7 @@ export function BattleParties() {
    */
   const columnLink = (type: PartyType) => (
     <Link
-      href={`/battle/${partyTypeSlug(type)}`}
+      href={typeHref(type)}
       aria-label={`Compare ${partyTypeLabel(type)} parties`}
       title={`Compare ${partyTypeLabel(type)} parties`}
       className="group focus-visible:outline-foreground flex w-full justify-center px-0.5 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2"
@@ -429,7 +442,9 @@ export function BattleParties() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the parties…
         </div>
-      ) : me && sorted.length === 0 ? (
+      ) : me && pageScope.missing ? (
+        pageScope.bar
+      ) : me && sorted.length === 0 && !pageScope.scoped ? (
         <div className="border-border flex w-full max-w-lg flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">
@@ -442,10 +457,11 @@ export function BattleParties() {
         </div>
       ) : me ? (
         <>
+          {pageScope.bar}
           {search.box}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <SortBy {...sortBy} />
-            {bulk.toggle}
+            {!pageScope.single && <SortBy {...sortBy} />}
+            {!pageScope.scoped && bulk.toggle}
             <p className="text-sm" role="status">
               <span className="font-semibold">{needingWork}</span> of {allParties.length}{" "}
               {allParties.length === 1 ? "party needs" : "parties need"} work

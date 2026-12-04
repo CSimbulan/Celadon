@@ -3,23 +3,25 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/client/components/AppShell";
 import { BattleTypeView } from "@/client/components/BattleTypeView";
 import { partyTypeFromSlug, partyTypeLabel, partyTypeSlug } from "@/lib/battle";
+import { isScopeId } from "@/lib/scope-path";
 import { requireUser } from "@/server/auth/session";
 
-type Props = { params: Promise<{ type: string }> };
+type Props = { params: Promise<{ slug: string; id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const type = partyTypeFromSlug((await params).type);
+  const type = partyTypeFromSlug((await params).slug);
   return { title: type ? `${partyTypeLabel(type)} Parties` : "Battle Parties" };
 }
 
-/** One party type's parties across every account, a card each (/battle/fire, /battle/generic). */
-export default async function BattleTypePage({ params }: Props) {
-  const type = partyTypeFromSlug((await params).type);
-  if (!type) notFound();
-  const user = await requireUser(`/battle/${partyTypeSlug(type)}`);
+/** One party type's parties (/battle/fire/<id>), filtered to one account or group. */
+export default async function BattleTypeScopedPage({ params }: Props) {
+  const { slug, id } = await params;
+  const type = partyTypeFromSlug(slug);
+  if (!type || !isScopeId(id)) notFound();
+  const user = await requireUser(`/battle/${partyTypeSlug(type)}/${id}`);
   return (
     <AppShell user={user}>
-      <BattleTypeView type={type} />
+      <BattleTypeView type={type} scopeId={id} />
     </AppShell>
   );
 }

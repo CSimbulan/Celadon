@@ -57,6 +57,7 @@ import {
 import { PokemonDetailsDialog } from "./PokemonDetailsDialog";
 import { useAccountSearch } from "./AccountSearch";
 import { useBulkFilter } from "./BulkToggle";
+import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { RatingLetter } from "./RatingLetter";
 import { Alert, button } from "./ui";
@@ -95,9 +96,11 @@ function partyOf(account: Account, type: PartyType): PartyTarget {
  * One type's parties across every account (/battle/fire): a card per account with its six slots,
  * empty ones dashed. The type chips switch type; "Edit Party" opens that party's editor. The search
  * picks accounts (account, group and team chips) and Pokémon (tag and text chips): accounts whose
- * party has no matching Pokémon are left out unless picked, and the other Pokémon fade.
+ * party has no matching Pokémon are left out unless picked, and the other Pokémon fade. With
+ * `scopeId` (/battle/fire/<id>, from the side nav) it shows only that account or group, and the
+ * type links keep it.
  */
-export function BattleTypeView({ type }: { type: PartyType }) {
+export function BattleTypeView({ type, scopeId }: { type: PartyType; scopeId?: string }) {
   const { data, loading, error } = useQuery(BattlePartiesQuery);
   const [editing, setEditing] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ accountId: string; index: number } | null>(null);
@@ -107,11 +110,22 @@ export function BattleTypeView({ type }: { type: PartyType }) {
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const bulk = useBulkFilter("battleType", me?.accounts ?? NONE);
+  const pageScope = usePageScope({
+    scopeId,
+    all: me?.accounts,
+    unscoped: bulk.shown,
+    groups: me?.groups,
+    groupInfo,
+  });
+  /** A link that keeps the side nav's filter. */
+  const scoped = (href: string) => (scopeId ? `${href}/${scopeId}` : href);
+  // Filtered from the side nav, the group filters don't show (the pick decides).
+  const activeFilter = pageScope.scoped ? NO_GROUP_FILTER : filter;
   const {
     sorted: accounts,
     sort,
     sortBy,
-  } = usePageSort(bulk.shown, {
+  } = usePageSort(pageScope.shown, {
     page: "battleType",
     ownLabel: "Battle Order",
     extraLabel: "Party Rank",
@@ -121,14 +135,14 @@ export function BattleTypeView({ type }: { type: PartyType }) {
   const ownOrder = sort.key === "own";
   const search = useAccountSearch({
     accounts,
-    groups: me?.groups ?? NONE,
+    groups: pageScope.scoped ? NONE : (me?.groups ?? NONE),
     groupInfo,
     flags: PARTY_SEARCH_FLAGS,
     placeholder: "Account, group, team, Pokémon, tag or dex number",
   });
   const shown = accounts.filter(
     (a) =>
-      passesGroupFilter(filter, a.groupId ? groupInfo.get(a.groupId) : undefined) &&
+      passesGroupFilter(activeFilter, a.groupId ? groupInfo.get(a.groupId) : undefined) &&
       search.matchesAccount(a) &&
       (!search.searchesPokemon ||
         search.pickedAccounts.has(a.id) ||
@@ -144,7 +158,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <Link
-          href="/battle"
+          href={scoped("/battle")}
           className="text-blue-text inline-flex items-center gap-1 self-start text-sm font-medium hover:underline"
         >
           <ArrowLeft size={15} aria-hidden />
@@ -160,7 +174,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
           {PARTY_TYPES.map((t) => (
             <Link
               key={t}
-              href={`/battle/${partyTypeSlug(t)}`}
+              href={scoped(`/battle/${partyTypeSlug(t)}`)}
               aria-current={t === type ? "page" : undefined}
               aria-label={`${partyTypeLabel(t)} parties`}
               className={
@@ -176,12 +190,15 @@ export function BattleTypeView({ type }: { type: PartyType }) {
         </nav>
       </div>
 
-      {me && accounts.length > 0 && search.box}
-      {me && (
+      {pageScope.bar}
+      {me && !pageScope.missing && accounts.length > 0 && search.box}
+      {me && !pageScope.missing && !pageScope.single && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <SortBy {...sortBy} />
-          {bulk.toggle}
-          <GroupFilterBar groups={me.groups} value={filter} onChange={setFilter} />
+          {!pageScope.scoped && bulk.toggle}
+          {!pageScope.scoped && (
+            <GroupFilterBar groups={me.groups} value={filter} onChange={setFilter} />
+          )}
         </div>
       )}
       {error && <Alert tone="error">Couldn&apos;t load the parties: {error.message}</Alert>}
@@ -191,7 +208,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the parties…
         </div>
-      ) : me && accounts.length === 0 ? (
+      ) : me && pageScope.missing ? null : me && accounts.length === 0 && !pageScope.scoped ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">
@@ -213,7 +230,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
             layout="grid"
             label="Accounts"
             cardRem={ACCOUNT_CARD_REM}
-            disabled={isGroupFilterOn(filter) || search.filtering}
+            disabled={isGroupFilterOn(activeFilter) || search.filtering || pageScope.single}
             ownOrder={ownOrder}
             onUseOwnOrder={() => sortBy.onChange({ key: "own", dir: "asc" })}
             onProblem={setProblem}

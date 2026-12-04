@@ -22,6 +22,7 @@ import { OutboxAddTile, OutboxTile } from "./OutboxTile";
 import { ownedName, toInput, toView } from "./OwnedPokemon";
 import { ACCOUNT_CARD_REM, SLOT_GRID_FIXED } from "./PokemonTile";
 import { useBulkFilter } from "./BulkToggle";
+import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
@@ -53,8 +54,9 @@ const NONE: never[] = [];
  * reorder. One search box (account, group, team, tag and text chips, any of which can match)
  * narrows both; + on an account adds to it, and
  * X on a Pokémon removes it, with Undo (which adds it back, same id, so its notes return too).
+ * With `scopeId` (/outbox/<id>, from the side nav) it shows only that account or group.
  */
-export function Outbox() {
+export function Outbox({ scopeId }: { scopeId?: string } = {}) {
   const { data, loading, error } = useQuery(TradeFodderQuery);
   const [deleteEntry] = useMutation(DeleteTradeFodderMutation);
   const [addEntry] = useMutation(AddTradeFodderMutation);
@@ -69,12 +71,19 @@ export function Outbox() {
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const bulk = useBulkFilter("outbox", me?.accounts ?? NONE);
+  const pageScope = usePageScope({
+    scopeId,
+    all: me?.accounts,
+    unscoped: bulk.shown,
+    groups: me?.groups,
+    groupInfo,
+  });
   // By default in the owner's own Outbox order (dragged here), falling back to the General order.
   const {
     sorted: accounts,
     sort,
     sortBy,
-  } = usePageSort(bulk.shown, {
+  } = usePageSort(pageScope.shown, {
     page: "trade",
     ownLabel: "Outbox Order",
     extraLabel: "Pokémon Count",
@@ -98,14 +107,16 @@ export function Outbox() {
 
   const search = useAccountSearch({
     accounts,
-    groups: me?.groups ?? NONE,
+    groups: pageScope.scoped ? NONE : (me?.groups ?? NONE),
     groupInfo,
     flags: TRADE_FLAGS,
     placeholder: "Account, group, team, Pokémon, tag, dex number or note",
   });
   const { filtering, pickedAccounts } = search;
   const accountOf = new Map(accounts.map((a) => [a.id, a]));
-  const dragOff = filtering || isGroupFilterOn(groupFilter);
+  // Filtered from the side nav, the group filters don't show (the pick decides).
+  const activeGroupFilter = pageScope.scoped ? NO_GROUP_FILTER : groupFilter;
+  const dragOff = filtering || isGroupFilterOn(activeGroupFilter) || pageScope.single;
   const shown = entries
     .filter((e) => {
       const account = accountOf.get(e.accountId);
@@ -116,7 +127,9 @@ export function Outbox() {
   const itemsOf = (accountId: string) => shown.filter((e) => e.accountId === accountId);
   const countOf = (accountId: string) => itemsOf(accountId).reduce((sum, e) => sum + e.quantity, 0);
   const sections = accounts
-    .filter((a) => passesGroupFilter(groupFilter, a.groupId ? groupInfo.get(a.groupId) : undefined))
+    .filter((a) =>
+      passesGroupFilter(activeGroupFilter, a.groupId ? groupInfo.get(a.groupId) : undefined),
+    )
     // While filtering, accounts with nothing that matches are left out (but not picked ones).
     .filter((a) => !filtering || itemsOf(a.id).length > 0 || pickedAccounts.has(a.id));
 
@@ -223,7 +236,9 @@ export function Outbox() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the Outbox…
         </div>
-      ) : me && accounts.length === 0 ? (
+      ) : me && pageScope.missing ? (
+        pageScope.bar
+      ) : me && accounts.length === 0 && !pageScope.scoped ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">The Outbox is kept per account.</p>
@@ -234,13 +249,16 @@ export function Outbox() {
         </div>
       ) : me ? (
         <>
+          {pageScope.bar}
           {search.box}
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <SortBy {...sortBy} />
-            {bulk.toggle}
+            {!pageScope.single && <SortBy {...sortBy} />}
+            {!pageScope.scoped && bulk.toggle}
             <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
-            <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
+            {!pageScope.scoped && (
+              <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
+            )}
           </div>
 
           <p className="text-sm" role="status">

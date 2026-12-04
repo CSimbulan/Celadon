@@ -33,6 +33,7 @@ import { toView } from "./OwnedPokemon";
 import { PokemonAvatar } from "./PokemonBadges";
 import { ACCOUNT_CARD_REM } from "./PokemonTile";
 import { useBulkFilter } from "./BulkToggle";
+import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
@@ -113,8 +114,9 @@ function neededText(slots: readonly WishState[]): string {
  * and Not Needed. Shown as a table (accounts against columns) or as account cards listing what
  * each one still needs; both drag to reorder. The search picks rows (account, group and team chips)
  * and columns (tag and text chips) apart: Ash and "mewtwo" show Ash's Mewtwo boxes.
+ * With `scopeId` (/wishlist/<id>, from the side nav) the rows are that account or group's.
  */
-export function WishlistTracker() {
+export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
   const { data, loading, error } = useQuery(WishlistQuery);
   const [setSlot] = useMutation(SetWishlistSlotMutation);
   const [problem, setProblem] = useState<string | null>(null);
@@ -143,7 +145,14 @@ export function WishlistTracker() {
 
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const bulk = useBulkFilter("wishlist", me?.accounts ?? NONE);
-  const { sorted, sort, sortBy } = usePageSort(bulk.shown, {
+  const pageScope = usePageScope({
+    scopeId,
+    all: me?.accounts,
+    unscoped: bulk.shown,
+    groups: me?.groups,
+    groupInfo,
+  });
+  const { sorted, sort, sortBy } = usePageSort(pageScope.shown, {
     page: "wishlist",
     ownLabel: "Wishlist Order",
     extraLabel: "Pokémon Needed",
@@ -154,7 +163,7 @@ export function WishlistTracker() {
     a.groupId ? groupInfo.get(a.groupId) : undefined;
   const search = useAccountSearch({
     accounts: sorted,
-    groups: me?.groups ?? NONE,
+    groups: pageScope.scoped ? NONE : (me?.groups ?? NONE),
     groupInfo,
     flags: WISHLIST_FLAGS,
     placeholder: "Account, group, team, Pokémon, tag or dex number",
@@ -163,9 +172,11 @@ export function WishlistTracker() {
     search.matchesPokemon(account, column.pokemon);
   // Rows: accounts the account chips pass that have a column the Pokémon chips find (picked
   // accounts always show). Columns: those found for any shown row.
+  // Filtered from the side nav, the group filters don't show (the pick decides).
+  const activeGroupFilter = pageScope.scoped ? NO_GROUP_FILTER : groupFilter;
   const shown = sorted.filter(
     (a) =>
-      passesGroupFilter(groupFilter, infoOf(a)) &&
+      passesGroupFilter(activeGroupFilter, infoOf(a)) &&
       search.matchesAccount(a) &&
       (!search.searchesPokemon ||
         search.pickedAccounts.has(a.id) ||
@@ -177,7 +188,7 @@ export function WishlistTracker() {
   /** What's still needed in the columns shown. */
   const neededShown = (account: Account) =>
     shownColumns.reduce((sum, c) => sum + stillNeeded(slotsFor(account, c)), 0);
-  const dragOff = isGroupFilterOn(groupFilter) || search.filtering;
+  const dragOff = isGroupFilterOn(activeGroupFilter) || search.filtering || pageScope.single;
   const dragOptions = {
     groups: groupInfo,
     tab: "WISHLIST" as const,
@@ -270,6 +281,8 @@ export function WishlistTracker() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the Wishlist…
         </div>
+      ) : me && pageScope.missing ? (
+        pageScope.bar
       ) : me && me.accounts.length === 0 ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
@@ -281,12 +294,15 @@ export function WishlistTracker() {
         </div>
       ) : me ? (
         <>
+          {pageScope.bar}
           {columns.length > 0 && search.box}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <SortBy {...sortBy} />
-            {bulk.toggle}
+            {!pageScope.single && <SortBy {...sortBy} />}
+            {!pageScope.scoped && bulk.toggle}
             <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
-            <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
+            {!pageScope.scoped && (
+              <GroupFilterBar groups={me.groups} value={groupFilter} onChange={setGroupFilter} />
+            )}
           </div>
 
           <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm" aria-label="Legend">

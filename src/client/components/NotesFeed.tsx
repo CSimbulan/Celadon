@@ -20,7 +20,10 @@ export function NotesFeed({
   notes: NoteFieldsFragment[];
   /** Every account, to name each note's account. */
   accounts: readonly { id: string; name: string }[];
-  /** The accounts offered in the account filter (General leaves out hidden bulk ones). */
+  /**
+   * The accounts offered in the account filter (General leaves out hidden bulk ones). With one or
+   * none (General filtered to one account) the filter isn't shown.
+   */
   filterAccounts?: readonly { id: string; name: string }[];
 }) {
   const [tab, setTab] = useState<NoteTab | "">("");
@@ -56,19 +59,21 @@ export function NotesFeed({
               </option>
             ))}
           </select>
-          <select
-            aria-label="Filter by account"
-            value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
-            className={selectClass}
-          >
-            <option value="">All accounts</option>
-            {filterAccounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+          {filterAccounts.length > 1 && (
+            <select
+              aria-label="Filter by account"
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value)}
+              className={selectClass}
+            >
+              <option value="">All accounts</option>
+              {filterAccounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          )}
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"

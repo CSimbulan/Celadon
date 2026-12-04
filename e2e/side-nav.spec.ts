@@ -87,3 +87,55 @@ test("on phones the side nav is a drawer", async ({ page }, testInfo) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("side nav items filter the page to an account or group, across tabs", async ({
+  page,
+}, testInfo) => {
+  const phone = testInfo.project.name === "phone";
+  await signIn(page, testInfo.project.name);
+  await addAccount(page, "Ash", "Raid Team");
+  await addAccount(page, "Brock");
+  await page.goto("/outbox");
+  await expect(page.getByRole("region", { name: "Brock" })).toBeVisible();
+
+  /** The side nav (the drawer on phones, opened first). */
+  const side = async () => {
+    if (!phone) return nav(page);
+    await page.getByRole("button", { name: "Show Side Menu" }).click();
+    return page.getByRole("dialog", { name: "Groups and Accounts" });
+  };
+
+  // An account: only its section, no Sort By or group filters, the search still there.
+  await (await side()).getByRole("link", { name: /Ash$/ }).click();
+  await expect(page).toHaveURL(/\/outbox\/[0-9a-f]{24}$/);
+  const ashId = page.url().split("/").pop()!;
+  await expect(page.getByRole("status").filter({ hasText: "Filtered to" })).toContainText("Ash");
+  await expect(page.getByRole("region", { name: "Ash" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Brock" })).toHaveCount(0);
+  await expect(page.getByLabel("Sort By")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Favorites Only" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Search" })).toBeVisible();
+
+  // The top tabs keep the filter.
+  await page
+    .getByRole("navigation", { name: "Dashboard" })
+    .getByRole("link", { name: "Lucky Chart" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/lucky/${ashId}$`));
+
+  // A group: its accounts, with Sort By.
+  await (await side()).getByRole("link", { name: "Raid Team" }).click();
+  await expect(page).toHaveURL(/\/lucky\/[0-9a-f]{24}$/);
+  await expect(page).not.toHaveURL(new RegExp(ashId));
+  await expect(page.getByLabel("Sort By")).toBeVisible();
+
+  // Show All goes back to the whole page.
+  await page.getByRole("link", { name: "Show All" }).click();
+  await expect(page).toHaveURL(/\/lucky$/);
+
+  // A deleted (or someone else's) id says so; a malformed one is a 404.
+  await page.goto("/outbox/000000000000000000000000");
+  await expect(page.getByText("This account or group isn't here any more.")).toBeVisible();
+  await page.goto("/outbox/not-an-id");
+  await expect(page.getByRole("heading", { name: "Page Not Found" })).toBeVisible();
+});

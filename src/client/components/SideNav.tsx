@@ -2,11 +2,13 @@
 
 // The side nav on every signed-in page: the owner's groups, accounts and bulk accounts, in
 // sections that collapse (Bulk Accounts only when there are some, collapsed at first). Docked at `lg` and wider (the menu button hides it); a drawer on narrower screens.
-// What's open is kept per device in localStorage. Items aren't links yet.
+// What's open is kept per device in localStorage. Each item filters the page you're on to that
+// group or account (`/outbox/<id>`, see src/lib/scope-path.ts); the picked one again clears it.
 
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useQuery } from "@apollo/client/react";
 import { ChevronDown, Menu, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   createContext,
@@ -28,6 +30,7 @@ import {
   type SideNavFlag,
   type SideNavState,
 } from "@/lib/side-nav";
+import { scopedHref, splitScopedPath } from "@/lib/scope-path";
 import { useMediaQuery } from "../media";
 import { SideNavQuery } from "../operations";
 import { FavoriteStar, groupBorderVar, useGroupInfo } from "./Groups";
@@ -175,6 +178,30 @@ export function SideNavLayout({ children }: { children: ReactNode }) {
 
 /** One group or account, lit up under the pointer (the list draws the lines, edge to edge). */
 const ITEM = "hover:bg-highlight flex min-w-0 items-center gap-2 px-4 py-1.5 transition-colors";
+/** The item the page is filtered to: lit up, with a gold bar at its left edge. */
+const PICKED = "bg-highlight font-semibold shadow-[inset_3px_0_0_var(--color-gold)]";
+
+/**
+ * A side nav item: a link that filters the page you're on to this group or account, or clears
+ * the filter when it's already the one picked. Not prefetched: there can be dozens.
+ */
+function ItemLink({ id, children }: { id: string; children: ReactNode }) {
+  const pathname = usePathname();
+  const picked = splitScopedPath(pathname).id === id;
+  return (
+    <li>
+      <Link
+        href={scopedHref(pathname, id)}
+        prefetch={false}
+        aria-current={picked ? "page" : undefined}
+        title={picked ? "Show All" : undefined}
+        className={ITEM + (picked ? ` ${PICKED}` : "")}
+      >
+        {children}
+      </Link>
+    </li>
+  );
+}
 
 /** The sections: Groups, Accounts (General order), then Bulk Accounts if there are any. */
 function SideNavContent() {
@@ -205,7 +232,7 @@ function SideNavContent() {
           groups.map((group) => {
             const color = groupInfo.get(group.id)?.color;
             return (
-              <li key={group.id} className={ITEM}>
+              <ItemLink key={group.id} id={group.id}>
                 <span
                   aria-hidden
                   style={groupBorderVar(color)}
@@ -216,7 +243,7 @@ function SideNavContent() {
                 />
                 <span className="min-w-0 truncate text-sm">{group.name}</span>
                 {group.favorite && <FavoriteStar size={12} />}
-              </li>
+              </ItemLink>
             );
           })
         )}
@@ -253,12 +280,12 @@ function SideNavContent() {
   );
 }
 
-function AccountItem({ account }: { account: { name: string; team: Team } }) {
+function AccountItem({ account }: { account: { id: string; name: string; team: Team } }) {
   return (
-    <li className={ITEM}>
+    <ItemLink id={account.id}>
       <TeamEmblem team={account.team} size={18} labelled />
       <span className="min-w-0 truncate text-sm">{account.name}</span>
-    </li>
+    </ItemLink>
   );
 }
 

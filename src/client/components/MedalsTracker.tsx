@@ -21,6 +21,7 @@ import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
 import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { useBulkFilter } from "./BulkToggle";
+import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
 
@@ -78,8 +79,9 @@ const unfinished = (medal: Medal, accounts: Account[]) =>
  * The Medal tracker: every medal against every account. Each cell is the account's count, typed
  * in place; its tier and a bar to the next tier come from the medal's targets. Phones show one
  * account's medals as a list.
+ * With `scopeId` (/medals/<id>, from the side nav) the accounts are that account or group's.
  */
-export function MedalsTracker() {
+export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
   const { data, loading, error } = useQuery(MedalsQuery);
   const [setProgress] = useMutation(SetMedalProgressMutation);
   const [problem, setProblem] = useState<string | null>(null);
@@ -91,7 +93,14 @@ export function MedalsTracker() {
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const bulk = useBulkFilter("medals", me?.accounts ?? NONE);
-  const { sorted, sortBy } = usePageSort(bulk.shown, {
+  const pageScope = usePageScope({
+    scopeId,
+    all: me?.accounts,
+    unscoped: bulk.shown,
+    groups: me?.groups,
+    groupInfo,
+  });
+  const { sorted, sortBy } = usePageSort(pageScope.shown, {
     page: "medals",
     extraLabel: "Platinum Medals",
     extraOf: (a) =>
@@ -110,8 +119,8 @@ export function MedalsTracker() {
   // Like the Wishlist: account, group and team chips pick the accounts, medal and text chips the
   // medals, and an account shows when it's picked or one of its medals matches.
   const search = useAccountsOnlySearch({
-    accounts: bulk.shown,
-    groups: me?.groups ?? NONE,
+    accounts: pageScope.shown,
+    groups: pageScope.scoped ? NONE : (me?.groups ?? NONE),
     groupInfo,
     placeholder: "Account, group, team, medal or code",
     items: [...items.values()],
@@ -257,7 +266,9 @@ export function MedalsTracker() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the medals…
         </div>
-      ) : me && sorted.length === 0 ? (
+      ) : me && pageScope.missing ? (
+        pageScope.bar
+      ) : me && sorted.length === 0 && !pageScope.scoped ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">Medal progress is kept per account.</p>
@@ -268,6 +279,7 @@ export function MedalsTracker() {
         </div>
       ) : me ? (
         <>
+          {pageScope.bar}
           {search.box}
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -283,8 +295,8 @@ export function MedalsTracker() {
             >
               Not Platinum Yet
             </button>
-            <SortBy {...sortBy} />
-            {bulk.toggle}
+            {!pageScope.single && <SortBy {...sortBy} />}
+            {!pageScope.scoped && bulk.toggle}
           </div>
 
           {groups.length === 0 && (

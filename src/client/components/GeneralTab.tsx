@@ -2,7 +2,7 @@
 
 import { useQuery } from "@apollo/client/react";
 import { Layers, Plus, Tags, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DashboardQuery } from "../operations";
 import { AccountsTable } from "./AccountsTable";
 import { useAccountsOnlySearch } from "./AccountSearch";
@@ -14,10 +14,14 @@ import { ManageGroupsDialog } from "./GroupDialogs";
 import { useGroupInfo } from "./Groups";
 import { NotesDialog } from "./Notes";
 import { NotesFeed } from "./NotesFeed";
+import { usePageScope } from "./Scope";
 import { Alert, button } from "./ui";
 
-/** The General tab: the accounts table, Add Account, and the notes feed. */
-export function GeneralTab() {
+/**
+ * The General tab: the accounts table, Add Account, and the notes feed. With `scopeId`
+ * (/accounts/<id>, from the side nav) the table and notes show only that account or group.
+ */
+export function GeneralTab({ scopeId }: { scopeId?: string } = {}) {
   const { data, loading, error } = useQuery(DashboardQuery);
   const [adding, setAdding] = useState(false);
   const [addingBulk, setAddingBulk] = useState(false);
@@ -29,13 +33,26 @@ export function GeneralTab() {
   const accounts = me?.accounts ?? [];
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const bulk = useBulkFilter("general", accounts);
+  const pageScope = usePageScope({
+    scopeId,
+    all: me?.accounts,
+    unscoped: bulk.shown,
+    groups: me?.groups,
+    groupInfo,
+  });
   const search = useAccountsOnlySearch({
-    accounts: bulk.shown,
-    groups: me?.groups ?? [],
+    accounts: pageScope.shown,
+    groups: pageScope.scoped ? [] : (me?.groups ?? []),
     groupInfo,
     placeholder: "Account, group, team, friend code or referral code",
   });
-  const shown = bulk.shown.filter(search.matches);
+  const shown = pageScope.shown.filter(search.matches);
+  // Filtered from the side nav, the notes feed shows only those accounts' notes.
+  const notes = useMemo(() => {
+    if (!me || !pageScope.scoped) return me?.notes ?? [];
+    const ids = new Set(pageScope.shown.map((a) => a.id));
+    return me.notes.filter((n) => ids.has(n.accountId));
+  }, [me, pageScope.scoped, pageScope.shown]);
   // Looked up by id on every render, so the dialog shows notes as they change.
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
@@ -78,6 +95,8 @@ export function GeneralTab() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading your accounts…
         </div>
+      ) : me && pageScope.missing ? (
+        pageScope.bar
       ) : me && accounts.length === 0 ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">No accounts yet</p>
@@ -91,11 +110,13 @@ export function GeneralTab() {
         </div>
       ) : me ? (
         <div className="flex flex-col gap-4">
+          {pageScope.bar}
           {search.box}
           <AccountsTable
             accounts={shown}
             filtering={search.filtering}
-            toolbar={bulk.toggle}
+            fixedOrder={pageScope.single}
+            toolbar={pageScope.scoped ? null : bulk.toggle}
             groups={me.groups}
             groupInfo={groupInfo}
             onOpenNotes={(account) => setNotesFor(account.id)}
@@ -103,8 +124,8 @@ export function GeneralTab() {
         </div>
       ) : null}
 
-      {me && accounts.length > 0 && (
-        <NotesFeed notes={me.notes} accounts={accounts} filterAccounts={bulk.shown} />
+      {me && accounts.length > 0 && !pageScope.missing && (
+        <NotesFeed notes={notes} accounts={accounts} filterAccounts={pageScope.shown} />
       )}
 
       <AddAccountDialog open={adding} groups={me?.groups ?? []} onClose={() => setAdding(false)} />

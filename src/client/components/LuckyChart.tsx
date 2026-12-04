@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { Clover, StickyNote } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { LuckyChartQuery, SetLuckyMutation } from "../operations";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
@@ -11,6 +11,7 @@ import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { useAccountsOnlySearch } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { useBulkFilter } from "./BulkToggle";
+import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
 
@@ -22,9 +23,11 @@ const pairKey = (a: string, b: string) => [a, b].sort().join(":");
 /**
  * The Lucky Chart: which of the owner's accounts are lucky friends with each other. Wider screens
  * show every account against every other; phones show one account's friends at a time. Both use
- * the same toggle buttons ("Ash and Misty"), pressed when the pair is lucky.
+ * the same toggle buttons ("Ash and Misty"), pressed when the pair is lucky. With `scopeId`
+ * (/lucky/<id>, from the side nav) the rows are that account or group's; every account stays a
+ * column.
  */
-export function LuckyChart() {
+export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
   const { data, loading, error } = useQuery(LuckyChartQuery);
   const [setLucky] = useMutation(SetLuckyMutation);
   const [problem, setProblem] = useState<string | null>(null);
@@ -42,7 +45,23 @@ export function LuckyChart() {
   const countFor = (id: string) =>
     (me?.accounts ?? []).filter((o) => o.id !== id && isLucky(id, o.id)).length;
   const bulk = useBulkFilter("lucky", me?.accounts ?? NONE);
-  const { sorted, sort, sortBy } = usePageSort(bulk.shown, {
+  const pageScope = usePageScope({
+    scopeId,
+    all: me?.accounts,
+    unscoped: bulk.shown,
+    groups: me?.groups,
+    groupInfo,
+  });
+  const scopedIds = useMemo(() => new Set(pageScope.shown.map((a) => a.id)), [pageScope.shown]);
+  // The columns: the page's accounts, plus picked bulk ones (rows that are hidden bulk accounts).
+  const columnAccounts = useMemo(
+    () =>
+      pageScope.scoped
+        ? [...bulk.shown, ...pageScope.shown.filter((a) => !bulk.shown.includes(a))]
+        : bulk.shown,
+    [pageScope.scoped, pageScope.shown, bulk.shown],
+  );
+  const { sorted, sort, sortBy } = usePageSort(columnAccounts, {
     page: "lucky",
     ownLabel: "Lucky Order",
     ownByDefault: false,
@@ -51,14 +70,15 @@ export function LuckyChart() {
     groupInfo,
   });
   const search = useAccountsOnlySearch({
-    accounts: bulk.shown,
-    groups: me?.groups ?? NONE,
+    accounts: pageScope.shown,
+    groups: pageScope.scoped ? NONE : (me?.groups ?? NONE),
     groupInfo,
     placeholder: "Account, group, team, friend code or referral code",
   });
   // The search picks rows; every account stays a column, to see who each row is lucky with.
-  const drag = useTableDrag(sorted.filter(search.matches), {
-    disabled: search.filtering,
+  const rows = pageScope.scoped ? sorted.filter((a) => scopedIds.has(a.id)) : sorted;
+  const drag = useTableDrag(rows.filter(search.matches), {
+    disabled: search.filtering || pageScope.single,
     groups: groupInfo,
     tab: "LUCKY",
     ownOrder: sort.key === "own",
@@ -66,7 +86,11 @@ export function LuckyChart() {
     onProblem: setProblem,
   });
   const accounts = drag.settled;
-  const columns = search.filtering ? sorted : accounts;
+  const columns = search.filtering || pageScope.scoped ? sorted : accounts;
+  // Filtered from the side nav: the pairs the picked accounts are in.
+  const pairCount = pageScope.scoped
+    ? (me?.luckyPairs ?? []).filter((p) => p.accountIds.some((id) => scopedIds.has(id))).length
+    : lucky.size;
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
@@ -155,6 +179,8 @@ export function LuckyChart() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the chart…
         </div>
+      ) : me && pageScope.missing ? (
+        pageScope.bar
       ) : me && sorted.length < 2 ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add at least two accounts</p>
@@ -168,14 +194,17 @@ export function LuckyChart() {
         </div>
       ) : me ? (
         <>
+          {pageScope.bar}
           {search.box}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <SortBy {...sortBy} />
-            {bulk.toggle}
-          </div>
+          {!pageScope.single && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <SortBy {...sortBy} />
+              {!pageScope.scoped && bulk.toggle}
+            </div>
+          )}
           <p className="text-sm" role="status">
-            <span className="font-semibold">{lucky.size}</span>{" "}
-            {lucky.size === 1 ? "lucky pair" : "lucky pairs"}
+            <span className="font-semibold">{pairCount}</span>{" "}
+            {pairCount === 1 ? "lucky pair" : "lucky pairs"}
           </p>
 
           {accounts.length === 0 && (
