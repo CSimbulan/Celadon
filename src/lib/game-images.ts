@@ -6,6 +6,7 @@
 // here exactly as uploaded. Species art in the Pokemon folder is uploaded (and kept, after
 // scripts/cloudinary-strip-suffixes.mts) with "Unique filename" off, so its file names match the
 // game data's own ("pm890.icon.png") and pokemonImage can build a URL straight from them.
+// Medal art in Pokemon-Go-Assets/medals is uploaded the same way, as "<name>-<rank>.png".
 
 import type { PokemonType } from "./pokemon-types";
 import type { Team } from "./teams";
@@ -155,3 +156,84 @@ export const TYPE_BACKGROUNDS: Record<PokemonType | "DEFAULT", string> = {
   FAIRY: "v1796116558/Pokemon-Go-Assets/type-backgrounds/fairy_jg6ffx.png",
   DEFAULT: "v1796116557/Pokemon-Go-Assets/type-backgrounds/default_kpfjkm.png",
 };
+
+/**
+ * Medal pictures, in the Cloudinary folder Pokemon-Go-Assets/medals (uploaded with "Unique
+ * filename" off), from the Pokémon GO wiki's Medal assets category: "<name>-<rank>.png", rank
+ * bronze, silver, gold, platinum, or none (the grey outline shown before bronze). Built-in medals
+ * only; a medal of the owner's own has no picture. Depot Agent is "rail-staff" (the game's own
+ * name for it).
+ */
+const MEDAL_IMAGE_NAMES: Record<string, string> = {
+  JOGGER: "jogger",
+  COLLECTOR: "collector",
+  SCIENTIST: "scientist",
+  BREEDER: "breeder",
+  BACKPACKER: "backpacker",
+  FISHER: "fisher",
+  YOUNGSTER: "youngster",
+  PIKACHU_FAN: "pikachu-fan",
+  BERRY_MASTER: "berry-master",
+  GYM_LEADER: "gym-leader",
+  GENTLEMAN: "gentleman",
+  PILOT: "pilot",
+  IDOL: "idol",
+  CAMERAMAN: "cameraman",
+  PURIFIER: "purifier",
+  SUCCESSOR: "successor",
+  UNOWN: "unown",
+  BATTLE_GIRL: "battle-girl",
+  ACE_TRAINER: "ace-trainer",
+  CHAMPION: "champion",
+  BATTLE_LEGEND: "battle-legend",
+  HERO: "hero",
+  ULTRA_HERO: "ultra-hero",
+  GREAT_LEAGUE: "great-league",
+  ULTRA_LEAGUE: "ultra-league",
+  MASTER_LEAGUE: "master-league",
+  KANTO: "kanto",
+  JOHTO: "johto",
+  HOENN: "hoenn",
+  SINNOH: "sinnoh",
+  UNOVA: "unova",
+  KALOS: "kalos",
+  ALOLA: "alola",
+  GALAR: "galar",
+  PALDEA: "paldea",
+  TYPE_NORMAL: "schoolkid",
+  TYPE_FIRE: "kindler",
+  TYPE_WATER: "swimmer",
+  TYPE_GRASS: "gardener",
+  TYPE_ELECTRIC: "rocker",
+  TYPE_ICE: "skier",
+  TYPE_FIGHTING: "black-belt",
+  TYPE_POISON: "punk-girl",
+  TYPE_GROUND: "ruin-maniac",
+  TYPE_FLYING: "bird-keeper",
+  TYPE_PSYCHIC: "psychic",
+  TYPE_BUG: "bug-catcher",
+  TYPE_ROCK: "hiker",
+  TYPE_GHOST: "hex-maniac",
+  TYPE_DRAGON: "dragon-tamer",
+  TYPE_DARK: "delinquent",
+  TYPE_STEEL: "rail-staff",
+  TYPE_FAIRY: "fairy-tale-girl",
+};
+
+/** Built-in medal keys with a picture (a unit test checks every built-in medal has one). */
+export const MEDAL_IMAGE_KEYS: ReadonlySet<string> = new Set(Object.keys(MEDAL_IMAGE_NAMES));
+
+/**
+ * A medal's picture for a tier (null: the no-rank outline), `size` CSS pixels wide, or null for a
+ * medal without one (the owner's own).
+ */
+export function medalImage(
+  key: string,
+  tier: "BRONZE" | "SILVER" | "GOLD" | "PLATINUM" | null,
+  size: number,
+): string | null {
+  const name = MEDAL_IMAGE_NAMES[key];
+  if (!name) return null;
+  const rank = tier ? tier.toLowerCase() : "none";
+  return gameImage(`Pokemon-Go-Assets/medals/${name}-${rank}.png`, { width: size });
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { medalImage } from "@/lib/game-images";
 import { nextTier, TIER_INFO, type MedalTier } from "@/lib/medals";
 import { formatNumber } from "./MedalDialog";
 
@@ -13,6 +15,46 @@ export function TierBadge({ tier }: { tier: MedalTier | null }) {
       style={{ background: info.background, color: info.text }}
     >
       {info.label}
+    </span>
+  );
+}
+
+/**
+ * A medal's picture for a tier (the grey outline for none), `size` pixels square, with the tier's
+ * name for screen readers (and in the text, so a cell still reads "Gold"). Falls back to the
+ * `TierBadge` for a medal of the owner's own (no picture) or a picture that doesn't load.
+ */
+export function MedalPicture({
+  medalKey,
+  tier,
+  size,
+  noFallback,
+}: {
+  medalKey: string;
+  tier: MedalTier | null;
+  size: number;
+  /** Show nothing (not the badge) without a picture: where the rank's name is already shown. */
+  noFallback?: boolean;
+}) {
+  // Remembered per picture, so moving to another tier tries its picture again.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const src = medalImage(medalKey, tier, size);
+  if (!src || failedSrc === src) return noFallback ? null : <TierBadge tier={tier} />;
+  const label = tier ? TIER_INFO[tier].label : "None";
+  return (
+    <span className="relative inline-flex shrink-0" title={label}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary sizes it (src/lib/game-images.ts) */}
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        className="object-contain"
+        style={{ width: size, height: size }}
+        onError={() => setFailedSrc(src)}
+      />
+      <span className="sr-only">{label}</span>
     </span>
   );
 }

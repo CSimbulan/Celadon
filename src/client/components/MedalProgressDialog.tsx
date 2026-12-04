@@ -13,7 +13,7 @@ import {
   type MedalTier,
 } from "@/lib/medals";
 import { Dialog } from "./Dialog";
-import { NextTierBar, nextTierText } from "./MedalBadges";
+import { MedalPicture, NextTierBar, nextTierText } from "./MedalBadges";
 import { formatNumber } from "./MedalDialog";
 import { TextField } from "./TextField";
 import { button, CeladonGradient } from "./ui";
@@ -118,6 +118,14 @@ function ProgressEditor({
             : "hover:opacity-90")
         }
       >
+        <span aria-hidden className="empty:hidden mb-1">
+          <MedalPicture
+            medalKey={medal.id}
+            tier={rank === "NONE" ? null : rank}
+            size={36}
+            noFallback
+          />
+        </span>
         <span className="max-w-full truncate">{label}</span>
         <span className="text-[11px] font-normal tabular-nums">{compact.format(target)}</span>
         {info && <CeladonGradient className="absolute inset-x-0 bottom-0 h-1" />}

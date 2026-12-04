@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio } from "./contrast";
+import { MEDAL_IMAGE_KEYS, medalImage } from "./game-images";
 import {
   BUILT_IN_MEDALS,
   customMedalSchema,
@@ -36,6 +37,16 @@ describe("medals", () => {
     expect(nextTier(targets, 5)).toEqual({ tier: "BRONZE", target: 10, fraction: 0.5 });
     expect(nextTier(targets, 550)).toEqual({ tier: "GOLD", target: 1000, fraction: 0.5 });
     expect(nextTier(targets, 20000)).toBeNull();
+  });
+
+  it("has a picture for every built-in medal, and none for one's own", () => {
+    for (const m of BUILT_IN_MEDALS) expect(MEDAL_IMAGE_KEYS.has(m.key), m.key).toBe(true);
+    expect(MEDAL_IMAGE_KEYS.size).toBe(BUILT_IN_MEDALS.length);
+    expect(medalImage("TYPE_STEEL", "GOLD", 40)).toMatch(
+      /\/Pokemon-Go-Assets\/medals\/rail-staff-gold\.png$/,
+    );
+    expect(medalImage("JOGGER", null, 40)).toMatch(/\/jogger-none\.png$/);
+    expect(medalImage("custom-123", "GOLD", 40)).toBeNull();
   });
 
   it("takes an entry's tier from its count, else the tier picked", () => {

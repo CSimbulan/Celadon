@@ -355,6 +355,13 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   clears the tier, and neither deletes the entry. Cells with no count show only the badge.
 - Not Platinum Yet hides medals every shown account has finished; the chip search picks
   accounts (account chips) and medals (medal and text chips).
+- Pictures: built-in medals show the game's medal art for their rank (`MedalPicture` in
+  `MedalBadges.tsx`, URL from `medalImage` in `src/lib/game-images.ts`) in cells and on the
+  dialog's rank buttons. Files are in Cloudinary's `Pokemon-Go-Assets/medals` as
+  `<name>-<bronze|silver|gold|platinum|none>.png` (from the Fandom wiki's Medal assets; its
+  "shadow" files are `none`), uploaded with "Unique filename" off. `MEDAL_IMAGE_NAMES` maps each
+  key to its name (Depot Agent is `rail-staff`, the game's own name). A medal with no picture (one's
+  own) or a picture that fails to load shows the text badge in cells and nothing on the buttons.
 
 ## Pokémon data
 

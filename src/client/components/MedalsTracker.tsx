@@ -16,7 +16,7 @@ import {
 import { MedalsQuery, SetMedalProgressMutation } from "../operations";
 import { useAccountsOnlySearch, type SearchItem } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
-import { NextTierBar, TierBadge } from "./MedalBadges";
+import { MedalPicture, NextTierBar } from "./MedalBadges";
 import { formatNumber, MedalDialog } from "./MedalDialog";
 import { MedalProgressDialog } from "./MedalProgressDialog";
 import { NotesDialog } from "./Notes";
@@ -49,6 +49,9 @@ const PLATINUM_DETAILS = ["off", "on"] as const;
 
 /** Every medal column's width in rem, by view; longer names are cut short (full name on hover). */
 const MEDAL_COLUMN_REM: Record<View, number> = { compact: 5.5, detailed: 6.5 };
+
+/** The medal picture's size in each view's cells, in pixels. */
+const MEDAL_PICTURE_PX: Record<View, number> = { compact: 40, detailed: 36 };
 
 /** The category header row's height; the medal names' row is pinned just under it. */
 const CATEGORY_ROW = "h-7";
@@ -218,10 +221,10 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
         }
       >
         {badgeOnly ? (
-          <TierBadge tier={tier} />
+          <MedalPicture medalKey={medal.id} tier={tier} size={MEDAL_PICTURE_PX[view]} />
         ) : (
           <>
-            <TierBadge tier={tier} />
+            <MedalPicture medalKey={medal.id} tier={tier} size={MEDAL_PICTURE_PX[view]} />
             <span className="truncate text-xs tabular-nums">{formatNumber(progress)}</span>
             <NextTierBar targets={medal.targets} progress={progress} size="small" />
           </>
