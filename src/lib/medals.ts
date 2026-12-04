@@ -3,8 +3,8 @@
 // their own (stored per user, see MedalDefinition); progress is a number per account and medal,
 // and the tier and the bar to the next tier are worked out from it.
 //
-// The targets are from the game as of late 2026. Some (marked "check") are less certain; the
-// owner can fix any of them in the app.
+// The targets match the Pokémon GO Fandom wiki's Medals page (checked December 2026); the owner
+// can fix any of them in the app.
 
 import { z } from "zod";
 import { POKEMON_TYPES, type PokemonType } from "./pokemon-types";
@@ -48,29 +48,47 @@ const ACTIVITY: Row[] = [
   ["JOGGER", "Jogger", "Kilometers walked", [10, 100, 1000, 10000]],
   ["COLLECTOR", "Collector", "Pokémon caught", [30, 500, 2000, 50000]],
   ["SCIENTIST", "Scientist", "Pokémon evolved", [3, 20, 200, 2000]],
-  ["BREEDER", "Breeder", "Eggs hatched", [10, 100, 1000, 2500]],
+  ["BREEDER", "Breeder", "Eggs hatched", [10, 100, 500, 2500]],
   ["BACKPACKER", "Backpacker", "PokéStops visited", [100, 1000, 2000, 50000]],
+  ["SIGHTSEER", "Sightseer", "Unique PokéStops visited", [10, 100, 1000, 2000]],
   ["FISHER", "Fisher", "Big Magikarp caught", [3, 50, 300, 1000]],
   ["YOUNGSTER", "Youngster", "Tiny Rattata caught", [3, 50, 300, 1000]],
   ["PIKACHU_FAN", "Pikachu Fan", "Pikachu caught", [3, 50, 300, 1000]],
+  ["TINY_COLLECTOR", "Tiny Pokémon Collector", "XXS Pokémon caught", [5, 25, 100, 500]],
+  ["JUMBO_COLLECTOR", "Jumbo Pokémon Collector", "XXL Pokémon caught", [5, 25, 100, 500]],
+  ["VIVILLON_COLLECTOR", "Vivillon Collector", "Vivillon patterns caught", [1, 5, 10, 18]],
+  ["POKEMON_RANGER", "Pokémon Ranger", "Field Research tasks completed", [10, 100, 1000, 2500]],
   ["BERRY_MASTER", "Berry Master", "Berries fed to Pokémon at Gyms", [10, 100, 1000, 15000]],
   ["GYM_LEADER", "Gym Leader", "Hours Pokémon defended Gyms", [10, 100, 1000, 15000]],
   ["GENTLEMAN", "Gentleman", "Pokémon traded", [10, 100, 1000, 2500]],
   ["PILOT", "Pilot", "Total distance of trades (km)", [1000, 100000, 1000000, 10000000]],
   ["IDOL", "Idol", "Best Friends", [1, 2, 3, 20]],
+  ["BEST_BUDDY", "Best Buddy", "Best Buddy Pokémon", [1, 10, 100, 200]],
+  ["FRIEND_FINDER", "Friend Finder", "Trainers referred", [1, 10, 20, 50]],
+  ["LIFE_OF_THE_PARTY", "Life of the Party", "Party Challenges completed", [10, 50, 100, 200]],
   ["CAMERAMAN", "Cameraman", "Surprise encounters in snapshots", [10, 50, 200, 400]],
   ["PURIFIER", "Purifier", "Shadow Pokémon purified", [5, 50, 500, 1000]],
-  ["SUCCESSOR", "Successor", "Mega Evolutions (check)", [1, 50, 500, 1000]],
+  ["SUCCESSOR", "Successor", "Mega Evolutions", [1, 50, 500, 1000]],
+  ["MEGA_EVOLUTION_GURU", "Mega Evolution Guru", "Unique Pokémon Mega Evolved", [1, 24, 36, 46]],
   ["UNOWN", "Unown", "Unown forms caught", [3, 10, 26, 28]],
+  ["PICNICKER", "Picnicker", "Pokémon caught by others at your Lures", [5, 25, 500, 2500]],
+  ["EXPERT_NAVIGATOR", "Expert Navigator", "Routes completed", [10, 50, 200, 600]],
+  ["TRIATHLETE", "Triathlete", "7-day streaks completed", [1, 10, 50, 100]],
+  ["SHOWCASE_STAR", "Showcase Star", "PokéStop Showcases won", [1, 10, 50, 100]],
+  ["WAYFARER", "Wayfarer", "Wayfarer agreements", [50, 500, 1000, 1500]],
+  ["COMMUNITY_MEMBER", "Community Member", "Campfire event check-ins", [1, 20, 50, 100]],
 ];
 
 const BATTLE: Row[] = [
   ["BATTLE_GIRL", "Battle Girl", "Gym battles won", [10, 100, 1000, 4000]],
-  ["ACE_TRAINER", "Ace Trainer", "Times trained", [10, 100, 1000, 2000]],
-  ["CHAMPION", "Champion", "Raids won", [10, 100, 1000, 2000]],
+  ["ACE_TRAINER", "Ace Trainer", "Team Leader battles won", [10, 100, 1000, 2000]],
+  ["CHAMPION", "Champion", "Non-legendary raids won", [10, 100, 1000, 2000]],
+  ["RISING_STAR", "Rising Star", "Unique raid bosses defeated", [2, 10, 50, 150]],
+  ["RISING_STAR_DUO", "Rising Star Duo", "Raids won with a friend", [10, 100, 1000, 2000]],
+  ["RAID_EXPERT", "Raid Expert", "Raid achievements earned", [1, 50, 200, 500]],
   ["BATTLE_LEGEND", "Battle Legend", "Legendary raids won", [10, 100, 1000, 2000]],
   ["HERO", "Hero", "Team GO Rocket Grunts defeated", [10, 100, 1000, 2000]],
-  ["ULTRA_HERO", "Ultra Hero", "Times Giovanni defeated (check)", [1, 5, 20, 50]],
+  ["ULTRA_HERO", "Ultra Hero", "Times Giovanni defeated", [1, 5, 20, 50]],
   ["GREAT_LEAGUE", "Great League Veteran", "Great League battles won", [5, 50, 200, 1000]],
   ["ULTRA_LEAGUE", "Ultra League Veteran", "Ultra League battles won", [5, 50, 200, 1000]],
   ["MASTER_LEAGUE", "Master League Veteran", "Master League battles won", [5, 50, 200, 1000]],
@@ -83,9 +101,10 @@ const POKEDEX: Row[] = [
   ["SINNOH", "Sinnoh", "Sinnoh Pokémon registered", [5, 30, 80, 107]],
   ["UNOVA", "Unova", "Unova Pokémon registered", [5, 50, 100, 156]],
   ["KALOS", "Kalos", "Kalos Pokémon registered", [5, 25, 50, 72]],
-  ["ALOLA", "Alola", "Alola Pokémon registered (check)", [5, 20, 50, 86]],
-  ["GALAR", "Galar", "Galar Pokémon registered (check)", [5, 25, 50, 89]],
-  ["PALDEA", "Paldea", "Paldea Pokémon registered (check)", [5, 30, 60, 120]],
+  ["ALOLA", "Alola", "Alola Pokémon registered", [5, 25, 50, 86]],
+  ["GALAR", "Galar", "Galar Pokémon registered", [5, 25, 50, 89]],
+  ["HISUI", "Hisui", "Hisui Pokémon registered", [1, 3, 5, 7]],
+  ["PALDEA", "Paldea", "Paldea Pokémon registered", [5, 30, 80, 103]],
 ];
 
 /** The type medals' names, as the game calls them. */

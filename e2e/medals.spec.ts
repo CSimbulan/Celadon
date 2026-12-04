@@ -21,7 +21,8 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   expect(res.ok()).toBe(true);
   await page.reload();
 
-  const cell = (medal: string) => page.getByRole("button", { name: `${medal} for Ash` });
+  const cell = (medal: string) =>
+    page.getByRole("button", { name: `${medal} for Ash`, exact: true });
   const dialog = (medal: string) => page.getByRole("dialog", { name: `${medal} · Ash` });
 
   // Type a count: commas are fine; the rank and the bar to the next tier follow as you type.
@@ -46,6 +47,15 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   await expect(cell("Jogger")).toContainText("Gold");
   await expect(cell("Jogger")).not.toContainText("1,234");
   await page.getByRole("button", { name: "Detailed" }).click();
+
+  // Show Rank As: Text swaps the medal pictures for the colored rank chips (saved per device).
+  const rankAs = page.getByLabel("Show Rank As");
+  await expect(rankAs).toHaveValue("image");
+  await expect(cell("Jogger").locator("img")).toHaveCount(1);
+  await rankAs.selectOption("Text");
+  await expect(cell("Jogger").locator("img")).toHaveCount(0);
+  await expect(cell("Jogger")).toContainText("Gold");
+  await rankAs.selectOption("Image");
 
   // A rank button picks the rank and leaves the count empty; leaving with a change asks first.
   await cell("Jogger").click();

@@ -360,8 +360,11 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   dialog's rank buttons. Files are in Cloudinary's `Pokemon-Go-Assets/medals` as
   `<name>-<bronze|silver|gold|platinum|none>.png` (from the Fandom wiki's Medal assets; its
   "shadow" files are `none`), uploaded with "Unique filename" off. `MEDAL_IMAGE_NAMES` maps each
-  key to its name (Depot Agent is `rail-staff`, the game's own name). A medal with no picture (one's
+  key to its name (Depot Agent is `rail-staff`, the game's own name; Tiny/Jumbo Pokémon Collector
+  are `small`/`large`, Pokémon Ranger `researcher`, Showcase Star `contest`). A medal with no picture (one's
   own) or a picture that fails to load shows the text badge in cells and nothing on the buttons.
+  Show Rank As (Image, the default, or Text; localStorage `celadon.medalsRankStyle`) switches the
+  cells and the dialog's buttons to the colored text chips instead.
 
 ## Pokémon data
 
@@ -395,7 +398,9 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   URL or the image fails to load (most Pokémon aren't uploaded, so this is the common case).
 - `PokemonPicker` is the shared search box; `/dev/pokemon` tries it (development only, 404 in
   production).
-- Medals come from a curated list in `src/lib/medals.ts`, since the API doesn't serve them.
+- Medals come from a curated list in `src/lib/medals.ts`, since the API doesn't serve them. Targets
+  are from the Fandom wiki's Medals page. Unreleased medals that only exist in the game code
+  (Scanner, Defense Battles Won, Route, Route Maker) are left out, though their pictures are uploaded.
 - Special backgrounds: `src/lib/location-cards.ts` lists every location card ("lc_…") and
   special background ("sb_…") uploaded to Cloudinary's `Pokemon-Go-Assets/location-cards`, and
   `locationCardLabel` turns a file name into a display name (add odd words to `WORDS`). The game

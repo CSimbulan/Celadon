@@ -1407,18 +1407,18 @@ describe("medals", () => {
     expect(data.saveMedal.medals.find((m: Data) => m.id === "ALOLA")).toMatchObject({
       name: "Alola",
       targets: [5, 20, 50, 88],
-      defaultTargets: [5, 20, 50, 86],
+      defaultTargets: [5, 25, 50, 86],
     });
     // Only Ann's.
     expect((await medals(bob)).find((m: Data) => m.id === "ALOLA").targets).toEqual([
-      5, 20, 50, 86,
+      5, 25, 50, 86,
     ]);
     expect(await errorCode(ann, SAVE, { key: "ALOLA", input: { targets: [5, 20, 20, 88] } })).toBe(
       "BAD_USER_INPUT",
     );
 
     // Saving the built-in targets again, or deleting, puts them back.
-    await run(ann, SAVE, { key: "ALOLA", input: { targets: [5, 20, 50, 86] } });
+    await run(ann, SAVE, { key: "ALOLA", input: { targets: [5, 25, 50, 86] } });
     expect(await MedalDefinitionModel.countDocuments()).toBe(0);
     await run(ann, SAVE, { key: "ALOLA", input: { targets: [5, 20, 50, 88] } });
     data = await run(ann, DELETE, { key: "ALOLA" });

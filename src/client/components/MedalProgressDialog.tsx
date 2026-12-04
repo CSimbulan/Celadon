@@ -41,10 +41,13 @@ const normalize = ({ progress, tier }: MedalEntry): MedalEntry =>
  */
 export function MedalProgressDialog({
   target,
+  pictures = true,
   onClose,
   onSave,
 }: {
   target: ProgressTarget | null;
+  /** Show each rank's medal picture on its button (Show Rank As: Image). */
+  pictures?: boolean;
   onClose: () => void;
   onSave: (entry: MedalEntry) => void;
 }) {
@@ -53,6 +56,7 @@ export function MedalProgressDialog({
     <ProgressEditor
       key={`${target.account.id}:${target.medal.id}`}
       target={target}
+      pictures={pictures}
       onClose={onClose}
       onSave={onSave}
     />
@@ -61,10 +65,12 @@ export function MedalProgressDialog({
 
 function ProgressEditor({
   target: { account, medal, entry },
+  pictures,
   onClose,
   onSave,
 }: {
   target: ProgressTarget;
+  pictures: boolean;
   onClose: () => void;
   onSave: (entry: MedalEntry) => void;
 }) {
@@ -118,14 +124,16 @@ function ProgressEditor({
             : "hover:opacity-90")
         }
       >
-        <span aria-hidden className="empty:hidden mb-1">
-          <MedalPicture
-            medalKey={medal.id}
-            tier={rank === "NONE" ? null : rank}
-            size={36}
-            noFallback
-          />
-        </span>
+        {pictures && (
+          <span aria-hidden className="empty:hidden mb-1">
+            <MedalPicture
+              medalKey={medal.id}
+              tier={rank === "NONE" ? null : rank}
+              size={36}
+              noFallback
+            />
+          </span>
+        )}
         <span className="max-w-full truncate">{label}</span>
         <span className="text-[11px] font-normal tabular-nums">{compact.format(target)}</span>
         {info && <CeladonGradient className="absolute inset-x-0 bottom-0 h-1" />}

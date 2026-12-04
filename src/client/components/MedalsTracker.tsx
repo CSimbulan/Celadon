@@ -16,7 +16,7 @@ import {
 import { MedalsQuery, SetMedalProgressMutation } from "../operations";
 import { useAccountsOnlySearch, type SearchItem } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
-import { MedalPicture, NextTierBar } from "./MedalBadges";
+import { MedalPicture, NextTierBar, TierBadge } from "./MedalBadges";
 import { formatNumber, MedalDialog } from "./MedalDialog";
 import { MedalProgressDialog } from "./MedalProgressDialog";
 import { NotesDialog } from "./Notes";
@@ -46,6 +46,11 @@ const VIEW_LABELS: Record<View, string> = { compact: "Compact", detailed: "Detai
 
 /** Detailed view's Show Platinum details switch, per device (off: platinum cells show the badge only). */
 const PLATINUM_DETAILS = ["off", "on"] as const;
+
+/** Show Rank As, per device: the game's medal picture, or the tier's name on its colored chip. */
+const RANK_STYLES = ["image", "text"] as const;
+type RankStyle = (typeof RANK_STYLES)[number];
+const RANK_STYLE_LABELS: Record<RankStyle, string> = { image: "Image", text: "Text" };
 
 /** Every medal column's width in rem, by view; longer names are cut short (full name on hover). */
 const MEDAL_COLUMN_REM: Record<View, number> = { compact: 5.5, detailed: 6.5 };
@@ -93,6 +98,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     PLATINUM_DETAILS,
     "off",
   );
+  const [rankStyle, setRankStyle] = useSavedView("celadon.medalsRankStyle", RANK_STYLES, "image");
   const boxRef = useRef<HTMLDivElement>(null);
 
   const me = data?.me;
@@ -208,6 +214,12 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     // medals in Detailed unless their details are asked for.
     const badgeOnly =
       view === "compact" || progress == null || (platinumDetails === "off" && tier === "PLATINUM");
+    const rank =
+      rankStyle === "image" ? (
+        <MedalPicture medalKey={medal.id} tier={tier} size={MEDAL_PICTURE_PX[view]} />
+      ) : (
+        <TierBadge tier={tier} />
+      );
     return (
       <button
         type="button"
@@ -221,10 +233,10 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
         }
       >
         {badgeOnly ? (
-          <MedalPicture medalKey={medal.id} tier={tier} size={MEDAL_PICTURE_PX[view]} />
+          rank
         ) : (
           <>
-            <MedalPicture medalKey={medal.id} tier={tier} size={MEDAL_PICTURE_PX[view]} />
+            {rank}
             <span className="truncate text-xs tabular-nums">{formatNumber(progress)}</span>
             <NextTierBar targets={medal.targets} progress={progress} size="small" />
           </>
@@ -314,6 +326,20 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                 Show Platinum details
               </label>
             )}
+            <label className="flex items-center gap-2 text-sm font-medium">
+              Show Rank As
+              <select
+                value={rankStyle}
+                onChange={(e) => setRankStyle(e.target.value as RankStyle)}
+                className="border-border bg-field text-foreground rounded-full border px-3 py-1.5 font-normal"
+              >
+                {RANK_STYLES.map((s) => (
+                  <option key={s} value={s}>
+                    {RANK_STYLE_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
             {!pageScope.single && <SortBy {...sortBy} />}
             {!pageScope.scoped && bulk.toggle}
           </div>
@@ -437,6 +463,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
               }
             : null
         }
+        pictures={rankStyle === "image"}
         onClose={() => setCell(null)}
         onSave={(entry) => cellAccount && cellMedal && save(cellAccount, cellMedal, entry)}
       />
