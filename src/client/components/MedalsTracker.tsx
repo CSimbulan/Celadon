@@ -308,8 +308,8 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
           {/* Wider screens: medals against accounts. */}
           {groups.length > 0 && (
             // Scrolls inside itself so the account names stay in view.
-            <div className="border-border bg-surface hidden max-h-[calc(100dvh-14rem)] min-h-80 overflow-auto rounded-xl border md:block">
-              <table className="w-full border-collapse text-sm">
+            <div className="border-border bg-surface hidden max-h-[calc(100dvh-14rem)] min-h-80 w-fit max-w-full overflow-auto rounded-xl border md:block">
+              <table className="border-collapse text-sm">
                 <thead>
                   <tr>
                     <th

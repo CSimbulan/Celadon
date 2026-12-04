@@ -167,9 +167,9 @@ export function AccountsTable({
 
       {problem && <Alert tone="error">{problem}</Alert>}
 
-      <div className="border-border bg-surface overflow-x-auto rounded-xl border">
+      <div className="border-border bg-surface w-fit max-w-full overflow-x-auto rounded-xl border">
         <TableDragContext drag={drag}>
-          <table className="w-full border-collapse text-sm">
+          <table className="border-collapse text-sm">
             <thead>
               <tr className="border-border text-muted border-b text-left text-xs">
                 <th className="w-8" aria-label="Reorder" />

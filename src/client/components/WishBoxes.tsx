@@ -47,10 +47,13 @@ export function BoxSample({ state }: { state: WishState }) {
 export function WishBox({
   state,
   label,
+  small = false,
   onClick,
 }: {
   state: WishState;
   label: string;
+  /** 28px instead of 32px (three fit across a Lucky page tile). */
+  small?: boolean;
   onClick: () => void;
 }) {
   const text = `${label}: ${WISH_LABELS[state]}`;
@@ -60,7 +63,7 @@ export function WishBox({
       aria-label={text}
       title={text}
       onClick={onClick}
-      className={`grid size-8 shrink-0 place-items-center rounded-md transition-colors ${BOX_CLASS[state]}`}
+      className={`grid shrink-0 place-items-center rounded-md transition-colors ${small ? "size-7" : "size-8"} ${BOX_CLASS[state]}`}
     >
       <BoxIcon state={state} />
     </button>
@@ -110,7 +113,7 @@ export function useWishBoxes(onProblem: (message: string | null) => void) {
     );
   }
 
-  return (account: WishAccount, column: WishlistColumn) => {
+  return (account: WishAccount, column: WishlistColumn, { small = false } = {}) => {
     const slots = slotsFor(account, column);
     const name = columnName(column);
     return slots.map((state, i) => (
@@ -122,6 +125,7 @@ export function useWishBoxes(onProblem: (message: string | null) => void) {
             ? `${name} ${i + 1} of ${slots.length} for ${account.name}`
             : `${name} for ${account.name}`
         }
+        small={small}
         onClick={() => click(account, column, i)}
       />
     ));

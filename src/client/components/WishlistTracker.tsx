@@ -224,7 +224,7 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
               Nothing matches. Try another search or filter.
             </p>
           ) : view === "list" ? (
-            <div className="border-border bg-surface max-w-full overflow-x-auto rounded-xl border">
+            <div className="border-border bg-surface w-fit max-w-full overflow-x-auto rounded-xl border">
               <TableDragContext drag={drag}>
                 <table className="border-collapse text-sm">
                   <thead>
@@ -233,21 +233,22 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
                         <span className="sr-only">Account</span>
                       </th>
                       {shownColumns.map((c) => (
-                        <th key={c.id} scope="col" className="px-2 py-2 align-bottom">
+                        <th
+                          key={c.id}
+                          scope="col"
+                          className="border-border border-l px-2 py-2 align-bottom"
+                        >
                           <span className="flex flex-col items-center gap-0.5">
                             {avatar(c, 36)}
                             <span className="max-w-28 text-center text-xs leading-tight font-semibold">
                               {columnName(c)}
                             </span>
-                            {c.count > 1 && (
-                              <span className="text-muted text-xs tabular-nums">×{c.count}</span>
-                            )}
                           </span>
                         </th>
                       ))}
                       <th
                         scope="col"
-                        className="text-muted px-3 py-2 text-left align-bottom text-xs font-semibold"
+                        className="text-muted border-border border-l px-3 py-2 text-left align-bottom text-xs font-semibold"
                       >
                         Needed
                       </th>
@@ -274,11 +275,13 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
                           </span>
                         </th>
                         {shownColumns.map((c) => (
-                          <td key={c.id} className="px-2 py-1.5">
+                          <td key={c.id} className="border-border border-l px-2 py-1.5">
                             <span className="flex justify-center gap-1">{boxes(account, c)}</span>
                           </td>
                         ))}
-                        <td className="px-3 font-semibold tabular-nums">{neededShown(account)}</td>
+                        <td className="border-border border-l px-3 font-semibold tabular-nums">
+                          {neededShown(account)}
+                        </td>
                       </tr>
                     )}
                   />

@@ -330,7 +330,9 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   "Pokemon" folder keeps those exact file names (uploaded, or kept, with "Unique filename" off);
   if Cloudinary ever adds its random suffix to one, run `npm run images:fix-names` (dry run first,
   then `-- --apply`; `scripts/cloudinary-strip-suffixes.mts`, needs `CLOUDINARY_API_KEY`/`SECRET`
-  in `.env.local`) to strip it. Either field is null only when the game data has no file name;
+  in `.env.local`) to strip it. Regular Kyurem and Genesect are uploaded as
+  `pm646.fNORMAL.icon.png` / `pm649.fNORMAL…` while the game data says `pm646.icon.png`;
+  `UPLOADED_AS` in `game-images.ts` maps them (add any other such file there). Either field is null only when the game data has no file name;
   `PokemonAvatar` (`src/client/components/PokemonBadges.tsx`) shows the dex number if there's no
   URL or the image fails to load (most Pokémon aren't uploaded, so this is the common case).
 - `PokemonPicker` is the shared search box; `/dev/pokemon` tries it (development only, 404 in

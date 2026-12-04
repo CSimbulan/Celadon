@@ -249,7 +249,7 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
           {/* Wider screens: accounts against letters. */}
           <div
             className={
-              "border-border bg-surface hidden overflow-x-auto rounded-xl border " +
+              "border-border bg-surface hidden w-fit max-w-full overflow-x-auto rounded-xl border " +
               (accounts.length ? "md:block" : "")
             }
           >

@@ -56,8 +56,21 @@ export function gameImage(
  * square). For avatars and the search picker.
  */
 export function pokemonImage(fileName: string): string {
-  return `${BASE}e_trim/c_fit,w_96,h_96,f_auto,q_auto/Pokemon/${fileName}`;
+  const stored = UPLOADED_AS[fileName] ?? fileName;
+  return `${BASE}e_trim/c_fit,w_96,h_96,f_auto,q_auto/Pokemon/${stored}`;
 }
+
+/**
+ * Icons uploaded under another name than the game data gives: the regular forms of Kyurem and
+ * Genesect are "pm646.icon.png" in the game data but "pm646.fNORMAL.icon.png" in the folder
+ * (checked against the whole folder, December 2026).
+ */
+const UPLOADED_AS: Record<string, string> = {
+  "pm646.icon.png": "pm646.fNORMAL.icon.png",
+  "pm646.s.icon.png": "pm646.fNORMAL.s.icon.png",
+  "pm649.icon.png": "pm649.fNORMAL.icon.png",
+  "pm649.s.icon.png": "pm649.fNORMAL.s.icon.png",
+};
 
 /** Team emblems (418×445). */
 export const TEAM_EMBLEMS: Record<Team, string> = {

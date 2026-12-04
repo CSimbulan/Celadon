@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { ArrowLeft, StickyNote, X } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { LuckyAccountQuery as LuckyAccountData } from "@/gql/graphql";
 import { stillNeeded, WISHLIST_FLAGS, WISH_LABELS, WISH_STATES } from "@/lib/wishlist";
 import { LuckyAccountQuery, SetLuckyMutation } from "../operations";
@@ -29,6 +29,66 @@ type View = (typeof VIEWS)[number];
 const VIEW_LABELS: Record<View, string> = { list: "List", cards: "Cards" };
 
 const NONE: never[] = [];
+
+/** A Pokémon tile's width (rem), and the least space between tiles (rem). */
+const TILE_REM = 6.75;
+const MIN_GAP_REM = 0.375;
+
+/**
+ * The Pokémon tiles: as many columns as fit, with the row's spare room shared evenly between and
+ * around them, and the same space between rows and above and below them. The space depends on
+ * the width, so it's measured (until then, a plain grid with the least space).
+ */
+function TileGrid({
+  label,
+  className = "",
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [layout, setLayout] = useState<{ columns: number; gap: number } | null>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const measure = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const tile = TILE_REM * rem;
+      const minGap = MIN_GAP_REM * rem;
+      const width = node.clientWidth;
+      // n tiles and n + 1 gaps (one at each side) fill the width: width = n·tile + (n + 1)·gap.
+      const columns = Math.max(1, Math.floor((width - minGap) / (tile + minGap)));
+      const gap = Math.max(minGap, (width - columns * tile) / (columns + 1));
+      setLayout((old) =>
+        old && old.columns === columns && Math.abs(old.gap - gap) < 0.5 ? old : { columns, gap },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <ul
+      ref={ref}
+      aria-label={label}
+      className={`grid grid-cols-[repeat(auto-fill,6.75rem)] gap-1.5 p-1.5 ${className}`}
+      style={
+        layout
+          ? {
+              gridTemplateColumns: `repeat(${layout.columns}, ${TILE_REM}rem)`,
+              gap: layout.gap,
+              padding: layout.gap,
+            }
+          : undefined
+      }
+    >
+      {children}
+    </ul>
+  );
+}
 
 /** The key of a pair, the same whichever way round: "<id>:<id>" sorted, as the server stores it. */
 const pairKey = (a: string, b: string) => [a, b].sort().join(":");
@@ -141,21 +201,24 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
         <PokemonAvatar pokemon={c.pokemon.pokemon} size={48} shiny={c.pokemon.shiny} />
       )}
       <span className="w-full truncate text-xs leading-tight font-semibold">{columnName(c)}</span>
-      <span className="flex flex-wrap justify-center gap-1">{boxes(a, c)}</span>
+      {/* Exactly three 28px boxes across (3 × 28px + 2 × 4px gaps), then the next row. */}
+      <span className="flex w-[5.75rem] flex-wrap justify-center gap-1">
+        {boxes(a, c, { small: true })}
+      </span>
     </li>
   );
 
   /** What an account still needs, as tiles, or a line saying there's nothing. */
-  const wishlist = (a: Account, className: string) => {
+  const wishlist = (a: Account, className?: string) => {
     const needed = neededColumns(a);
     return needed.length === 0 ? (
       <p className="text-muted p-3 text-sm">
         {search.searchesPokemon ? "Nothing matches." : "Nothing needed."}
       </p>
     ) : (
-      <ul className={className} aria-label={`${a.name}'s Wishlist`}>
+      <TileGrid label={`${a.name}'s Wishlist`} className={className}>
         {needed.map((c) => tile(a, c))}
-      </ul>
+      </TileGrid>
     );
   };
 
@@ -262,7 +325,7 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
                     {neededCount(account)} needed
                   </span>
                 </div>
-                {wishlist(account, "flex min-w-0 flex-1 flex-wrap gap-1.5 p-2")}
+                {wishlist(account, "min-w-0 flex-1")}
               </section>
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -318,7 +381,7 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
                             )}
                           </div>
                         </div>
-                        {wishlist(friend, "flex min-w-0 flex-1 flex-wrap gap-1.5 p-2")}
+                        {wishlist(friend, "min-w-0 flex-1")}
                       </section>
                     </li>
                   )}
@@ -341,8 +404,10 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
                       sortable={sortable}
                       actions={friendActions(friend, headerButtonClass, true)}
                     >
-                      <div className="w-[22.25rem] max-w-[calc(100vw-2.5rem)]">
-                        {wishlist(friend, "flex flex-wrap gap-1.5")}
+                      {/* Over the card's own padding (p-1.5), so the space at the card's edges is
+                          the tiles' own, the same as between them. Still 22.25rem across. */}
+                      <div className="-m-1.5 w-[23rem] max-w-[calc(100vw-1.75rem)]">
+                        {wishlist(friend)}
                       </div>
                     </AccountCardShell>
                   )}

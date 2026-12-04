@@ -406,7 +406,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
               {/* Wider screens: every account against every other. */}
               <div
                 className={
-                  "border-border bg-surface hidden overflow-x-auto rounded-xl border " +
+                  "border-border bg-surface hidden w-fit max-w-full overflow-x-auto rounded-xl border " +
                   (accounts.length ? "md:block" : "")
                 }
               >

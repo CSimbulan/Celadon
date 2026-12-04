@@ -137,7 +137,7 @@ export function GroupedRows<A extends TableAccount>({
   colSpan: number;
   renderRow: (account: A, row: RowSortable) => ReactNode;
 }) {
-  return drag.runs.map((run) =>
+  return drag.runs.map((run, i) =>
     run.kind === "single" ? (
       <SingleBody
         key={run.id}
@@ -152,11 +152,22 @@ export function GroupedRows<A extends TableAccount>({
         info={drag.groups.get(run.groupId)!}
         colSpan={colSpan}
         disabled={drag.disabled}
+        last={i === drag.runs.length - 1}
         renderRow={renderRow}
       />
     ),
   );
 }
+
+/**
+ * A group's box drawn over its last rows, with rounded bottom corners, for a box at the bottom of
+ * the table: the table's rounded box would cut a plain tbody border's corners off. 11px is the
+ * inside radius of `rounded-xl` with its 1px border. Above the sticky name cells (z-[1]).
+ */
+const LAST_BOX =
+  "relative after:pointer-events-none after:absolute after:inset-0 after:z-[2] after:rounded-b-[11px] after:border-2 after:content-['']";
+const LAST_BOX_COLOR =
+  "after:border-[var(--group-color)] dark:after:border-[color-mix(in_oklab,var(--group-color),white_45%)]";
 
 const FADED = 0.35;
 
@@ -217,12 +228,15 @@ function GroupBody<A extends TableAccount>({
   info,
   colSpan,
   disabled,
+  last,
   renderRow,
 }: {
   run: GroupRun<A>;
   info: GroupInfo;
   colSpan: number;
   disabled: boolean;
+  /** The table's last row group: its box is drawn with rounded bottom corners. */
+  last: boolean;
   renderRow: (account: A, row: RowSortable) => ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useSortable({
@@ -236,7 +250,11 @@ function GroupBody<A extends TableAccount>({
       ref={setNodeRef}
       aria-label={`${group.name} group`}
       style={{ opacity: isDragging ? FADED : undefined, ...groupBorderVar(color) }}
-      className={`border-2 ${color ? GROUP_BORDER : "border-border"} ${tint}`}
+      className={
+        last
+          ? `${LAST_BOX} ${color ? LAST_BOX_COLOR : "after:border-border"} ${tint}`
+          : `border-2 ${color ? GROUP_BORDER : "border-border"} ${tint}`
+      }
     >
       <tr>
         <th scope="rowgroup" colSpan={colSpan} className="p-1 text-left font-normal">

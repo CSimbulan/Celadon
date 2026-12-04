@@ -46,4 +46,9 @@ describe("game images", () => {
       "https://res.cloudinary.com/dqhd5slcy/image/upload/e_trim/c_fit,w_96,h_96,f_auto,q_auto/Pokemon/pm890.icon.png",
     );
   });
+
+  it("uses the name an icon was uploaded under when it differs (regular Kyurem)", () => {
+    expect(pokemonImage("pm646.icon.png")).toMatch(/\/Pokemon\/pm646\.fNORMAL\.icon\.png$/);
+    expect(pokemonImage("pm649.s.icon.png")).toMatch(/\/Pokemon\/pm649\.fNORMAL\.s\.icon\.png$/);
+  });
 });
