@@ -5,14 +5,16 @@ import { Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { FLAG_LABELS, TRADE_FLAGS } from "@/lib/owned-pokemon";
+import { matchesChips, type SearchChip } from "@/lib/search-chips";
+import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { DATA_FILTER_LABELS, DATA_FILTERS, type DataFilter, type TradeFilter } from "@/lib/trade";
 import { AddTradeFodderMutation, DeleteTradeFodderMutation, TradeFodderQuery } from "../operations";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
+import { ChipSearch } from "./ChipSearch";
 import {
   GroupedAccountList,
   GroupFilterBar,
   isGroupFilterOn,
-  nameWithGroup,
   NO_GROUP_FILTER,
   passesGroupFilter,
   useGroupInfo,
@@ -28,7 +30,18 @@ import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/** The teams the search offers (not No Team). */
+const TEAM_CHIPS: SearchChip[] = TEAMS.filter((t) => t !== "NONE").map((t) => ({
+  kind: "team",
+  id: t,
+  label: TEAM_INFO[t].label,
+}));
+
+/** The tags the search offers: the Outbox's own, then flags from the data. */
+const TAG_CHIPS: SearchChip[] = [
+  ...TRADE_FLAGS.map((f) => ({ kind: "tag" as const, id: f, label: FLAG_LABELS[f] })),
+  ...DATA_FILTERS.map((f) => ({ kind: "tag" as const, id: f, label: DATA_FILTER_LABELS[f] })),
+];
 
 function matchesFilter(entry: OutboxEntry, filter: TradeFilter): boolean {
   if (!filter) return true;
@@ -60,7 +73,7 @@ const NONE: never[] = [];
 /**
  * The Outbox: the Pokémon each account will send to the main account (stored as Trade Fodder).
  * Shown as a row per account (its Pokémon side by side) or as account cards; both drag to
- * reorder. Search, an account filter and a tag filter narrow both; + on an account adds to it, and
+ * reorder. One search box (account, tag and text chips, any of which can match) narrows both; + on an account adds to it, and
  * X on a Pokémon removes it, with Undo (which adds it back, same id, so its notes return too).
  */
 export function Outbox() {
@@ -72,9 +85,8 @@ export function Outbox() {
   const [removed, setRemoved] = useState<{ entry: OutboxEntry; accountName: string } | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [accountFilter, setAccountFilter] = useState("");
-  const [tagFilter, setTagFilter] = useState<TradeFilter>(null);
+  const [query, setQuery] = useState("");
+  const [pickedChips, setChips] = useState<SearchChip[]>([]);
   const [groupFilter, setGroupFilter] = useState(NO_GROUP_FILTER);
   const [view, setView] = useSavedView("celadon.outboxView", VIEWS, "list");
 
@@ -108,28 +120,75 @@ export function Outbox() {
     }));
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
-  const q = fold(search.trim());
-  const filtering = !!(q || accountFilter || tagFilter);
+  const accountChips: SearchChip[] = accounts.map((a) => ({
+    kind: "account",
+    id: a.id,
+    label: a.name,
+    detail: a.groupId ? groupInfo.get(a.groupId)?.group.name : undefined,
+  }));
+  const groupChips: SearchChip[] = (me?.groups ?? []).map((g) => ({
+    kind: "group",
+    id: g.id,
+    label: g.name,
+  }));
+  // Account and group chips follow what they name (a new name shows; a deleted or hidden one
+  // drops out).
+  const chips = pickedChips.flatMap((c) =>
+    c.kind === "account"
+      ? accountChips.filter((a) => a.id === c.id)
+      : c.kind === "group"
+        ? groupChips.filter((g) => g.id === c.id)
+        : [c],
+  );
+  const pickedGroups = new Set(chips.filter((c) => c.kind === "group").map((c) => c.id));
+  const pickedTeams = new Set(chips.filter((c) => c.kind === "team").map((c) => c.id));
+  // Picked accounts, and the accounts of picked groups and teams, show even with nothing to send.
+  const pickedAccounts = new Set(
+    accounts
+      .filter(
+        (a) =>
+          chips.some((c) => c.kind === "account" && c.id === a.id) ||
+          (a.groupId && pickedGroups.has(a.groupId)) ||
+          pickedTeams.has(a.team),
+      )
+      .map((a) => a.id),
+  );
+  const accountOf = new Map(accounts.map((a) => [a.id, a]));
+  const filtering = chips.length > 0 || query.trim() !== "";
   const dragOff = filtering || isGroupFilterOn(groupFilter);
   const shown = entries
-    .filter(
-      (e) =>
-        (!accountFilter || e.accountId === accountFilter) &&
-        matchesFilter(e, tagFilter) &&
-        (!q ||
-          fold(ownedName(e.pokemon)).includes(q) ||
-          fold(e.note).includes(q) ||
-          String(e.pokemon.pokemon?.dex ?? "") === q.replace("#", "")),
-    )
+    .filter((e) => {
+      const account = accountOf.get(e.accountId);
+      const groupId = account?.groupId ?? null;
+      return matchesChips(
+        {
+          accountId: e.accountId,
+          groupId,
+          team: account?.team,
+          // Plain text can find the name (with its tags), note, account, group and data tags.
+          text: [
+            ownedName(e.pokemon),
+            e.note,
+            account?.name ?? "",
+            (groupId && groupInfo.get(groupId)?.group.name) || "",
+            account && account.team !== "NONE" ? TEAM_INFO[account.team].label : "",
+            ...DATA_FILTERS.filter((f) => matchesFilter(e, f)).map((f) => DATA_FILTER_LABELS[f]),
+          ],
+          dex: e.pokemon.pokemon?.dex,
+          hasTag: (tag) => matchesFilter(e, tag as TradeFilter),
+        },
+        chips,
+        query,
+      );
+    })
     .sort(compareEntries);
   const total = shown.reduce((sum, e) => sum + e.quantity, 0);
   const itemsOf = (accountId: string) => shown.filter((e) => e.accountId === accountId);
   const countOf = (accountId: string) => itemsOf(accountId).reduce((sum, e) => sum + e.quantity, 0);
   const sections = accounts
-    .filter((a) => !accountFilter || a.id === accountFilter)
     .filter((a) => passesGroupFilter(groupFilter, a.groupId ? groupInfo.get(a.groupId) : undefined))
-    // While filtering, accounts with nothing that matches are left out.
-    .filter((a) => !filtering || itemsOf(a.id).length > 0 || a.id === accountFilter);
+    // While filtering, accounts with nothing that matches are left out (but not picked ones).
+    .filter((a) => !filtering || itemsOf(a.id).length > 0 || pickedAccounts.has(a.id));
 
   useEffect(() => {
     if (!removed) return;
@@ -192,9 +251,6 @@ export function Outbox() {
     );
   };
 
-  const fieldClass =
-    "border-border bg-field rounded-lg border px-3 py-2 text-base outline-none focus:border-brand-text focus:ring-brand/30 focus:ring-2 sm:text-sm";
-
   const listProps = {
     accounts: sections,
     groups: groupInfo,
@@ -220,7 +276,9 @@ export function Outbox() {
           <button
             type="button"
             className={button.save}
-            onClick={() => addTo(accountFilter || accounts[0]!.id)}
+            onClick={() =>
+              addTo(accounts.find((a) => pickedAccounts.has(a.id))?.id ?? accounts[0]!.id)
+            }
           >
             <Plus size={16} aria-hidden />
             Add Pokémon
@@ -246,62 +304,22 @@ export function Outbox() {
         </div>
       ) : me ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="outbox-search" className="text-sm font-medium">
-                Search
-              </label>
-              <input
-                id="outbox-search"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Name, dex number or note"
-                className={fieldClass}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="outbox-account-filter" className="text-sm font-medium">
-                Account
-              </label>
-              <select
-                id="outbox-account-filter"
-                value={accountFilter}
-                onChange={(e) => setAccountFilter(e.target.value)}
-                className={fieldClass}
-              >
-                <option value="">All accounts</option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {nameWithGroup(a.name, a.groupId ? groupInfo.get(a.groupId) : undefined)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="outbox-tag-filter" className="text-sm font-medium">
-                Pokémon Tag
-              </label>
-              <select
-                id="outbox-tag-filter"
-                value={tagFilter ?? ""}
-                onChange={(e) => setTagFilter((e.target.value || null) as TradeFilter)}
-                className={fieldClass}
-              >
-                <option value="">All tags</option>
-                {TRADE_FLAGS.map((f) => (
-                  <option key={f} value={f}>
-                    {FLAG_LABELS[f]}
-                  </option>
-                ))}
-                {DATA_FILTERS.map((f) => (
-                  <option key={f} value={f}>
-                    {DATA_FILTER_LABELS[f]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <ChipSearch
+            label="Search"
+            placeholder="Account, group, team, Pokémon, tag, dex number or note"
+            options={[...accountChips, ...groupChips, ...TEAM_CHIPS, ...TAG_CHIPS]}
+            chips={chips}
+            onChipsChange={setChips}
+            query={query}
+            onQueryChange={setQuery}
+            iconOf={(chip) => {
+              const team =
+                chip.kind === "team"
+                  ? (chip.id as Team)
+                  : chip.kind === "account" && accounts.find((a) => a.id === chip.id)?.team;
+              return team ? <TeamEmblem team={team} size={14} /> : null;
+            }}
+          />
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <SortBy {...sortBy} />

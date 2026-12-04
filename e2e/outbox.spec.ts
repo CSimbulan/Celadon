@@ -14,14 +14,21 @@ test("add, combine, change, filter and delete Outbox Pokémon, and add an Outbox
   await page.getByRole("button", { name: "Sign In (Dev)" }).click();
   await expect(page.getByText("Add an account first")).toBeVisible();
 
-  for (const name of ["Ash", "Misty"]) {
+  // Ash in a group and Misty on Mystic, for the search's group and team chips.
+  for (const [name, group, team] of [
+    ["Ash", "Raid Team", "NONE"],
+    ["Misty", null, "MYSTIC"],
+  ]) {
     const res = await page.request.post("/api/graphql", {
       data: {
-        query: `mutation ($name: String!) { createAccount(input: { name: $name }) { id } }`,
-        variables: { name },
+        query: `mutation ($name: String!, $group: String, $team: Team) {
+          createAccount(input: { name: $name, team: $team }, newGroupName: $group) { id }
+        }`,
+        variables: { name, group, team },
       },
     });
     expect(res.ok()).toBe(true);
+    expect((await res.json()).errors).toBeUndefined();
   }
   await page.reload();
   await expect(page.getByText("0 Pokémon to send")).toBeVisible();
@@ -74,14 +81,56 @@ test("add, combine, change, filter and delete Outbox Pokémon, and add an Outbox
   await page.reload();
   await expect(page.getByText("5 Pokémon to send")).toBeVisible();
 
-  // Filters.
-  await page.getByLabel("Pokémon Tag", { exact: true }).selectOption({ label: "Lucky" });
+  // Search: picks become chips, and anything that matches any chip shows.
+  const search = page.getByRole("combobox", { name: "Search" });
+  await search.fill("luck");
+  await page.getByRole("option", { name: /^Lucky/ }).click();
   await expect(page.getByText("2 matching Pokémon")).toBeVisible();
   await expect(page.getByRole("region", { name: "Ash" })).toHaveCount(0);
-  await page.getByLabel("Pokémon Tag", { exact: true }).selectOption({ label: "All tags" });
-  await page.getByLabel("Search", { exact: true }).fill("hundo");
+  await search.fill("ash");
+  await search.press("Enter"); // The first suggestion: the account
+  await expect(page.getByRole("button", { name: "Remove Ash", exact: true })).toBeVisible();
+  await expect(page.getByText("5 matching Pokémon")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Misty" })).toBeVisible();
+  // Backspace in the empty box removes the last chip; X removes any.
+  await search.press("Backspace");
+  await expect(page.getByText("2 matching Pokémon")).toBeVisible();
+  await page.getByRole("button", { name: "Remove Lucky", exact: true }).click();
+  await expect(page.getByText("5 Pokémon to send")).toBeVisible();
+  // Typed text searches names, dex numbers and notes at once, and can be kept as a chip.
+  await search.fill("hundo");
   await expect(page.getByText("3 matching Pokémon")).toBeVisible();
-  await page.getByLabel("Search", { exact: true }).fill("");
+  await page.getByRole("option", { name: "Search for “hundo”" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Remove hundo", exact: true })).toBeVisible();
+  await expect(page.getByText("3 matching Pokémon")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  // A group chip finds its accounts' Pokémon.
+  await search.fill("raid");
+  await page.getByRole("option", { name: /^Raid Team/ }).click();
+  await expect(page.getByRole("button", { name: "Remove Raid Team", exact: true })).toBeVisible();
+  await expect(page.getByText("3 matching Pokémon")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  // A team chip finds its accounts' Pokémon; a team's name works as text too.
+  await search.fill("myst");
+  await page.getByRole("option", { name: /^Mystic/ }).click();
+  await expect(page.getByRole("button", { name: "Remove Mystic", exact: true })).toBeVisible();
+  await expect(page.getByText("2 matching Pokémon")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await search.fill("mystic&lucky");
+  await expect(page.getByText("2 matching Pokémon")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  // One chip can combine parts: "," is or, "&" is and, read left to right; brackets group.
+  await search.fill("eevee&misty,ash");
+  await expect(page.getByRole("listbox", { name: "Suggestions" }).getByRole("option")).toHaveText([
+    "Search for “eevee&misty,ash”",
+  ]);
+  await search.press("Enter");
+  await expect(page.getByText("5 matching Pokémon")).toBeVisible();
+  await page.getByRole("button", { name: "Remove eevee&misty,ash", exact: true }).click();
+  await search.fill("eevee&(misty,ash)");
+  await expect(page.getByText("2 matching Pokémon")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
 
   // X removes a Pokémon; Undo puts it back.
   await misty.getByRole("button", { name: "Remove Lucky Eevee from Misty" }).click();

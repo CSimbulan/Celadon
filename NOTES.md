@@ -216,6 +216,15 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   scene behind it) and name; shiny/purified icons top-left, X top-right, ×quantity bottom-right,
   a note icon bottom-left. Other tags show in the tooltip and Edit. Clicking it opens Edit
   (quantity is changed there).
+- One Search box (`ChipSearch.tsx`, logic in `src/lib/search-chips.ts`) replaces the old search,
+  account and tag filters: typing suggests accounts, groups, teams (not No Team) and tags (and
+  "Search for “…”"), and each pick becomes a chip; Backspace in an empty box removes the last
+  one. Every chip widens the search (OR): Ash + Lucky shows all of Ash's Pokémon and every lucky
+  one; a picked account shows even when empty (so do a picked group's or team's accounts). Text,
+  typed or as a chip, matches the Pokémon's name (with its tags), note, account, group or team
+  name (not No Team), or data tags (Legendary…), or its whole dex number. One text chip can
+  combine parts (`parseExpr`): "," is or, "&" is and, read left to right with neither first;
+  brackets group. Each part is plain text. Combined text only offers itself as a suggestion.
 - X (and Delete in Edit) removes the entry at once and shows an Undo bar for 8 seconds. Undo calls
   `addTradeFodder` with the saved Pokémon, quantity and note; the Pokémon keeps its own `id`, so
   notes on it (which deleting doesn't remove) show again.

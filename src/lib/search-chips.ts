@@ -1,0 +1,145 @@
+// A search box that collects chips: accounts, groups, teams, tags and bits of text (the
+// Outbox's search). Every chip widens the search: Ash, Lucky and "eevee" find all of Ash's Pokémon, every
+// lucky one and every Eevee. What's still being typed counts as one more text chip.
+//
+// A text chip can combine parts: "," is or, "&" is and, read left to right with neither first
+// ("ash, misty & lucky" is (ash or misty) and lucky); brackets group ("ash, (misty & lucky)").
+// Each part is plain text.
+
+export type ChipKind = "account" | "group" | "team" | "tag" | "text";
+
+export type SearchChip = {
+  kind: ChipKind;
+  /** The account's or group's id, the team, the tag, or the folded text. */
+  id: string;
+  label: string;
+  /** Shown after the label in the suggestions only (an account's group). */
+  detail?: string;
+};
+
+/** Lower case without accents, so "pokemon" finds "Pokémon". */
+export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+export const chipKey = (c: SearchChip) => `${c.kind}:${c.id}`;
+
+export const sameChip = (a: SearchChip | null, b: SearchChip | null) =>
+  !!a && !!b && chipKey(a) === chipKey(b);
+
+export function textChip(text: string): SearchChip {
+  const label = text.trim().replace(/\s+/g, " ");
+  return { kind: "text", id: fold(label), label };
+}
+
+/** A parsed text chip: one part, or two joined by or / and. */
+export type Expr = { term: string } | { op: "and" | "or"; left: Expr; right: Expr };
+
+/** Whether the text uses , & or brackets (and so is one combined chip). */
+export const isExpression = (text: string) => /[(),&]/.test(text);
+
+/**
+ * Reads "a, b & (c, d)" left to right. Forgiving, since it runs on every keystroke: empty parts
+ * ("a &", "a,,b") are skipped, an unclosed bracket closes at the end and a stray ")" is ignored.
+ * Null when no part is left.
+ */
+export function parseExpr(text: string): Expr | null {
+  const tokens = text.split(/([(),&])/).filter((t) => t !== "");
+  function sequence(i: number, depth: number): [Expr | null, number] {
+    let result: Expr | null = null;
+    let op: "and" | "or" = "or";
+    while (i < tokens.length) {
+      const token = tokens[i]!;
+      if (token === ")") {
+        if (depth > 0) return [result, i + 1];
+        i++;
+        continue;
+      }
+      if (token === "," || token === "&") {
+        op = token === "," ? "or" : "and";
+        i++;
+        continue;
+      }
+      let operand: Expr | null;
+      if (token === "(") {
+        [operand, i] = sequence(i + 1, depth + 1);
+      } else {
+        const term = fold(token.trim());
+        operand = term ? { term } : null;
+        i++;
+      }
+      if (operand) result = result ? { op, left: result, right: operand } : operand;
+    }
+    return [result, i];
+  }
+  return sequence(0, 0)[0];
+}
+
+export function evalExpr(expr: Expr, matches: (term: string) => boolean): boolean {
+  if ("term" in expr) return matches(expr.term);
+  return expr.op === "and"
+    ? evalExpr(expr.left, matches) && evalExpr(expr.right, matches)
+    : evalExpr(expr.left, matches) || evalExpr(expr.right, matches);
+}
+
+/** How many accounts, groups, teams and tags to suggest at once. */
+export const SUGGESTION_LIMIT = 8;
+
+/**
+ * What to offer for the text typed so far: the accounts, groups, teams and tags whose names contain it
+ * (those starting with it first), then the text itself. Combined text (with , & or brackets) only
+ * offers itself. Nothing while the box is empty, and never a chip that's already picked.
+ */
+export function suggest(
+  typed: string,
+  options: SearchChip[],
+  picked: SearchChip[],
+  limit = SUGGESTION_LIMIT,
+): SearchChip[] {
+  const q = fold(typed.trim());
+  if (!q) return [];
+  const taken = new Set(picked.map(chipKey));
+  const text = textChip(typed);
+  if (isExpression(typed)) return parseExpr(typed) && !taken.has(chipKey(text)) ? [text] : [];
+  const starts = (c: SearchChip) => (fold(c.label).startsWith(q) ? 0 : 1);
+  const hits = options
+    .filter((o) => !taken.has(chipKey(o)) && fold(o.label).includes(q))
+    .sort((a, b) => starts(a) - starts(b))
+    .slice(0, limit);
+  return taken.has(chipKey(text)) ? hits : [...hits, text];
+}
+
+/** What a chip search looks at in one item. */
+export type ChipTarget = {
+  accountId: string;
+  groupId?: string | null;
+  team?: string;
+  /** Text that each part of a text chip can match part of (name, note, account, team…). */
+  text: string[];
+  /** The dex number, which a text chip matches whole ("25" or "#25"). */
+  dex?: number | null;
+  hasTag: (tag: string) => boolean;
+};
+
+/** Whether any chip (or the text still being typed) matches. No chips and no text match all. */
+export function matchesChips(target: ChipTarget, chips: SearchChip[], typed = ""): boolean {
+  const live = parseExpr(typed);
+  if (chips.length === 0 && !live) return true;
+  const folded = target.text.map(fold);
+  const dex = target.dex == null ? null : String(target.dex);
+  const termMatches = (term: string) =>
+    folded.some((t) => t.includes(term)) || dex === term.replace(/^#/, "");
+  const textMatches = (expr: Expr | null) => !!expr && evalExpr(expr, termMatches);
+  return (
+    textMatches(live) ||
+    chips.some((c) =>
+      c.kind === "account"
+        ? c.id === target.accountId
+        : c.kind === "group"
+          ? c.id === target.groupId
+          : c.kind === "team"
+            ? c.id === target.team
+            : c.kind === "tag"
+              ? target.hasTag(c.id)
+              : textMatches(parseExpr(c.label)),
+    )
+  );
+}
