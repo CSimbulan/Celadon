@@ -50,7 +50,11 @@ export function MedalPicture({
         width={size}
         height={size}
         loading="lazy"
-        className="object-contain"
+        className={
+          "object-contain" +
+          // The no-rank pictures are white outlines: a soft dark shape on the light theme.
+          (tier ? "" : " opacity-35 brightness-0 dark:opacity-100 dark:brightness-100")
+        }
         style={{ width: size, height: size }}
         onError={() => setFailedSrc(src)}
       />
