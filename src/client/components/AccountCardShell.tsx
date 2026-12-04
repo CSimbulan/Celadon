@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Team } from "@/lib/teams";
 import type { CardSortable } from "./Groups";
@@ -12,15 +13,17 @@ import { CeladonGradient } from "./ui";
  * team's background with the emblem, name and `actions`, then `children`. Dragged by its header
  * only (GroupedAccountList's `sortable`), so what's inside can have buttons and drags of its own.
  * As wide as its content (w-min): the header's contain-inline-size keeps a long name from
- * widening it.
+ * widening it. With `href`, the name is a link.
  */
 export function AccountCardShell({
   account,
   sortable: { setNode, style, isDragging, setHandle, handleProps },
   actions,
+  href,
   children,
 }: {
   account: { name: string; team: Team };
+  href?: string;
   sortable: CardSortable;
   actions?: ReactNode;
   children: ReactNode;
@@ -53,7 +56,13 @@ export function AccountCardShell({
                 : "[text-shadow:0_1px_2px_rgb(255_255_255/0.6)]"
             }`}
           >
-            {account.name}
+            {href ? (
+              <Link href={href} className="hover:underline">
+                {account.name}
+              </Link>
+            ) : (
+              account.name
+            )}
           </h2>
           {actions}
         </div>

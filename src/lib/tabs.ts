@@ -2,7 +2,7 @@
 
 export const DASHBOARD_TABS = [
   { href: "/accounts", label: "General", ready: true },
-  { href: "/lucky", label: "Lucky Chart", ready: true },
+  { href: "/lucky", label: "Lucky", ready: true },
   { href: "/battle", label: "Battle Parties", ready: true },
   { href: "/outbox", label: "Outbox", ready: true },
   { href: "/wishlist", label: "Wishlist", ready: true },

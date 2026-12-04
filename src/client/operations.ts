@@ -402,6 +402,45 @@ export const SetLuckyMutation = graphql(`
   }
 `);
 
+/**
+ * An account's Lucky page (/lucky/<account id>): its lucky pairs, and every account's Wishlist
+ * boxes and notes, to show what it and its lucky friends still need.
+ */
+export const LuckyAccountQuery = graphql(`
+  query LuckyAccount {
+    me {
+      id
+      groups {
+        ...GroupFields
+      }
+      wishlistColumns {
+        ...WishlistColumnFields
+      }
+      accounts {
+        ...SortFields
+        id
+        name
+        team
+        groupId
+        friendCode
+        referralCode
+        position(tab: LUCKY)
+        notes {
+          ...NoteFields
+        }
+        wishlist {
+          columnId
+          slots
+        }
+      }
+      luckyPairs {
+        id
+        accountIds
+      }
+    }
+  }
+`);
+
 export const OwnedPokemonFields = graphql(`
   fragment OwnedPokemonFields on OwnedPokemon {
     pokemonId

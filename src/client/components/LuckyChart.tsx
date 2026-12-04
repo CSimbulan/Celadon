@@ -8,6 +8,7 @@ import { LuckyChartQuery, SetLuckyMutation } from "../operations";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
 import { AccountCardShell } from "./AccountCardShell";
+import { LuckyFriends } from "./LuckyFriends";
 import {
   type CardSortable,
   GroupedAccountList,
@@ -83,8 +84,8 @@ const pairKey = (a: string, b: string) => [a, b].sort().join(":");
  * phones; both use the same toggle buttons ("Ash and Misty"), pressed when the pair is lucky. The
  * Cards view lists each account's lucky friends, each with a button to remove the pair; Hide
  * duplicates lists a pair only on the first of its two cards. With `scopeId`
- * (/lucky/<id>, from the side nav) the rows are that account or group's; every account stays a
- * column.
+ * (/lucky/<id>, from the side nav) a group's accounts are the rows (every account stays a
+ * column), and an account gets its own page instead (`LuckyFriends`).
  */
 export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
   const { data, loading, error } = useQuery(LuckyChartQuery);
@@ -299,6 +300,9 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
       </AccountCardShell>
     );
   };
+
+  // Filtered to one account: that account's own page, with its lucky friends' Wishlists.
+  if (scopeId && pageScope.single) return <LuckyFriends accountId={scopeId} />;
 
   return (
     <div className="flex flex-col gap-6">

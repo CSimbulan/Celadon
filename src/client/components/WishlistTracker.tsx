@@ -1,21 +1,12 @@
 "use client";
 
-import { useMutation, useQuery } from "@apollo/client/react";
-import { ArrowLeftRight, Check, Minus, Settings2, StickyNote } from "lucide-react";
+import { useQuery } from "@apollo/client/react";
+import { Settings2, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { WishlistQuery as WishlistData } from "@/gql/graphql";
-import {
-  nextState,
-  slotsOf,
-  stillNeeded,
-  trimSlots,
-  WISHLIST_FLAGS,
-  WISH_LABELS,
-  WISH_STATES,
-  type WishState,
-} from "@/lib/wishlist";
-import { SetWishlistSlotMutation, WishlistQuery } from "../operations";
+import { stillNeeded, WISHLIST_FLAGS, WISH_LABELS, WISH_STATES } from "@/lib/wishlist";
+import { WishlistQuery } from "../operations";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
@@ -38,6 +29,7 @@ import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
 import { useSavedView, ViewToggle } from "./ViewToggle";
+import { BoxSample, neededText, slotsFor, useWishBoxes } from "./WishBoxes";
 import { columnName, WishlistColumnsDialog, type WishlistColumn } from "./WishlistColumnsDialog";
 
 type Account = WishlistData["me"]["accounts"][number];
@@ -49,65 +41,6 @@ const VIEW_LABELS: Record<View, string> = { list: "List", cards: "Cards" };
 
 const NONE: never[] = [];
 
-/** Each state looks different by its icon and its outline, not just its color. */
-const BOX_CLASS: Record<WishState, string> = {
-  NEED: "border-2 border-foreground/60 bg-surface hover:bg-highlight",
-  HAS: "border-2 border-brand bg-brand text-on-brand",
-  REPLACE: "border-2 border-gold bg-gold text-on-gold",
-  SKIP: "border-2 border-dashed border-border text-muted",
-};
-
-function BoxIcon({ state }: { state: WishState }) {
-  if (state === "HAS") return <Check size={16} strokeWidth={3} aria-hidden />;
-  if (state === "REPLACE") return <ArrowLeftRight size={15} strokeWidth={2.5} aria-hidden />;
-  if (state === "SKIP") return <Minus size={16} aria-hidden />;
-  return null;
-}
-
-/** A box's look without the button (the legend). */
-function BoxSample({ state }: { state: WishState }) {
-  return (
-    <span className={`grid size-6 shrink-0 place-items-center rounded-md ${BOX_CLASS[state]}`}>
-      <BoxIcon state={state} />
-    </span>
-  );
-}
-
-/** One box: a click moves it on (Needs → Has → Replace → Not Needed → Needs). */
-function WishBox({
-  state,
-  label,
-  onClick,
-}: {
-  state: WishState;
-  label: string;
-  onClick: () => void;
-}) {
-  const text = `${label}: ${WISH_LABELS[state]}`;
-  return (
-    <button
-      type="button"
-      aria-label={text}
-      title={text}
-      onClick={onClick}
-      className={`grid size-8 shrink-0 place-items-center rounded-md transition-colors ${BOX_CLASS[state]}`}
-    >
-      <BoxIcon state={state} />
-    </button>
-  );
-}
-
-/** "2 needed · 1 to replace" (empty parts left out). */
-function neededText(slots: readonly WishState[]): string {
-  const need = slots.filter((s) => s === "NEED").length;
-  const replace = slots.filter((s) => s === "REPLACE").length;
-  return (
-    [need > 0 && `${need} needed`, replace > 0 && `${replace} to replace`]
-      .filter(Boolean)
-      .join(" · ") || "Done"
-  );
-}
-
 /**
  * The Wishlist: what each account still needs. The owner picks the columns (Edit Columns); each
  * account has `count` boxes per column, and a click on one moves it through Needs, Has, Replace
@@ -118,7 +51,6 @@ function neededText(slots: readonly WishState[]): string {
  */
 export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
   const { data, loading, error } = useQuery(WishlistQuery);
-  const [setSlot] = useMutation(SetWishlistSlotMutation);
   const [problem, setProblem] = useState<string | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -137,9 +69,6 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
     [me?.wishlistColumns],
   );
 
-  /** An account's boxes for a column (marks for deleted columns are ignored). */
-  const slotsFor = (account: Account, column: WishlistColumn) =>
-    slotsOf(account.wishlist.find((m) => m.columnId === column.id)?.slots, column.count);
   const neededOf = (account: Account) =>
     columns.reduce((sum, c) => sum + stillNeeded(slotsFor(account, c)), 0);
 
@@ -200,41 +129,7 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
   const drag = useTableDrag(shown, dragOptions);
   const notesAccount = (me?.accounts ?? []).find((a) => a.id === notesFor) ?? null;
 
-  function click(account: Account, column: WishlistColumn, index: number) {
-    const slots = slotsFor(account, column);
-    slots[index] = nextState(slots[index]!);
-    const saved = trimSlots(slots);
-    const others = account.wishlist.filter((m) => m.columnId !== column.id);
-    const wishlist = saved.length
-      ? [...others, { __typename: "WishlistMark" as const, columnId: column.id, slots: saved }]
-      : others;
-    setProblem(null);
-    setSlot({
-      variables: { accountId: account.id, columnId: column.id, index, state: slots[index]! },
-      optimisticResponse: {
-        setWishlistSlot: { __typename: "GoAccount", id: account.id, wishlist },
-      },
-    }).catch((err: Error) =>
-      setProblem(`Couldn't save ${account.name}'s ${columnName(column)}: ${err.message}`),
-    );
-  }
-
-  const boxes = (account: Account, column: WishlistColumn) => {
-    const slots = slotsFor(account, column);
-    const name = columnName(column);
-    return slots.map((state, i) => (
-      <WishBox
-        key={i}
-        state={state}
-        label={
-          slots.length > 1
-            ? `${name} ${i + 1} of ${slots.length} for ${account.name}`
-            : `${name} for ${account.name}`
-        }
-        onClick={() => click(account, column, i)}
-      />
-    ));
-  };
+  const boxes = useWishBoxes(setProblem);
 
   const avatar = (column: WishlistColumn, size: number) =>
     column.pokemon.pokemon ? (

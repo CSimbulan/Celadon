@@ -179,3 +179,68 @@ test("Cards view lists each account's lucky friends, once each with Hide duplica
   await page.reload();
   await expect(page.getByRole("button", { name: "Cards" })).toHaveAttribute("aria-pressed", "true");
 });
+
+test("an account's page shows its Wishlist and its lucky friends'", async ({ page }) => {
+  await page.goto("/signin?next=%2Flucky");
+  await page.getByLabel("Dev Email").fill(`lucky-friends-${Date.now()}@example.test`);
+  await page.getByRole("button", { name: "Sign In (Dev)" }).click();
+  await expect(page.getByText("Add at least two accounts")).toBeVisible();
+  const gql = async (query: string, variables: Record<string, unknown> = {}) => {
+    const res = await page.request.post("/api/graphql", { data: { query, variables } });
+    expect(res.ok()).toBe(true);
+    return (await res.json()).data;
+  };
+  const ids: Record<string, string> = {};
+  for (const name of ["Ash", "Misty", "Brock"]) {
+    const data = await gql(
+      `mutation ($name: String!) { createAccount(input: { name: $name }) { accounts { id name } } }`,
+      { name },
+    );
+    for (const a of data.createAccount.accounts) ids[a.name] = a.id;
+  }
+  await gql(
+    `mutation ($a: ID!, $b: ID!) { setLucky(accountId: $a, otherAccountId: $b, lucky: true) { id } }`,
+    {
+      a: ids.Ash,
+      b: ids.Misty,
+    },
+  );
+  // The first read adds the default Wishlist columns; Misty has all but the first.
+  const { me } = await gql(`{ me { wishlistColumns { id } } }`);
+  for (const column of me.wishlistColumns.slice(1)) {
+    await gql(
+      `mutation ($a: ID!, $c: ID!) { setWishlistSlot(accountId: $a, columnId: $c, index: 0, state: HAS) { id } }`,
+      { a: ids.Misty, c: column.id },
+    );
+  }
+
+  await page.goto(`/lucky/${ids.Ash}`);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Ash's Lucky Pairs" })).toBeVisible();
+  await expect(main.getByText("Filtered to")).toHaveCount(0);
+  await expect(
+    main.getByRole("list", { name: "Ash's Wishlist" }).getByRole("listitem"),
+  ).toHaveCount(me.wishlistColumns.length);
+  const misty = main.getByRole("list", { name: "Misty's Wishlist" });
+  await expect(misty.getByRole("listitem")).toHaveCount(1);
+  await expect(main.getByRole("link", { name: "Brock" })).toHaveCount(0); // not lucky with Ash
+
+  // Ticking off the trade on Misty's last box leaves her nothing to need.
+  await misty.getByRole("button", { name: /for Misty: Needs$/ }).click();
+  await expect(main.getByText("Nothing needed.")).toBeVisible();
+
+  // Cards show the same; the name opens Misty's own page.
+  await page.getByRole("button", { name: "Cards" }).click();
+  await expect(main.getByRole("listitem", { name: "Misty" })).toContainText("Nothing needed.");
+  await main.getByRole("link", { name: "Misty" }).click();
+  await expect(page).toHaveURL(new RegExp(`/lucky/${ids.Misty}$`));
+  await expect(main.getByRole("listitem", { name: "Ash" })).toBeVisible();
+
+  // × unmarks the pair.
+  await page.getByRole("button", { name: "Remove Misty and Ash as lucky friends" }).click();
+  await expect(main.getByText("No lucky friends yet")).toBeVisible();
+
+  // The small button goes back to the whole chart.
+  await main.getByRole("link", { name: "Lucky Chart", exact: true }).click();
+  await expect(page).toHaveURL(/\/lucky$/);
+});

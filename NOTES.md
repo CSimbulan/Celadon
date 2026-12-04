@@ -176,6 +176,16 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   button). Hide duplicates (off by default, not saved) lists a pair only on the earlier card in
   the current order, hides cards left empty and turns dragging off. View and Headers are saved
   per device (`celadon.luckyView`, `celadon.luckyHeaders`).
+- `/lucky/<account id>` (picking an account in the side nav) is that account's own page,
+  `LuckyFriends.tsx` (`LuckyChart` hands over once the scope is one account; a group keeps the
+  filtered chart). Instead of the Filtered to bar it has a small Lucky Chart back button and the
+  heading "<name>'s Lucky Pairs" (the bar shows only if the account is gone). It shows what the
+  account still needs from its Wishlist, then its lucky
+  friends with what they still need, as Outbox-like rows (List) or cards (Cards, saved as
+  `celadon.luckyFriendsView`). Each Pokémon has the Wishlist's boxes (`WishBoxes.tsx`, shared
+  with the Wishlist), so trades can be ticked off there. A friend's name links to their page; ×
+  unmarks the pair; the header counts open Lucky notes (no notes button). The chip search picks
+  friends (account chips) and Pokémon in both the account's row and its friends'. No dragging.
 
 ### Chip search
 

@@ -119,7 +119,7 @@ test("side nav items filter the page to an account or group, across tabs", async
   // The top tabs keep the filter.
   await page
     .getByRole("navigation", { name: "Dashboard" })
-    .getByRole("link", { name: "Lucky Chart" })
+    .getByRole("link", { name: "Lucky", exact: true })
     .click();
   await expect(page).toHaveURL(new RegExp(`/lucky/${ashId}$`));
 
