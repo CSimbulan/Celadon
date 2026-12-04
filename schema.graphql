@@ -202,11 +202,25 @@ input MedalInput {
   targets: [Int!]!
 }
 
-"""How far one account is on one medal (medals at 0 are left out)."""
+"""
+How far one account is on one medal: a count, or only a tier picked without one (medals with neither are left out).
+"""
 type MedalProgress {
   id: ID!
   medalKey: ID!
-  progress: Int!
+
+  """The count; null when only a tier was picked."""
+  progress: Int
+
+  """The tier picked without a count; null when there's a count."""
+  tier: MedalTier
+}
+
+enum MedalTier {
+  BRONZE
+  GOLD
+  PLATINUM
+  SILVER
 }
 
 """
@@ -340,9 +354,9 @@ type Mutation {
   setMainAccount(id: ID!, main: Boolean!): User!
 
   """
-  Set how far an account is on a medal (0 clears it). Returns the account.
+  Set how far an account is on a medal: a count (its tier follows from the targets), or with no count (or 0) only a tier. Neither clears it. Returns the account.
   """
-  setMedalProgress(accountId: ID!, medalKey: ID!, progress: Int!): GoAccount!
+  setMedalProgress(accountId: ID!, medalKey: ID!, progress: Int, tier: MedalTier): GoAccount!
 
   """
   Mark whether an account has one Unown letter of one kind. Returns the account.

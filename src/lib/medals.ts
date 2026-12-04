@@ -138,6 +138,16 @@ export function tierOf(targets: readonly number[], progress: number): MedalTier 
   return tier;
 }
 
+/** An account's entry on a medal: a count, or only a tier picked without one. */
+export type MedalEntry = { progress: number | null; tier: MedalTier | null };
+
+/** No entry: no count and no tier. */
+export const NO_ENTRY: MedalEntry = { progress: null, tier: null };
+
+/** The tier an entry reaches: from its count when it has one, else the tier picked. */
+export const entryTier = (targets: readonly number[], entry: MedalEntry): MedalTier | null =>
+  entry.progress != null ? tierOf(targets, entry.progress) : entry.tier;
+
 /**
  * The next tier and how far along to it, 0 to 1 (from the last tier reached, or 0). Null once
  * platinum is reached.

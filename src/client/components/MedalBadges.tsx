@@ -1,11 +1,10 @@
 "use client";
 
-import { nextTier, TIER_INFO, tierOf } from "@/lib/medals";
+import { nextTier, TIER_INFO, type MedalTier } from "@/lib/medals";
 import { formatNumber } from "./MedalDialog";
 
-/** A small badge for the tier reached, or "None" below bronze. */
-export function TierBadge({ targets, progress }: { targets: readonly number[]; progress: number }) {
-  const tier = tierOf(targets, progress);
+/** A small badge for a tier (see `entryTier`), or "None" below bronze. */
+export function TierBadge({ tier }: { tier: MedalTier | null }) {
   if (!tier) return <span className="text-muted text-xs">None</span>;
   const info = TIER_INFO[tier];
   return (
@@ -27,17 +26,17 @@ export function nextTierText(targets: readonly number[], progress: number) {
 }
 
 /**
- * A bar to the next tier (full once platinum is reached), labelled with `nextTierText`. Thin in
- * the table's cells, taller (`large`) in the progress dialog.
+ * A bar to the next tier (full once platinum is reached), labelled with `nextTierText`: `small`
+ * (thin and narrower) in the table's Detailed cells, `large` in the progress dialog.
  */
 export function NextTierBar({
   targets,
   progress,
-  large,
+  size = "medium",
 }: {
   targets: readonly number[];
   progress: number;
-  large?: boolean;
+  size?: "small" | "medium" | "large";
 }) {
   const next = nextTier(targets, progress);
   const fraction = next ? next.fraction : 1;
@@ -51,7 +50,8 @@ export function NextTierBar({
       aria-valuenow={Math.round(fraction * 100)}
       title={label}
       className={
-        "bg-border/60 block w-full overflow-hidden rounded-full " + (large ? "h-2.5" : "h-1.5")
+        "bg-border/60 block overflow-hidden rounded-full " +
+        { small: "h-1 w-4/5", medium: "h-1.5 w-full", large: "h-2.5 w-full" }[size]
       }
     >
       <span

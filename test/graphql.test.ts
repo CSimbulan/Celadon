@@ -1372,6 +1372,33 @@ describe("medals", () => {
     );
   });
 
+  it("keeps a tier picked without a count, until a count replaces it", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const SET = `mutation ($a: ID!, $k: ID!, $p: Int, $t: MedalTier) {
+      setMedalProgress(accountId: $a, medalKey: $k, progress: $p, tier: $t) {
+        medalProgress { medalKey progress tier }
+      }
+    }`;
+    const entry = async (vars: Data) =>
+      (await run(ann, SET, { a: ash.id, k: "JOGGER", ...vars })).setMedalProgress.medalProgress;
+
+    expect(await entry({ t: "GOLD" })).toEqual([
+      { medalKey: "JOGGER", progress: null, tier: "GOLD" },
+    ]);
+    // A count replaces the tier (its tier follows from the targets on the client)...
+    expect(await entry({ p: 150, t: "GOLD" })).toEqual([
+      { medalKey: "JOGGER", progress: 150, tier: null },
+    ]);
+    // ...and a tier alone replaces the count.
+    expect(await entry({ t: "SILVER" })).toEqual([
+      { medalKey: "JOGGER", progress: null, tier: "SILVER" },
+    ]);
+    // Neither (or a count of 0 with no tier) clears it.
+    expect(await entry({})).toEqual([]);
+    await entry({ t: "BRONZE" });
+    expect(await entry({ p: 0 })).toEqual([]);
+  });
+
   it("changes a built-in medal's targets and puts them back", async () => {
     let data = await run(ann, SAVE, {
       key: "ALOLA",

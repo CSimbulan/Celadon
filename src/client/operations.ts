@@ -911,6 +911,7 @@ export const MedalsQuery = graphql(`
           id
           medalKey
           progress
+          tier
         }
       }
     }
@@ -918,13 +919,14 @@ export const MedalsQuery = graphql(`
 `);
 
 export const SetMedalProgressMutation = graphql(`
-  mutation SetMedalProgress($accountId: ID!, $medalKey: ID!, $progress: Int!) {
-    setMedalProgress(accountId: $accountId, medalKey: $medalKey, progress: $progress) {
+  mutation SetMedalProgress($accountId: ID!, $medalKey: ID!, $progress: Int, $tier: MedalTier) {
+    setMedalProgress(accountId: $accountId, medalKey: $medalKey, progress: $progress, tier: $tier) {
       id
       medalProgress {
         id
         medalKey
         progress
+        tier
       }
     }
   }
@@ -954,6 +956,7 @@ export const DeleteMedalMutation = graphql(`
           id
           medalKey
           progress
+          tier
         }
       }
     }

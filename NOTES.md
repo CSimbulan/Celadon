@@ -337,16 +337,22 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 
 - `/medals` (`MedalsTracker.tsx`; catalog, tiers and parsing in `src/lib/medals.ts`): accounts as
   draggable rows (own order `MEDALS`), medals as fixed-width columns (`MEDAL_COLUMN_REM`) under a
-  category header row, names cut short (full name and description on hover). Phones get the same
+  category header row, names centered and cut short (full name and description on hover);
+  hovering a name lights its whole column. Phones get the same
   table, scrolling both ways in a box that ends on screen (`useFitHeight`, `TableBox.ts`, shared
   with Battle Parties).
 - Views (localStorage `celadon.medalsView`): Compact shows the tier badge; Detailed (default) the
-  badge, the count and the bar to the next tier (full at platinum).
+  badge, the count under it and a thin bar to the next tier. Platinum cells show only the badge
+  unless Show Platinum details is on (Detailed only, off by default, `celadon.medalsPlatinumDetails`).
 - A medal's name opens `MedalDialog` (built-in: targets only; one's own: everything, Delete). A
   cell opens `MedalProgressDialog`: rank buttons (None and the four tiers in their colors, the
-  celadon gradient along each tier's bottom, a ring on the one reached) set the count to that
-  target; typing the count picks the rank and moves the bar. Save and Exit; Exit, Escape and a
-  click outside ask "Discard Changes?" (a nested dialog) only when the count changed.
+  celadon gradient along each tier's bottom, a ring on the one chosen) and a count. Picking a rank
+  empties the count and saves just the rank; typing a count picks the rank it reaches. Save and
+  Exit; Exit, Escape and a click outside ask "Discard Changes?" (a nested dialog) only when
+  something changed.
+- An entry (`MedalProgress`) is a count, or a tier with no count (`progress` null, `tier` set;
+  `entryTier` in `src/lib/medals.ts`). `setMedalProgress` takes either; a count above 0 wins and
+  clears the tier, and neither deletes the entry. Cells with no count show only the badge.
 - Not Platinum Yet hides medals every shown account has finished; the chip search picks
   accounts (account chips) and medals (medal and text chips).
 

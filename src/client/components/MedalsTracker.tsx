@@ -5,7 +5,14 @@ import { Medal as MedalIcon, Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import type { MedalFieldsFragment, MedalsQuery as MedalsData } from "@/gql/graphql";
-import { CATEGORY_LABELS, MEDAL_CATEGORIES, tierOf } from "@/lib/medals";
+import {
+  CATEGORY_LABELS,
+  entryTier,
+  MEDAL_CATEGORIES,
+  NO_ENTRY,
+  TIER_INFO,
+  type MedalEntry,
+} from "@/lib/medals";
 import { MedalsQuery, SetMedalProgressMutation } from "../operations";
 import { useAccountsOnlySearch, type SearchItem } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
@@ -18,7 +25,13 @@ import { groupStripStyle, useGroupInfo } from "./Groups";
 import { useBulkFilter } from "./BulkToggle";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
-import { CORNER_DIVIDER, HEADER_DIVIDER, NAME_DIVIDER, useFitHeight } from "./TableBox";
+import {
+  CORNER_DIVIDER,
+  HEADER_DIVIDER,
+  HEADER_HIGHLIGHT,
+  NAME_DIVIDER,
+  useFitHeight,
+} from "./TableBox";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 import { Alert, button } from "./ui";
 
@@ -31,19 +44,28 @@ const VIEWS = ["compact", "detailed"] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_LABELS: Record<View, string> = { compact: "Compact", detailed: "Detailed" };
 
+/** Detailed view's Show Platinum details switch, per device (off: platinum cells show the badge only). */
+const PLATINUM_DETAILS = ["off", "on"] as const;
+
 /** Every medal column's width in rem, by view; longer names are cut short (full name on hover). */
-const MEDAL_COLUMN_REM: Record<View, number> = { compact: 5.5, detailed: 9 };
+const MEDAL_COLUMN_REM: Record<View, number> = { compact: 5.5, detailed: 6.5 };
 
 /** The category header row's height; the medal names' row is pinned just under it. */
 const CATEGORY_ROW = "h-7";
 const UNDER_CATEGORY_ROW = "top-7";
 
-const progressOf = (account: Account, medal: Medal) =>
-  account.medalProgress.find((p) => p.medalKey === medal.id)?.progress ?? 0;
+/** An account's entry on a medal: its count, or only a tier, or neither. */
+function entryOf(account: Account, medal: Medal): MedalEntry {
+  const p = account.medalProgress.find((e) => e.medalKey === medal.id);
+  return p ? { progress: p.progress ?? null, tier: p.tier ?? null } : NO_ENTRY;
+}
+
+const tierFor = (account: Account, medal: Medal) =>
+  entryTier(medal.targets, entryOf(account, medal));
 
 /** "Not Platinum Yet": medals some account hasn't finished. */
 const unfinished = (medal: Medal, accounts: readonly Account[]) =>
-  accounts.some((a) => tierOf(medal.targets, progressOf(a, medal)) !== "PLATINUM");
+  accounts.some((a) => tierFor(a, medal) !== "PLATINUM");
 
 /**
  * The Medal tracker: accounts (rows, draggable) against medals (columns, grouped by category).
@@ -60,7 +82,14 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [editing, setEditing] = useState<{ medal: Medal | null } | null>(null);
   const [cell, setCell] = useState<{ accountId: string; medalId: string } | null>(null);
+  /** The medal whose header is hovered: its whole column lights up. */
+  const [hoveredMedal, setHoveredMedal] = useState<string | null>(null);
   const [view, setView] = useSavedView("celadon.medalsView", VIEWS, "detailed");
+  const [platinumDetails, setPlatinumDetails] = useSavedView(
+    "celadon.medalsPlatinumDetails",
+    PLATINUM_DETAILS,
+    "off",
+  );
   const boxRef = useRef<HTMLDivElement>(null);
 
   const me = data?.me;
@@ -78,8 +107,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     ownLabel: "Medal Order",
     ownByDefault: false,
     extraLabel: "Platinum Medals",
-    extraOf: (a) =>
-      (me?.medals ?? []).filter((m) => tierOf(m.targets, progressOf(a, m)) === "PLATINUM").length,
+    extraOf: (a) => (me?.medals ?? []).filter((m) => tierFor(a, m) === "PLATINUM").length,
     groupInfo,
   });
   const infoOf = (a: { groupId: string | null }) =>
@@ -140,26 +168,29 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
   const columnWidth = `${MEDAL_COLUMN_REM[view]}rem`;
   const columnStyle = { width: columnWidth, minWidth: columnWidth, maxWidth: columnWidth };
 
-  function save(account: Account, medal: Medal, progress: number) {
+  /** Save a count (its tier follows), or only a tier; neither clears the entry. */
+  function save(account: Account, medal: Medal, entry: MedalEntry) {
     const others = account.medalProgress.filter((p) => p.medalKey !== medal.id);
     setProblem(null);
     setProgress({
-      variables: { accountId: account.id, medalKey: medal.id, progress },
+      variables: { accountId: account.id, medalKey: medal.id, ...entry },
       optimisticResponse: {
         setMedalProgress: {
           __typename: "GoAccount",
           id: account.id,
-          medalProgress: progress
-            ? [
-                ...others,
-                {
-                  __typename: "MedalProgress",
-                  id: `${account.id}:${medal.id}`,
-                  medalKey: medal.id,
-                  progress,
-                },
-              ]
-            : others,
+          medalProgress:
+            entry.progress || entry.tier
+              ? [
+                  ...others,
+                  {
+                    __typename: "MedalProgress",
+                    id: `${account.id}:${medal.id}`,
+                    medalKey: medal.id,
+                    progress: entry.progress || null,
+                    tier: entry.progress ? null : entry.tier,
+                  },
+                ]
+              : others,
         },
       },
     }).catch((err: Error) =>
@@ -168,28 +199,31 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
   }
 
   const progressCell = (account: Account, medal: Medal) => {
-    const progress = progressOf(account, medal);
+    const { progress } = entryOf(account, medal);
+    const tier = tierFor(account, medal);
+    // The badge only: Compact, a medal with no count (only a tier, or nothing yet), and platinum
+    // medals in Detailed unless their details are asked for.
+    const badgeOnly =
+      view === "compact" || progress == null || (platinumDetails === "off" && tier === "PLATINUM");
     return (
       <button
         type="button"
         aria-label={`${medal.name} for ${account.name}`}
         aria-haspopup="dialog"
-        title={`${medal.name} for ${account.name}: ${formatNumber(progress)}`}
+        title={`${medal.name} for ${account.name}: ${progress != null ? formatNumber(progress) : tier ? `${TIER_INFO[tier].label}, no count` : "none yet"}`}
         onClick={() => setCell({ accountId: account.id, medalId: medal.id })}
         className={
           "hover:bg-highlight flex w-full rounded-md px-1.5 py-1.5 " +
-          (view === "compact" ? "justify-center" : "flex-col gap-1")
+          (badgeOnly ? "items-center justify-center" : "flex-col items-center gap-0.5")
         }
       >
-        {view === "compact" ? (
-          <TierBadge targets={medal.targets} progress={progress} />
+        {badgeOnly ? (
+          <TierBadge tier={tier} />
         ) : (
           <>
-            <span className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5">
-              <TierBadge targets={medal.targets} progress={progress} />
-              <span className="tabular-nums">{formatNumber(progress)}</span>
-            </span>
-            <NextTierBar targets={medal.targets} progress={progress} />
+            <TierBadge tier={tier} />
+            <span className="truncate text-xs tabular-nums">{formatNumber(progress)}</span>
+            <NextTierBar targets={medal.targets} progress={progress} size="small" />
           </>
         )}
       </button>
@@ -265,6 +299,18 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
               Not Platinum Yet
             </button>
             <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
+            {view === "detailed" && (
+              <label className="flex items-center gap-2 text-sm whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={platinumDetails === "on"}
+                  onChange={(e) => setPlatinumDetails(e.target.checked ? "on" : "off")}
+                  className="size-4"
+                />
+                Show Platinum details
+              </label>
+            )}
             {!pageScope.single && <SortBy {...sortBy} />}
             {!pageScope.scoped && bulk.toggle}
           </div>
@@ -311,14 +357,16 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                             key={medal.id}
                             scope="col"
                             style={columnStyle}
-                            className={`bg-surface sticky z-[2] p-0 ${UNDER_CATEGORY_ROW} ${HEADER_DIVIDER} ${i === 0 ? "border-border border-l" : ""}`}
+                            onMouseEnter={() => setHoveredMedal(medal.id)}
+                            onMouseLeave={() => setHoveredMedal(null)}
+                            className={`sticky z-[2] p-0 ${UNDER_CATEGORY_ROW} ${HEADER_DIVIDER} ${i === 0 ? "border-border border-l" : ""} ${hoveredMedal === medal.id ? HEADER_HIGHLIGHT : "bg-surface"}`}
                           >
                             <button
                               type="button"
                               aria-label={`Edit ${medal.name}`}
                               title={`${medal.name}: ${medal.description}`}
                               onClick={() => setEditing({ medal })}
-                              className="hover:bg-highlight block w-full truncate px-2 py-2 text-left text-xs font-semibold"
+                              className="block w-full truncate px-2 py-2 text-center text-xs font-semibold"
                             >
                               {medal.name}
                             </button>
@@ -355,7 +403,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                             <td
                               key={medal.id}
                               style={columnStyle}
-                              className={`p-0.5 align-middle ${i === 0 ? "border-border border-l" : ""}`}
+                              className={`p-0.5 align-middle ${i === 0 ? "border-border border-l" : ""} ${hoveredMedal === medal.id ? "bg-highlight" : ""}`}
                             >
                               {progressCell(account, medal)}
                             </td>
@@ -382,12 +430,12 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
             ? {
                 account: cellAccount,
                 medal: cellMedal,
-                progress: progressOf(cellAccount, cellMedal),
+                entry: entryOf(cellAccount, cellMedal),
               }
             : null
         }
         onClose={() => setCell(null)}
-        onSave={(progress) => cellAccount && cellMedal && save(cellAccount, cellMedal, progress)}
+        onSave={(entry) => cellAccount && cellMedal && save(cellAccount, cellMedal, entry)}
       />
       <NotesDialog account={notesAccount} tab="MEDALS" onClose={() => setNotesFor(null)} />
     </div>

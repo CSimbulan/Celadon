@@ -3,8 +3,10 @@ import { contrastRatio } from "./contrast";
 import {
   BUILT_IN_MEDALS,
   customMedalSchema,
+  entryTier,
   MEDAL_TIERS,
   nextTier,
+  NO_ENTRY,
   parseProgress,
   progressProblem,
   targetsSchema,
@@ -34,6 +36,14 @@ describe("medals", () => {
     expect(nextTier(targets, 5)).toEqual({ tier: "BRONZE", target: 10, fraction: 0.5 });
     expect(nextTier(targets, 550)).toEqual({ tier: "GOLD", target: 1000, fraction: 0.5 });
     expect(nextTier(targets, 20000)).toBeNull();
+  });
+
+  it("takes an entry's tier from its count, else the tier picked", () => {
+    const targets = [10, 100, 1000, 10000];
+    expect(entryTier(targets, { progress: 150, tier: null })).toBe("SILVER");
+    expect(entryTier(targets, { progress: 5, tier: "GOLD" })).toBeNull();
+    expect(entryTier(targets, { progress: null, tier: "GOLD" })).toBe("GOLD");
+    expect(entryTier(targets, NO_ENTRY)).toBeNull();
   });
 
   it("reads a typed count", () => {

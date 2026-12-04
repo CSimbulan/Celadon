@@ -46,6 +46,7 @@ import {
   BUILT_IN_MEDALS,
   customMedalSchema,
   MEDAL_CATEGORIES,
+  MEDAL_TIERS,
   progressSchema,
   targetsSchema,
   type Medal,
@@ -475,6 +476,7 @@ function buildSchema() {
   const TradeFodderRef = builder.objectRef<TradeFodderDoc>("TradeFodder");
   const MedalCategoryEnum = builder.enumType("MedalCategory", { values: MEDAL_CATEGORIES });
   const MedalRef = builder.objectRef<OwnerMedal>("Medal");
+  const MedalTierEnum = builder.enumType("MedalTier", { values: MEDAL_TIERS });
   const MedalProgressRef = builder.objectRef<MedalProgressDoc>("MedalProgress");
   const UnownVariantEnum = builder.enumType("UnownVariant", {
     description: "A kind of Unown, tracked separately: normal, shiny, lucky, XXL or XXS.",
@@ -628,11 +630,23 @@ function buildSchema() {
   });
 
   MedalProgressRef.implement({
-    description: "How far one account is on one medal (medals at 0 are left out).",
+    description:
+      "How far one account is on one medal: a count, or only a tier picked without one " +
+      "(medals with neither are left out).",
     fields: (t) => ({
       id: t.id({ resolve: (p) => `${p.accountId.toString()}:${p.medalKey}` }),
       medalKey: t.exposeID("medalKey"),
-      progress: t.exposeInt("progress"),
+      progress: t.int({
+        nullable: true,
+        description: "The count; null when only a tier was picked.",
+        resolve: (p) => p.progress ?? null,
+      }),
+      tier: t.field({
+        type: MedalTierEnum,
+        nullable: true,
+        description: "The tier picked without a count; null when there's a count.",
+        resolve: (p) => (p.progress == null ? (p.tier ?? null) : null),
+      }),
     }),
   });
 
@@ -1401,27 +1415,35 @@ function buildSchema() {
 
       setMedalProgress: t.field({
         type: AccountRef,
-        description: "Set how far an account is on a medal (0 clears it). Returns the account.",
+        description:
+          "Set how far an account is on a medal: a count (its tier follows from the targets), " +
+          "or with no count (or 0) only a tier. Neither clears it. Returns the account.",
         args: {
           accountId: t.arg.id({ required: true }),
           medalKey: t.arg.id({ required: true }),
-          progress: t.arg.int({ required: true }),
+          progress: t.arg.int(),
+          tier: t.arg({ type: MedalTierEnum }),
         },
-        resolve: async (_root, { accountId, medalKey, progress }, ctx) => {
+        resolve: async (_root, { accountId, medalKey, progress, tier }, ctx) => {
           const account = await ownedAccount(ctx, accountId);
-          const value = parse(progressSchema, progress);
+          const value = progress == null ? 0 : parse(progressSchema, progress);
           await ownedMedal(account.ownerId, medalKey);
           const filter = { accountId: account._id, medalKey };
-          if (value === 0) await MedalProgressModel.deleteOne(filter);
+          const fields = value
+            ? { progress: value, tier: null }
+            : tier
+              ? { progress: null, tier }
+              : null;
+          if (!fields) await MedalProgressModel.deleteOne(filter);
           else
             await MedalProgressModel.updateOne(
               filter,
-              { $set: { progress: value }, $setOnInsert: { ownerId: account.ownerId } },
+              { $set: fields, $setOnInsert: { ownerId: account.ownerId } },
               { upsert: true },
             ).catch(async (err: { code?: number }) => {
               // Two first saves at once both tried to create it: write over the one that won.
               if (err.code !== 11000) throw err;
-              await MedalProgressModel.updateOne(filter, { $set: { progress: value } });
+              await MedalProgressModel.updateOne(filter, { $set: fields });
             });
           forget(ctx, account._id);
           return account;

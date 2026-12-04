@@ -47,19 +47,45 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   await expect(cell("Jogger")).not.toContainText("1,234");
   await page.getByRole("button", { name: "Detailed" }).click();
 
-  // A rank button sets its target; leaving with a change asks first.
+  // A rank button picks the rank and leaves the count empty; leaving with a change asks first.
   await cell("Jogger").click();
   await jog.getByRole("button", { name: /^Silver/ }).click();
-  await expect(jog.getByLabel("Progress")).toHaveValue("100");
+  await expect(jog.getByLabel("Progress")).toHaveValue("");
+  await expect(jog.getByRole("button", { name: /^Silver/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.keyboard.press("Escape");
   const discard = page.getByRole("dialog", { name: "Discard Changes?" });
   await discard.getByRole("button", { name: "Keep Editing" }).click();
   await expect(discard).toBeHidden();
-  await expect(jog.getByLabel("Progress")).toHaveValue("100");
+  await expect(jog.getByRole("button", { name: /^Silver/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await jog.getByRole("button", { name: "Exit" }).click();
   await discard.getByRole("button", { name: "Discard" }).click();
   await expect(jog).toBeHidden();
   await expect(cell("Jogger")).toContainText("1,234");
+
+  // A rank with no count: Detailed shows only the rank; typing a count picks its rank again.
+  await cell("Collector").click();
+  const collector = dialog("Collector");
+  await collector.getByRole("button", { name: /^Gold/ }).click();
+  await collector.getByRole("button", { name: "Save" }).click();
+  await expect(collector).toBeHidden();
+  await expect(cell("Collector")).toContainText("Gold");
+  await expect(cell("Collector").getByRole("progressbar")).toHaveCount(0);
+  await cell("Collector").click();
+  await expect(collector.getByLabel("Progress")).toHaveValue("");
+  await collector.getByLabel("Progress").fill("40");
+  await expect(collector.getByRole("button", { name: /^Bronze/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await collector.getByRole("button", { name: "Save" }).click();
+  await expect(cell("Collector")).toContainText("Bronze");
+  await expect(cell("Collector")).toContainText("40");
 
   // A bad count shows its problem and isn't saved.
   await cell("Breeder").click();
@@ -84,6 +110,13 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toBeHidden();
   await expect(cell("Jogger")).toContainText("Platinum");
+  // Platinum cells show only the badge until Show Platinum details is on.
+  await expect(cell("Jogger")).not.toContainText("1,234");
+  const platinumDetails = page.getByRole("switch", { name: "Show Platinum details" });
+  await platinumDetails.check();
+  await expect(cell("Jogger")).toContainText("1,234");
+  await platinumDetails.uncheck();
+  await expect(cell("Jogger")).not.toContainText("1,234");
 
   // Add a medal of one's own.
   await page.getByRole("button", { name: "Add Medal" }).click();

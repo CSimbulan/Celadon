@@ -15,7 +15,7 @@ import { GROUP_COLORS, type GroupColor } from "../../lib/groups";
 import { TEAMS, type Team } from "../../lib/teams";
 import { UNOWN_VARIANTS, type UnownVariant } from "../../lib/unown";
 import { WISH_STATES, type WishState } from "../../lib/wishlist";
-import type { MedalTargets } from "../../lib/medals";
+import { MEDAL_TIERS, type MedalTargets, type MedalTier } from "../../lib/medals";
 
 // Explicit interfaces: Mongoose's InferSchemaType is slow enough to exhaust tsc's memory.
 type Timestamps = { createdAt: Date; updatedAt: Date };
@@ -237,13 +237,19 @@ export interface MedalDefinitionDoc extends Timestamps {
   targets: MedalTargets;
 }
 
-/** How far one account is on one medal. Removed at 0. */
+/**
+ * How far one account is on one medal: a count (the tier follows from the medal's targets), or
+ * just a tier picked without a count. Removed when it has neither.
+ */
 export interface MedalProgressDoc extends Timestamps {
   _id: Types.ObjectId;
   ownerId: Types.ObjectId;
   accountId: Types.ObjectId;
   medalKey: string;
-  progress: number;
+  /** The count, or null when only a tier was picked. */
+  progress: number | null;
+  /** The tier picked without a count (null whenever there's a count). */
+  tier?: MedalTier | null;
 }
 
 const userSchema = new Schema<UserDoc>(
@@ -460,7 +466,8 @@ const medalProgressSchema = new Schema<MedalProgressDoc>(
     ownerId: { type: ObjectId, ref: "User", required: true },
     accountId: { type: ObjectId, ref: "GoAccount", required: true },
     medalKey: { type: String, required: true },
-    progress: { type: Number, required: true },
+    progress: { type: Number, default: null },
+    tier: { type: String, enum: [...MEDAL_TIERS, null], default: null },
   },
   { timestamps: true },
 );

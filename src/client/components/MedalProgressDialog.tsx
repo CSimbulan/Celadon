@@ -9,6 +9,7 @@ import {
   progressProblem,
   TIER_INFO,
   tierOf,
+  type MedalEntry,
   type MedalTier,
 } from "@/lib/medals";
 import { Dialog } from "./Dialog";
@@ -25,14 +26,18 @@ const compact = new Intl.NumberFormat("en", { notation: "compact" });
 export type ProgressTarget = {
   account: { id: string; name: string };
   medal: MedalFieldsFragment;
-  progress: number;
+  entry: MedalEntry;
 };
+
+/** An entry as saved: a count above 0 wins over a tier; 0 or blank with no tier is nothing. */
+const normalize = ({ progress, tier }: MedalEntry): MedalEntry =>
+  progress ? { progress, tier: null } : { progress: null, tier };
 
 /**
  * One account's progress on one medal: the medal's details, rank buttons (None, Bronze, Silver,
- * Gold, Platinum: each sets the count to its target), the count itself (typing it picks the rank)
- * and the bar to the next tier. Save saves; Exit, Escape and a click outside ask before
- * discarding a change.
+ * Gold, Platinum), the count, and the bar to the next tier. Picking a rank saves just the rank
+ * (the count is left empty); typing a count picks the rank it reaches. Save saves; Exit, Escape
+ * and a click outside ask before discarding a change.
  */
 export function MedalProgressDialog({
   target,
@@ -41,7 +46,7 @@ export function MedalProgressDialog({
 }: {
   target: ProgressTarget | null;
   onClose: () => void;
-  onSave: (progress: number) => void;
+  onSave: (entry: MedalEntry) => void;
 }) {
   if (!target) return null;
   return (
@@ -55,30 +60,38 @@ export function MedalProgressDialog({
 }
 
 function ProgressEditor({
-  target: { account, medal, progress },
+  target: { account, medal, entry },
   onClose,
   onSave,
 }: {
   target: ProgressTarget;
   onClose: () => void;
-  onSave: (progress: number) => void;
+  onSave: (entry: MedalEntry) => void;
 }) {
-  const [text, setText] = useState(formatNumber(progress));
+  const saved = normalize(entry);
+  const [text, setText] = useState(saved.progress != null ? formatNumber(saved.progress) : "");
+  /** The rank picked with a button, used while the count is empty. */
+  const [picked, setPicked] = useState<MedalTier | null>(saved.tier);
   const [confirming, setConfirming] = useState(false);
   const problem = progressProblem(text);
+  const hasCount = text.trim() !== "" && !problem;
   const value = parseProgress(text);
-  const dirty = value !== progress;
-  // The rank the typed count reaches (nothing while it isn't a valid count).
+  const next = normalize(
+    text.trim() === "" ? { progress: null, tier: picked } : { progress: value, tier: null },
+  );
+  const dirty = next.progress !== saved.progress || next.tier !== saved.tier;
+  // The rank shown as chosen: the one the typed count reaches, else the one picked (nothing while
+  // the count isn't valid).
   const selected: MedalTier | "NONE" | null = problem
     ? null
-    : (tierOf(medal.targets, value) ?? "NONE");
+    : ((hasCount ? tierOf(medal.targets, value) : picked) ?? "NONE");
 
   const requestClose = () => (dirty ? setConfirming(true) : onClose());
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (problem) return;
-    if (dirty) onSave(value);
+    if (dirty) onSave(next);
     onClose();
   }
 
@@ -92,7 +105,10 @@ function ProgressEditor({
         aria-pressed={selected === rank}
         aria-label={`${label} (${formatNumber(target)})`}
         title={`${label}: ${formatNumber(target)}`}
-        onClick={() => setText(formatNumber(target))}
+        onClick={() => {
+          setText("");
+          setPicked(rank === "NONE" ? null : rank);
+        }}
         style={info ? { background: info.background, color: info.text } : undefined}
         className={
           "relative flex min-w-0 flex-col items-center overflow-hidden rounded-lg px-1 pt-2 pb-3 text-xs font-semibold transition-shadow sm:text-sm " +
@@ -108,8 +124,6 @@ function ProgressEditor({
       </button>
     );
   };
-
-  const shownProgress = problem ? progress : value;
 
   return (
     <Dialog
@@ -153,17 +167,29 @@ function ProgressEditor({
           inputMode="numeric"
           autoFocus
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          placeholder="No count"
+          onChange={(e) => {
+            setText(e.target.value);
+            setPicked(null);
+          }}
           onFocus={(e) => e.target.select()}
           aria-invalid={!!problem}
           help={problem ? <span className="text-danger-text">{problem}</span> : undefined}
         />
-        <div className="flex flex-col gap-1.5">
-          <NextTierBar targets={medal.targets} progress={shownProgress} large />
-          <p className="text-muted text-xs tabular-nums">
-            {nextTierText(medal.targets, shownProgress)}
-          </p>
-        </div>
+        {hasCount ? (
+          <div className="flex flex-col gap-1.5">
+            <NextTierBar targets={medal.targets} progress={value} size="large" />
+            <p className="text-muted text-xs tabular-nums">{nextTierText(medal.targets, value)}</p>
+          </div>
+        ) : (
+          !problem && (
+            <p className="text-muted text-xs">
+              {picked
+                ? `No count: only ${TIER_INFO[picked].label} is saved.`
+                : "Type a count, or pick a rank without one."}
+            </p>
+          )
+        )}
       </form>
 
       <Dialog
