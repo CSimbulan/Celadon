@@ -1,0 +1,54 @@
+"use client";
+
+// Pieces for a table that scrolls both ways inside its own box, with a pinned header row and
+// account column (Battle Parties, Medals).
+
+import { useEffect, useState, type RefObject } from "react";
+
+/**
+ * The account column's right edge: a 1px line drawn as an inset shadow, because a sticky cell's own
+ * border is left behind when the table scrolls (border-collapse).
+ */
+export const NAME_DIVIDER = "shadow-[inset_-1px_0_0_var(--border)]";
+
+/** The header row's bottom line, drawn the same way so it stays with the pinned header. */
+export const HEADER_DIVIDER = "shadow-[inset_0_-1px_0_var(--border)]";
+
+/** The top-left corner cell: both lines (right and bottom). */
+export const CORNER_DIVIDER = "shadow-[inset_-1px_-1px_0_var(--border)]";
+
+/**
+ * A hovered header's light blue (--highlight), laid over the surface color so it stays solid: the
+ * pinned headers sit over cells scrolling under them, and dark mode's highlight is see-through.
+ */
+export const HEADER_HIGHLIGHT =
+  "[background:linear-gradient(var(--highlight),var(--highlight)),var(--surface)]";
+
+/**
+ * The tallest the table's scrolling box can be and still end on screen when the page is at the
+ * top: the window height less where the box starts (and a little room), at least 320px. Measured
+ * again when the window or anything above the box changes size (the controls wrap, say).
+ */
+export function useFitHeight(
+  box: RefObject<HTMLElement | null>,
+  active: boolean,
+): number | undefined {
+  const [height, setHeight] = useState<number>();
+  useEffect(() => {
+    const el = box.current;
+    if (!active || !el) return;
+    const measure = () => {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      setHeight(Math.max(320, Math.floor(window.innerHeight - top - 24)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer.disconnect();
+    };
+  }, [box, active]);
+  return height;
+}

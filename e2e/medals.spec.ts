@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-// The Medal tracker: a medals × accounts table on desktop, one account's list on phones. Both
-// name each count's cell the same way ("Jogger for Ash"), so this test runs on both projects.
+// The Medal tracker: accounts against medals, the same table on desktop and phones. A cell opens
+// the account's progress on that medal; a medal's name opens the medal's editor.
 
-test("type counts, see tiers, fix targets, add a medal and add a Medal note", async ({
+test("set progress, see tiers, fix targets, add a medal and add a Medal note", async ({
   page,
 }, testInfo) => {
   await page.goto("/signin?next=%2Fmedals");
@@ -21,39 +21,69 @@ test("type counts, see tiers, fix targets, add a medal and add a Medal note", as
   expect(res.ok()).toBe(true);
   await page.reload();
 
-  // Type a count in place: commas are fine; the tier and the way to the next one follow.
-  async function typeCount(medal: string, value: string) {
-    await page.getByRole("button", { name: new RegExp(`^${medal} for Ash`) }).click();
-    const input = page.getByRole("textbox", { name: `${medal} for Ash` });
-    await input.fill(value);
-    await input.press("Enter");
+  const cell = (medal: string) => page.getByRole("button", { name: `${medal} for Ash` });
+  const dialog = (medal: string) => page.getByRole("dialog", { name: `${medal} · Ash` });
+
+  // Type a count: commas are fine; the rank and the bar to the next tier follow as you type.
+  async function setCount(medal: string, value: string) {
+    await cell(medal).click();
+    await dialog(medal).getByLabel("Progress").fill(value);
+    await dialog(medal).getByRole("button", { name: "Save" }).click();
+    await expect(dialog(medal)).toBeHidden();
   }
-  await typeCount("Jogger", "1,234");
-  const jogger = page.getByRole("button", { name: /^Jogger for Ash/ });
-  await expect(jogger).toContainText("1,234");
-  await expect(jogger).toContainText("Gold");
-  await expect(
-    page.getByRole("progressbar", { name: "1,234 of 10,000 to Platinum" }),
-  ).toBeVisible();
+  await cell("Jogger").click();
+  const jog = dialog("Jogger");
+  await jog.getByLabel("Progress").fill("1,234");
+  await expect(jog.getByRole("button", { name: /^Gold/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(jog.getByRole("progressbar", { name: "1,234 of 10,000 to Platinum" })).toBeVisible();
+  await jog.getByRole("button", { name: "Save" }).click();
+  await expect(jog).toBeHidden();
+  await expect(cell("Jogger")).toContainText("Gold");
+  await expect(cell("Jogger")).toContainText("1,234");
 
-  // A bad count stays open with its problem.
-  await page.getByRole("button", { name: /^Breeder for Ash/ }).click();
-  await page.getByRole("textbox", { name: "Breeder for Ash" }).fill("-3");
-  await page.getByRole("textbox", { name: "Breeder for Ash" }).press("Enter");
-  await expect(page.getByText("Can't be negative")).toBeVisible();
-  await page.getByRole("textbox", { name: "Breeder for Ash" }).press("Escape");
+  // Compact shows only the tier.
+  await page.getByRole("button", { name: "Compact" }).click();
+  await expect(cell("Jogger")).toContainText("Gold");
+  await expect(cell("Jogger")).not.toContainText("1,234");
+  await page.getByRole("button", { name: "Detailed" }).click();
 
-  // Fix a built-in medal's targets: Jogger platinum at 1,000 makes 1,234 platinum.
+  // A rank button sets its target; leaving with a change asks first.
+  await cell("Jogger").click();
+  await jog.getByRole("button", { name: /^Silver/ }).click();
+  await expect(jog.getByLabel("Progress")).toHaveValue("100");
+  await page.keyboard.press("Escape");
+  const discard = page.getByRole("dialog", { name: "Discard Changes?" });
+  await discard.getByRole("button", { name: "Keep Editing" }).click();
+  await expect(discard).toBeHidden();
+  await expect(jog.getByLabel("Progress")).toHaveValue("100");
+  await jog.getByRole("button", { name: "Exit" }).click();
+  await discard.getByRole("button", { name: "Discard" }).click();
+  await expect(jog).toBeHidden();
+  await expect(cell("Jogger")).toContainText("1,234");
+
+  // A bad count shows its problem and isn't saved.
+  await cell("Breeder").click();
+  const breeder = dialog("Breeder");
+  await breeder.getByLabel("Progress").fill("-3");
+  await expect(breeder.getByText("Can't be negative")).toBeVisible();
+  await breeder.getByRole("button", { name: "Save" }).click();
+  // Still open (the dialog's own wrapper has no size, so check its field).
+  await expect(breeder.getByLabel("Progress")).toBeVisible();
+  await breeder.getByRole("button", { name: "Exit" }).click();
+  await page
+    .getByRole("dialog", { name: "Discard Changes?" })
+    .getByRole("button", { name: "Discard" })
+    .click();
+  await expect(breeder).toBeHidden();
+
+  // Fix a built-in medal's targets from its column header: platinum at 1,000 makes 1,234 platinum.
   await page.getByRole("button", { name: "Edit Jogger" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Jogger" });
   await edit.getByLabel("Gold").fill("500");
   await edit.getByLabel("Platinum").fill("1000");
   await edit.getByRole("button", { name: "Save" }).click();
   await expect(edit).toBeHidden();
-  await expect(jogger).toContainText("Platinum");
-  await expect(
-    page.getByText("10 · 100 · 500 · 1,000 (changed)").filter({ visible: true }),
-  ).toBeVisible();
+  await expect(cell("Jogger")).toContainText("Platinum");
 
   // Add a medal of one's own.
   await page.getByRole("button", { name: "Add Medal" }).click();
@@ -70,18 +100,18 @@ test("type counts, see tiers, fix targets, add a medal and add a Medal note", as
     await add.getByLabel(tier).fill(value);
   await add.getByRole("button", { name: "Add Medal" }).click();
   await expect(add).toBeHidden();
-  await typeCount("Shiny Hunter", "12");
-  await expect(page.getByRole("button", { name: /^Shiny Hunter for Ash/ })).toContainText("Silver");
+  await setCount("Shiny Hunter", "12");
+  await expect(cell("Shiny Hunter")).toContainText("Silver");
 
   // Saved.
   await page.reload();
-  await expect(jogger).toContainText("Platinum");
-  await expect(page.getByRole("button", { name: /^Shiny Hunter for Ash/ })).toContainText("12");
+  await expect(cell("Jogger")).toContainText("Platinum");
+  await expect(cell("Shiny Hunter")).toContainText("12");
 
   // "Not Platinum Yet" hides Jogger (Ash's only account is platinum on it).
   await page.getByRole("button", { name: "Not Platinum Yet" }).click();
-  await expect(jogger).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Collector for Ash/ })).toBeVisible();
+  await expect(cell("Jogger")).toHaveCount(0);
+  await expect(cell("Collector")).toBeVisible();
   await page.getByRole("button", { name: "Not Platinum Yet" }).click();
 
   // Search: a medal chip keeps just that medal.
@@ -91,10 +121,10 @@ test("type counts, see tiers, fix targets, add a medal and add a Medal note", as
     .getByRole("listbox", { name: "Suggestions" })
     .getByRole("option", { name: /^Jogger/ })
     .click();
-  await expect(jogger).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Collector for Ash/ })).toHaveCount(0);
+  await expect(cell("Jogger")).toBeVisible();
+  await expect(cell("Collector")).toHaveCount(0);
   await page.getByRole("button", { name: "Clear Search" }).click();
-  await expect(page.getByRole("button", { name: /^Collector for Ash/ })).toBeVisible();
+  await expect(cell("Collector")).toBeVisible();
 
   // Delete the medal of one's own.
   await page.getByRole("button", { name: "Edit Shiny Hunter" }).click();
@@ -106,7 +136,7 @@ test("type counts, see tiers, fix targets, add a medal and add a Medal note", as
     .getByRole("dialog", { name: "Delete Shiny Hunter?" })
     .getByRole("button", { name: "Delete" })
     .click();
-  await expect(page.getByRole("button", { name: /^Shiny Hunter for Ash/ })).toHaveCount(0);
+  await expect(cell("Shiny Hunter")).toHaveCount(0);
 
   // A Medal note shows in the General tab's feed, linked back here.
   await page.getByRole("button", { name: "Medal notes for Ash" }).click();

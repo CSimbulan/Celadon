@@ -1,28 +1,25 @@
 "use client";
 
 import { useMutation, useQuery } from "@apollo/client/react";
-import { Medal as MedalIcon, Pencil, Plus, StickyNote } from "lucide-react";
+import { Medal as MedalIcon, Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { useRef, useState } from "react";
 import type { MedalFieldsFragment, MedalsQuery as MedalsData } from "@/gql/graphql";
-import {
-  CATEGORY_LABELS,
-  MEDAL_CATEGORIES,
-  nextTier,
-  progressSchema,
-  TIER_INFO,
-  tierOf,
-} from "@/lib/medals";
+import { CATEGORY_LABELS, MEDAL_CATEGORIES, tierOf } from "@/lib/medals";
 import { MedalsQuery, SetMedalProgressMutation } from "../operations";
 import { useAccountsOnlySearch, type SearchItem } from "./AccountSearch";
-import { EditableCell } from "./EditableCell";
+import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
+import { NextTierBar, TierBadge } from "./MedalBadges";
 import { formatNumber, MedalDialog } from "./MedalDialog";
+import { MedalProgressDialog } from "./MedalProgressDialog";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
-import { GroupChip, groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
+import { groupStripStyle, useGroupInfo } from "./Groups";
 import { useBulkFilter } from "./BulkToggle";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
+import { CORNER_DIVIDER, HEADER_DIVIDER, NAME_DIVIDER, useFitHeight } from "./TableBox";
+import { useSavedView, ViewToggle } from "./ViewToggle";
 import { Alert, button } from "./ui";
 
 const NONE: never[] = [];
@@ -30,55 +27,29 @@ const NONE: never[] = [];
 type Account = MedalsData["me"]["accounts"][number];
 type Medal = MedalFieldsFragment;
 
+const VIEWS = ["compact", "detailed"] as const;
+type View = (typeof VIEWS)[number];
+const VIEW_LABELS: Record<View, string> = { compact: "Compact", detailed: "Detailed" };
+
+/** Every medal column's width in rem, by view; longer names are cut short (full name on hover). */
+const MEDAL_COLUMN_REM: Record<View, number> = { compact: 5.5, detailed: 9 };
+
+/** The category header row's height; the medal names' row is pinned just under it. */
+const CATEGORY_ROW = "h-7";
+const UNDER_CATEGORY_ROW = "top-7";
+
 const progressOf = (account: Account, medal: Medal) =>
   account.medalProgress.find((p) => p.medalKey === medal.id)?.progress ?? 0;
 
-/** A small badge for a tier, or a dash below bronze. */
-function TierBadge({ targets, progress }: { targets: readonly number[]; progress: number }) {
-  const tier = tierOf(targets, progress);
-  if (!tier) return <span className="text-muted text-xs">None</span>;
-  const info = TIER_INFO[tier];
-  return (
-    <span
-      className="rounded px-1.5 py-px text-[11px] font-semibold uppercase"
-      style={{ background: info.background, color: info.text }}
-    >
-      {info.label}
-    </span>
-  );
-}
-
-/** A thin bar to the next tier, with "1,234 / 10,000" as its label. */
-function NextTierBar({ targets, progress }: { targets: readonly number[]; progress: number }) {
-  const next = nextTier(targets, progress);
-  if (!next) return null;
-  const label = `${formatNumber(progress)} of ${formatNumber(next.target)} to ${TIER_INFO[next.tier].label}`;
-  return (
-    <span
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(next.fraction * 100)}
-      title={label}
-      className="bg-border/60 block h-1.5 w-full overflow-hidden rounded-full"
-    >
-      <span
-        className="bg-brand-text block h-full rounded-full"
-        style={{ width: `${Math.max(next.fraction * 100, 2)}%` }}
-      />
-    </span>
-  );
-}
-
 /** "Not Platinum Yet": medals some account hasn't finished. */
-const unfinished = (medal: Medal, accounts: Account[]) =>
+const unfinished = (medal: Medal, accounts: readonly Account[]) =>
   accounts.some((a) => tierOf(medal.targets, progressOf(a, medal)) !== "PLATINUM");
 
 /**
- * The Medal tracker: every medal against every account. Each cell is the account's count, typed
- * in place; its tier and a bar to the next tier come from the medal's targets. Phones show one
- * account's medals as a list.
+ * The Medal tracker: accounts (rows, draggable) against medals (columns, grouped by category).
+ * Compact cells show the tier reached; Detailed adds the count and a bar to the next tier.
+ * Clicking a medal's name edits the medal; clicking a cell opens that account's progress on it.
+ * Phones get the same table, scrolling sideways with the account column pinned.
  * With `scopeId` (/medals/<id>, from the side nav) the accounts are that account or group's.
  */
 export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
@@ -86,9 +57,11 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
   const [setProgress] = useMutation(SetMedalProgressMutation);
   const [problem, setProblem] = useState<string | null>(null);
   const [notesFor, setNotesFor] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [editing, setEditing] = useState<{ medal: Medal | null } | null>(null);
+  const [cell, setCell] = useState<{ accountId: string; medalId: string } | null>(null);
+  const [view, setView] = useSavedView("celadon.medalsView", VIEWS, "detailed");
+  const boxRef = useRef<HTMLDivElement>(null);
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
@@ -100,8 +73,10 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     groups: me?.groups,
     groupInfo,
   });
-  const { sorted, sortBy } = usePageSort(pageScope.shown, {
+  const { sorted, sort, sortBy } = usePageSort(pageScope.shown, {
     page: "medals",
+    ownLabel: "Medal Order",
+    ownByDefault: false,
     extraLabel: "Platinum Medals",
     extraOf: (a) =>
       (me?.medals ?? []).filter((m) => tierOf(m.targets, progressOf(a, m)) === "PLATINUM").length,
@@ -128,14 +103,24 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     itemIcon: <MedalIcon size={13} aria-hidden className="text-muted shrink-0" />,
   });
   const medalMatches = (a: Account, m: Medal) => search.matchesItem(a, items.get(m.id)!);
-  const accounts = sorted.filter(
-    (a) =>
-      search.matchesAccount(a) &&
-      (!search.searchesItems ||
-        search.pickedAccounts.has(a.id) ||
-        medals.some((m) => medalMatches(a, m))),
+  const drag = useTableDrag(
+    sorted.filter(
+      (a) =>
+        search.matchesAccount(a) &&
+        (!search.searchesItems ||
+          search.pickedAccounts.has(a.id) ||
+          medals.some((m) => medalMatches(a, m))),
+    ),
+    {
+      disabled: search.filtering || pageScope.single,
+      groups: groupInfo,
+      tab: "MEDALS",
+      ownOrder: sort.key === "own",
+      onUseOwnOrder: () => sortBy.onChange({ key: "own", dir: "asc" }),
+      onProblem: setProblem,
+    },
   );
-  const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
+  const accounts = drag.settled;
   const notesAccount = sorted.find((a) => a.id === notesFor) ?? null;
   const shown = medals.filter(
     (m) =>
@@ -147,9 +132,15 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     category: c,
     medals: shown.filter((m) => m.category === c),
   })).filter((g) => g.medals.length > 0);
+  const columns = groups.flatMap((g) => g.medals);
+  const boxHeight = useFitHeight(boxRef, columns.length > 0);
 
-  function save(account: Account, medal: Medal, text: string) {
-    const progress = Number(text.replace(/[,\s]/g, ""));
+  const cellAccount = cell && accounts.find((a) => a.id === cell.accountId);
+  const cellMedal = cell && medals.find((m) => m.id === cell.medalId);
+  const columnWidth = `${MEDAL_COLUMN_REM[view]}rem`;
+  const columnStyle = { width: columnWidth, minWidth: columnWidth, maxWidth: columnWidth };
+
+  function save(account: Account, medal: Medal, progress: number) {
     const others = account.medalProgress.filter((p) => p.medalKey !== medal.id);
     setProblem(null);
     setProgress({
@@ -176,55 +167,34 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     );
   }
 
-  const validate = (text: string) => {
-    const clean = text.replace(/[,\s]/g, "");
-    const parsed = progressSchema.safeParse(clean === "" ? 0 : Number(clean));
-    return parsed.success ? null : (parsed.error.issues[0]?.message ?? "Not a number");
-  };
-
   const progressCell = (account: Account, medal: Medal) => {
     const progress = progressOf(account, medal);
     return (
-      <div className="flex min-w-28 flex-col gap-1">
-        <EditableCell
-          label={`${medal.name} for ${account.name}`}
-          value={String(progress)}
-          numeric
-          validate={validate}
-          onSave={(text) => save(account, medal, text)}
-          display={
-            <span className="flex items-center justify-between gap-2">
-              <span className="tabular-nums">{formatNumber(progress)}</span>
-              <TierBadge targets={medal.targets} progress={progress} />
-            </span>
-          }
-        />
-        <NextTierBar targets={medal.targets} progress={progress} />
-      </div>
-    );
-  };
-
-  const medalLabel = (medal: Medal) => (
-    <div className="flex items-start gap-1">
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">{medal.name}</p>
-        <p className="text-muted text-xs">{medal.description}</p>
-        <p className="text-muted text-xs tabular-nums">
-          {medal.targets.map(formatNumber).join(" · ")}
-          {medal.defaultTargets && " (changed)"}
-        </p>
-      </div>
       <button
         type="button"
-        aria-label={`Edit ${medal.name}`}
-        title={`Edit ${medal.name}`}
-        onClick={() => setEditing({ medal })}
-        className="text-muted hover:text-foreground grid size-8 shrink-0 place-items-center rounded-md"
+        aria-label={`${medal.name} for ${account.name}`}
+        aria-haspopup="dialog"
+        title={`${medal.name} for ${account.name}: ${formatNumber(progress)}`}
+        onClick={() => setCell({ accountId: account.id, medalId: medal.id })}
+        className={
+          "hover:bg-highlight flex w-full rounded-md px-1.5 py-1.5 " +
+          (view === "compact" ? "justify-center" : "flex-col gap-1")
+        }
       >
-        <Pencil size={14} aria-hidden />
+        {view === "compact" ? (
+          <TierBadge targets={medal.targets} progress={progress} />
+        ) : (
+          <>
+            <span className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5">
+              <TierBadge targets={medal.targets} progress={progress} />
+              <span className="tabular-nums">{formatNumber(progress)}</span>
+            </span>
+            <NextTierBar targets={medal.targets} progress={progress} />
+          </>
+        )}
       </button>
-    </div>
-  );
+    );
+  };
 
   const notesButton = (account: Account) => {
     const count = account.notes.filter((n) => n.tab === "MEDALS" && !n.done).length;
@@ -247,8 +217,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Medals</h1>
           <p className="text-muted mt-1 text-sm">
-            Type each account&apos;s count from the game; the tier and the way to the next one
-            follow.
+            Click a medal&apos;s name to edit it, or a cell to set an account&apos;s progress.
           </p>
         </div>
         {me && (
@@ -295,126 +264,108 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
             >
               Not Platinum Yet
             </button>
+            <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
             {!pageScope.single && <SortBy {...sortBy} />}
             {!pageScope.scoped && bulk.toggle}
           </div>
 
-          {groups.length === 0 && (
+          {columns.length === 0 ? (
             <p className="text-muted border-border rounded-xl border border-dashed p-6 text-center text-sm">
               Nothing matches. Try another search or filter.
             </p>
-          )}
-
-          {/* Wider screens: medals against accounts. */}
-          {groups.length > 0 && (
-            // Scrolls inside itself so the account names stay in view.
-            <div className="border-border bg-surface hidden max-h-[calc(100dvh-14rem)] min-h-80 w-fit max-w-full overflow-auto rounded-xl border md:block">
-              <table className="border-collapse text-sm">
-                <thead>
-                  <tr>
-                    <th
-                      scope="col"
-                      className="bg-surface text-muted sticky top-0 left-0 z-[3] min-w-56 px-3 py-2 text-left text-xs font-semibold"
-                    >
-                      Medal
-                    </th>
-                    {accounts.map((account) => (
+          ) : (
+            // Scrolls both ways inside a box that ends on screen, so the header rows, the account
+            // column and the sideways scrollbar stay in view.
+            <div
+              ref={boxRef}
+              className="border-border bg-surface w-fit max-w-full overflow-auto rounded-xl border"
+              style={{ maxHeight: boxHeight }}
+            >
+              <TableDragContext drag={drag}>
+                <table className="border-collapse text-sm">
+                  <thead>
+                    <tr>
                       <th
-                        key={account.id}
-                        scope="col"
-                        style={groupStripStyle(infoOf(account), "top")}
-                        className="bg-surface sticky top-0 z-[2] px-2 py-2 text-left"
+                        rowSpan={2}
+                        className={`bg-surface sticky top-0 left-0 z-[3] ${CORNER_DIVIDER}`}
                       >
-                        <span className="flex items-center gap-1.5">
-                          <TeamEmblem team={account.team} />
-                          <span className="max-w-32 truncate font-medium">{account.name}</span>
-                          {notesButton(account)}
-                        </span>
-                        {infoOf(account) && (
-                          <GroupChip info={infoOf(account)!} className="mt-1 max-w-36" />
-                        )}
+                        <span className="sr-only">Account</span>
                       </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {groups.map(({ category, medals }) => (
-                    <Fragment key={category}>
-                      <tr className="border-border border-t">
+                      {groups.map(({ category, medals }) => (
                         <th
-                          colSpan={accounts.length + 1}
+                          key={category}
                           scope="colgroup"
-                          className="bg-highlight/40 text-left"
+                          colSpan={medals.length}
+                          className={`bg-surface border-border sticky top-0 z-[2] border-l p-0 text-left ${CATEGORY_ROW}`}
                         >
-                          <span className="sticky left-0 block px-3 py-1.5 text-xs font-semibold tracking-wide uppercase">
+                          <span className="text-muted block truncate px-2 text-xs font-semibold tracking-wide uppercase">
                             {CATEGORY_LABELS[category]}
                           </span>
                         </th>
-                      </tr>
-                      {medals.map((medal) => (
-                        <tr key={medal.id} className="border-border border-t align-top">
+                      ))}
+                    </tr>
+                    <tr>
+                      {groups.map(({ medals }) =>
+                        medals.map((medal, i) => (
                           <th
-                            scope="row"
-                            className="bg-surface sticky left-0 z-[1] px-3 py-2 text-left font-normal"
+                            key={medal.id}
+                            scope="col"
+                            style={columnStyle}
+                            className={`bg-surface sticky z-[2] p-0 ${UNDER_CATEGORY_ROW} ${HEADER_DIVIDER} ${i === 0 ? "border-border border-l" : ""}`}
                           >
-                            {medalLabel(medal)}
+                            <button
+                              type="button"
+                              aria-label={`Edit ${medal.name}`}
+                              title={`${medal.name}: ${medal.description}`}
+                              onClick={() => setEditing({ medal })}
+                              className="hover:bg-highlight block w-full truncate px-2 py-2 text-left text-xs font-semibold"
+                            >
+                              {medal.name}
+                            </button>
                           </th>
-                          {accounts.map((account) => (
-                            <td key={account.id} className="px-2 py-2">
+                        )),
+                      )}
+                    </tr>
+                  </thead>
+                  <GroupedRows
+                    drag={drag}
+                    colSpan={columns.length + 1}
+                    renderRow={(account, row) => (
+                      <tr ref={row.setNode} style={row.style} className="border-border border-t">
+                        <th
+                          scope="row"
+                          style={groupStripStyle(
+                            infoOf(account),
+                            "left",
+                            "inset -1px 0 0 var(--border)",
+                          )}
+                          className={`${row.cellBg} sticky left-0 z-[1] py-1.5 pr-2 pl-2 text-left font-medium whitespace-nowrap sm:pl-3 ${NAME_DIVIDER}`}
+                        >
+                          <span className="flex items-center gap-2">
+                            {row.grip}
+                            <TeamEmblem team={account.team} />
+                            <span className="max-w-24 truncate sm:max-w-40" title={account.name}>
+                              {account.name}
+                            </span>
+                            {notesButton(account)}
+                          </span>
+                        </th>
+                        {groups.map(({ medals }) =>
+                          medals.map((medal, i) => (
+                            <td
+                              key={medal.id}
+                              style={columnStyle}
+                              className={`p-0.5 align-middle ${i === 0 ? "border-border border-l" : ""}`}
+                            >
                               {progressCell(account, medal)}
                             </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* Phones: one account's medals. */}
-          {selected && (
-            <div className="flex flex-col gap-3 md:hidden">
-              <div className="flex items-end gap-2">
-                <div className="flex flex-1 flex-col gap-1">
-                  <label htmlFor="medal-account" className="text-sm font-medium">
-                    Account
-                  </label>
-                  <select
-                    id="medal-account"
-                    value={selected.id}
-                    onChange={(e) => setSelectedId(e.target.value)}
-                    className="border-border bg-surface rounded-lg border px-3 py-2.5 text-base"
-                  >
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {nameWithGroup(a.name, infoOf(a))}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                {notesButton(selected)}
-              </div>
-              {groups.map(({ category, medals }) => (
-                <section
-                  key={category}
-                  aria-label={CATEGORY_LABELS[category]}
-                  className="border-border bg-surface rounded-xl border"
-                >
-                  <h2 className="border-border border-b px-3 py-2 text-xs font-semibold tracking-wide uppercase">
-                    {CATEGORY_LABELS[category]}
-                  </h2>
-                  <ul className="divide-border divide-y">
-                    {medals.map((medal) => (
-                      <li key={medal.id} className="flex flex-col gap-2 px-3 py-2">
-                        {medalLabel(medal)}
-                        {progressCell(selected, medal)}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+                          )),
+                        )}
+                      </tr>
+                    )}
+                  />
+                </table>
+              </TableDragContext>
             </div>
           )}
         </>
@@ -424,6 +375,19 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
         open={!!editing}
         medal={editing?.medal ?? null}
         onClose={() => setEditing(null)}
+      />
+      <MedalProgressDialog
+        target={
+          cellAccount && cellMedal
+            ? {
+                account: cellAccount,
+                medal: cellMedal,
+                progress: progressOf(cellAccount, cellMedal),
+              }
+            : null
+        }
+        onClose={() => setCell(null)}
+        onSave={(progress) => cellAccount && cellMedal && save(cellAccount, cellMedal, progress)}
       />
       <NotesDialog account={notesAccount} tab="MEDALS" onClose={() => setNotesFor(null)} />
     </div>

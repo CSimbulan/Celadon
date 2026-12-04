@@ -5,6 +5,8 @@ import {
   customMedalSchema,
   MEDAL_TIERS,
   nextTier,
+  parseProgress,
+  progressProblem,
   targetsSchema,
   TIER_INFO,
   tierOf,
@@ -32,6 +34,19 @@ describe("medals", () => {
     expect(nextTier(targets, 5)).toEqual({ tier: "BRONZE", target: 10, fraction: 0.5 });
     expect(nextTier(targets, 550)).toEqual({ tier: "GOLD", target: 1000, fraction: 0.5 });
     expect(nextTier(targets, 20000)).toBeNull();
+  });
+
+  it("reads a typed count", () => {
+    expect(parseProgress("1,234")).toBe(1234);
+    expect(parseProgress(" 12 345 ")).toBe(12345);
+    expect(parseProgress("")).toBe(0);
+    expect(parseProgress("abc")).toBeNaN();
+    expect(progressProblem("1,234")).toBeNull();
+    expect(progressProblem("")).toBeNull();
+    expect(progressProblem("-3")).toBe("Can't be negative");
+    expect(progressProblem("1.5")).toBe("Use a whole number");
+    expect(progressProblem("2,000,000,000")).toBe("That's too big");
+    expect(progressProblem("abc")).not.toBeNull();
   });
 
   it("checks a medal of one's own", () => {

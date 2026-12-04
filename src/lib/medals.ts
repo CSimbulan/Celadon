@@ -163,6 +163,18 @@ export const progressSchema = z
   .min(0, "Can't be negative")
   .max(PROGRESS_MAX, "That's too big");
 
+/** A typed count as a number: commas and spaces are ignored, and blank is 0 (NaN if not a number). */
+export function parseProgress(text: string): number {
+  const clean = text.replace(/[,\s]/g, "");
+  return clean === "" ? 0 : Number(clean);
+}
+
+/** What's wrong with a typed count, or null when it's fine. */
+export function progressProblem(text: string): string | null {
+  const parsed = progressSchema.safeParse(parseProgress(text));
+  return parsed.success ? null : (parsed.error.issues[0]?.message ?? "Enter a number");
+}
+
 export const targetsSchema = z
   .array(
     z

@@ -3,7 +3,7 @@
 import { useQuery } from "@apollo/client/react";
 import { Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useRef, useState } from "react";
 import type { BattlePartiesQuery as BattlePartiesData } from "@/gql/graphql";
 import {
   BATTLE_RATINGS,
@@ -32,6 +32,13 @@ import { useAccountSearch } from "./AccountSearch";
 import { useBulkFilter } from "./BulkToggle";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
+import {
+  CORNER_DIVIDER,
+  HEADER_DIVIDER,
+  HEADER_HIGHLIGHT,
+  NAME_DIVIDER,
+  useFitHeight,
+} from "./TableBox";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 import { Alert, button } from "./ui";
 
@@ -229,25 +236,6 @@ function AccountName({ name, max = NAME_MAX }: { name: string; max?: number }) {
 }
 
 /**
- * The account column's right edge: a 1px line drawn as an inset shadow, because a sticky cell's own
- * border is left behind when the table scrolls (border-collapse).
- */
-const NAME_DIVIDER = "shadow-[inset_-1px_0_0_var(--border)]";
-
-/** The header row's bottom line, drawn the same way so it stays with the pinned header. */
-const HEADER_DIVIDER = "shadow-[inset_0_-1px_0_var(--border)]";
-
-/** The top-left corner cell: both lines (right and bottom). */
-const CORNER_DIVIDER = "shadow-[inset_-1px_-1px_0_var(--border)]";
-
-/**
- * A hovered header's light blue (--highlight), laid over the surface color so it stays solid: the
- * pinned headers sit over cells scrolling under them, and dark mode's highlight is see-through.
- */
-const HEADER_HIGHLIGHT =
-  "[background:linear-gradient(var(--highlight),var(--highlight)),var(--surface)]";
-
-/**
  * Party icon sizes in pixels, the same on every screen (the grid and the phone list), whether the
  * side nav is open or not; the grid scrolls sideways when it doesn't fit.
  */
@@ -260,32 +248,6 @@ const ICON_SIZES: Record<Exclude<View, "compact">, number> = { small: 24, large:
 function detailedCellSize(icon: number) {
   const letter = icon >= 28 ? 20 : 16;
   return { width: 3 * icon + 10, height: letter + 2 + 2 * icon + 2 + 10 };
-}
-
-/**
- * The tallest the grid's scrolling box can be and still end on screen when the page is at the
- * top: the window height less where the box starts (and a little room), at least 320px. Measured
- * again when the window or anything above the box changes size (the controls wrap, say).
- */
-function useFitHeight(box: RefObject<HTMLElement | null>, active: boolean): number | undefined {
-  const [height, setHeight] = useState<number>();
-  useEffect(() => {
-    const el = box.current;
-    if (!active || !el) return;
-    const measure = () => {
-      const top = el.getBoundingClientRect().top + window.scrollY;
-      setHeight(Math.max(320, Math.floor(window.innerHeight - top - 24)));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    const observer = new ResizeObserver(measure);
-    observer.observe(document.body);
-    return () => {
-      window.removeEventListener("resize", measure);
-      observer.disconnect();
-    };
-  }, [box, active]);
-  return height;
 }
 
 /**

@@ -903,6 +903,7 @@ export const MedalsQuery = graphql(`
         groupId
         friendCode
         referralCode
+        position(tab: MEDALS)
         notes {
           ...NoteFields
         }

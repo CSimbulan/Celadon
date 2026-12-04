@@ -93,7 +93,7 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - Account order: fractional `position` keys (`src/lib/position.ts`, from Maple Flow); `moveAccount`
   takes neighbour ids. Column sorts are `src/lib/account-sort.ts`, remembered per device in
   localStorage (`celadon.accountSort`). Rows drag only by their grip.
-- Tables (General, Battle Parties, Lucky Chart, Unown) box groups and drag like the card pages:
+- Tables (General, Battle Parties, Lucky Chart, Unown, Wishlist, Medals) box groups and drag like the card pages:
   both use `useGroupedDrag` and `GroupedDragContext` (`Groups.tsx`), so every fix there applies to
   both. `DraggableRows.tsx` draws a table's runs, one `<tbody>` each: a group's box (2px border in
   its color, a tint, a label row that drags the whole group, its accounts' rows sliding inside) or
@@ -101,12 +101,11 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   The lifted copy is a compact name card (or the group's label and names), kept inside the table's
   scrolling box (`keepInView`); a whole row wouldn't line up outside the table. Sticky cells take
   `row.cellBg` so they match the box. A drag while sorted another way saves the order shown as the
-  tab's own order and switches to it (Your Order on General). Medals has accounts as columns, so it
-  has no row dragging.
+  tab's own order and switches to it (Your Order on General).
 - Every other page has a Sort By dropdown (`SortBy.tsx`, `usePageSort`, `sortForPage`),
   remembered per device as `celadon.sort.<page>`: Same as General (follows General's current
   sort, the default for Lucky, Unown and Medals), the page's own drag order (Battle Order / Outbox
-  Order, the default there; Lucky Order / Unown Order, `ownByDefault: false`), Name, Team, Group,
+  Order, the default there; Lucky Order / Unown Order / Medal Order, `ownByDefault: false`), Name, Team, Group,
   Level and one page count (Lucky
   Friends, Letters Caught, Platinum Medals, Top-Rated Parties, Party Rank, Pokémon Count). Page
   queries take `...SortFields` (General's fields and `generalPosition`). Card pages box each run
@@ -333,6 +332,23 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   drag order (`WISHLIST`).
 - Box looks differ by icon and outline, not only color: Needs an empty box, Has a check on brand
   green, Replace ⇄ on gold, Not Needed a dash with a dashed outline.
+
+## Medals
+
+- `/medals` (`MedalsTracker.tsx`; catalog, tiers and parsing in `src/lib/medals.ts`): accounts as
+  draggable rows (own order `MEDALS`), medals as fixed-width columns (`MEDAL_COLUMN_REM`) under a
+  category header row, names cut short (full name and description on hover). Phones get the same
+  table, scrolling both ways in a box that ends on screen (`useFitHeight`, `TableBox.ts`, shared
+  with Battle Parties).
+- Views (localStorage `celadon.medalsView`): Compact shows the tier badge; Detailed (default) the
+  badge, the count and the bar to the next tier (full at platinum).
+- A medal's name opens `MedalDialog` (built-in: targets only; one's own: everything, Delete). A
+  cell opens `MedalProgressDialog`: rank buttons (None and the four tiers in their colors, the
+  celadon gradient along each tier's bottom, a ring on the one reached) set the count to that
+  target; typing the count picks the rank and moves the bar. Save and Exit; Exit, Escape and a
+  click outside ask "Discard Changes?" (a nested dialog) only when the count changed.
+- Not Platinum Yet hides medals every shown account has finished; the chip search picks
+  accounts (account chips) and medals (medal and text chips).
 
 ## Pokémon data
 
