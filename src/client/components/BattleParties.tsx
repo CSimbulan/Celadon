@@ -17,6 +17,7 @@ import {
   type PartyType,
 } from "@/lib/battle";
 import { levelRank, type Rank } from "@/lib/battle-rank";
+import { BATTLE_FLAGS } from "@/lib/owned-pokemon";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { BattlePartiesQuery } from "../operations";
 import { BattlePartyDialog, partySummary, type PartyTarget } from "./BattlePartyDialog";
@@ -27,6 +28,7 @@ import { PartyTypeBadge, PokemonAvatar } from "./PokemonBadges";
 import { TeamEmblem } from "./TeamChip";
 import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
+import { useAccountSearch } from "./AccountSearch";
 import { useBulkFilter } from "./BulkToggle";
 import { SortBy, usePageSort } from "./SortBy";
 import { useSavedView, ViewToggle } from "./ViewToggle";
@@ -35,6 +37,9 @@ import { Alert, button } from "./ui";
 type Account = BattlePartiesData["me"]["accounts"][number];
 
 const NONE: never[] = [];
+
+/** The tags the search offers here: the ones a party member can have. */
+const PARTY_SEARCH_FLAGS = ["shiny", ...BATTLE_FLAGS] as const;
 
 /** How many of an account's parties are rated S or A. */
 const topRatedParties = (account: Account) =>
@@ -288,7 +293,9 @@ function useFitHeight(box: RefObject<HTMLElement | null>, active: boolean): numb
  * Wider screens show a heatmap of accounts against types: each cell shows the party's six Pokémon
  * and its rank (S to D), large (the default) or small, or in Compact only the rank (see VIEWS).
  * Phones show one account's 19 parties. Tapping a party opens its editor. "Needs Work Only" (C, D and
- * unrated) fades (grid) or hides (list) the rest.
+ * unrated) fades (grid) or hides (list) the rest. The search picks accounts (account, group and
+ * team chips) and Pokémon (tag and text chips): parties without a matching Pokémon fade (grid) or
+ * hide (list) the same way, and accounts with none are left out unless picked.
  */
 export function BattleParties() {
   const { data, loading, error } = useQuery(BattlePartiesQuery);
@@ -312,7 +319,25 @@ export function BattleParties() {
     extraOf: topRatedParties,
     groupInfo,
   });
-  const drag = useTableDrag(sorted, {
+  const search = useAccountSearch({
+    accounts: sorted,
+    groups: me?.groups ?? NONE,
+    groupInfo,
+    flags: PARTY_SEARCH_FLAGS,
+    placeholder: "Account, group, team, Pokémon, tag or dex number",
+  });
+  /** Whether the party has a Pokémon the search's tag and text chips find. */
+  const partyMatches = (account: Account, type: PartyType) =>
+    partyOf(account, type).members.some((m) => search.matchesPokemon(account, m));
+  const rows = sorted.filter(
+    (a) =>
+      search.matchesAccount(a) &&
+      (!search.searchesPokemon ||
+        search.pickedAccounts.has(a.id) ||
+        PARTY_TYPES.some((t) => partyMatches(a, t))),
+  );
+  const drag = useTableDrag(rows, {
+    disabled: search.filtering,
     groups: groupInfo,
     tab: "BATTLE",
     ownOrder: sort.key === "own",
@@ -331,6 +356,10 @@ export function BattleParties() {
   const target = editingAccount ? partyOf(editingAccount, editing.type) : null;
 
   const allParties = accounts.flatMap((a) => PARTY_TYPES.map((t) => partyOf(a, t)));
+  /** Faded in the grid, left out of the phone list. */
+  const hiddenParty = (p: PartyTarget, account: Account) =>
+    (onlyNeedsWork && !needsWork(p.rating)) ||
+    (search.searchesPokemon && !partyMatches(account, p.type));
   const needingWork = allParties.filter((p) => needsWork(p.rating)).length;
 
   const notesButton = (account: Account) => {
@@ -400,7 +429,7 @@ export function BattleParties() {
         <div role="status" className="text-muted p-8 text-center text-sm">
           Loading the parties…
         </div>
-      ) : me && accounts.length === 0 ? (
+      ) : me && sorted.length === 0 ? (
         <div className="border-border flex w-full max-w-lg flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">
@@ -413,6 +442,7 @@ export function BattleParties() {
         </div>
       ) : me ? (
         <>
+          {search.box}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <SortBy {...sortBy} />
             {bulk.toggle}
@@ -452,8 +482,14 @@ export function BattleParties() {
             </ul>
           </div>
 
+          {accounts.length === 0 && (
+            <p className="text-muted border-border rounded-xl border border-dashed p-6 text-center text-sm">
+              Nothing matches. Try another search.
+            </p>
+          )}
+
           {/* Wider screens: accounts against types. */}
-          <div className="hidden md:block">
+          <div className={accounts.length ? "hidden md:block" : "hidden"}>
             {/* Scrolls both ways inside a box that ends on screen (useFitHeight), so the header row,
                 the account column and the sideways scrollbar all stay in view. */}
             <div
@@ -519,7 +555,7 @@ export function BattleParties() {
                         </th>
                         {PARTY_TYPES.map((type) => {
                           const party = partyOf(account, type);
-                          const faded = onlyNeedsWork && !needsWork(party.rating);
+                          const faded = hiddenParty(party, account);
                           const empty = party.members.length === 0 && !party.rating;
                           const letter = party.rating ? (
                             <RatingLetter
@@ -609,7 +645,7 @@ export function BattleParties() {
               </div>
               <ul className="border-border bg-surface divide-border divide-y rounded-xl border">
                 {PARTY_TYPES.map((type) => partyOf(selected, type))
-                  .filter((p) => !onlyNeedsWork || needsWork(p.rating))
+                  .filter((p) => !hiddenParty(p, selected))
                   .map((party) => {
                     return (
                       <li key={party.type}>

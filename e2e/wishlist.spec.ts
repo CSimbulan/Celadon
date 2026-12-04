@@ -80,6 +80,24 @@ test("mark Wishlist boxes, edit the columns and see what each account needs", as
     "Shiny Rayquaza 2 of 3 for Misty: Has",
   );
 
+  // Search: Pokémon text and tags pick the columns, account chips the rows.
+  const search = page.getByRole("combobox", { name: "Search" });
+  await search.fill("zac");
+  await search.press("Enter");
+  await expect(table.getByRole("columnheader", { name: "Zacian", exact: true })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Zamazenta" })).toHaveCount(0);
+  await search.fill("ash");
+  await page.getByRole("option", { name: /^Ash/ }).click();
+  await expect(box("Zacian for Ash")).toBeVisible();
+  await expect(box("Zacian for Misty")).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await search.fill("shin");
+  await page.getByRole("option", { name: /^Shiny/ }).click();
+  await expect(table.getByRole("columnheader")).toHaveCount(3); // Account, Shiny Rayquaza, Needed
+  await expect(box("Shiny Rayquaza 2 of 3 for Misty")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await expect(table.getByRole("columnheader", { name: "Zamazenta" })).toBeVisible();
+
   // Cards: only what each account still needs (Ash has Zacian; Kyurem is to be replaced).
   await page.getByRole("button", { name: "Cards" }).click();
   const ash = page.getByRole("list", { name: "Ash's Wishlist" });

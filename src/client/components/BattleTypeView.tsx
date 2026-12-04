@@ -31,6 +31,7 @@ import {
   ratingOf,
   type PartyType,
 } from "@/lib/battle";
+import { BATTLE_FLAGS } from "@/lib/owned-pokemon";
 import { BattlePartiesQuery, SetBattlePartyMutation } from "../operations";
 import { BattlePartyDialog, type PartyTarget } from "./BattlePartyDialog";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
@@ -54,6 +55,7 @@ import {
   type CardSortable,
 } from "./Groups";
 import { PokemonDetailsDialog } from "./PokemonDetailsDialog";
+import { useAccountSearch } from "./AccountSearch";
 import { useBulkFilter } from "./BulkToggle";
 import { SortBy, usePageSort } from "./SortBy";
 import { RatingLetter } from "./RatingLetter";
@@ -68,6 +70,9 @@ const TOUCH = { activationConstraint: { delay: 200, tolerance: 6 } };
 const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates };
 
 const NONE: never[] = [];
+
+/** The tags the search offers here: the ones a party member can have. */
+const PARTY_SEARCH_FLAGS = ["shiny", ...BATTLE_FLAGS] as const;
 
 /** The party's rank as a number to sort by: S highest, unrated 0. */
 function rankValue(account: Account, type: PartyType) {
@@ -88,7 +93,9 @@ function partyOf(account: Account, type: PartyType): PartyTarget {
 
 /**
  * One type's parties across every account (/battle/fire): a card per account with its six slots,
- * empty ones dashed. The type chips switch type; "Edit Party" opens that party's editor.
+ * empty ones dashed. The type chips switch type; "Edit Party" opens that party's editor. The search
+ * picks accounts (account, group and team chips) and Pokémon (tag and text chips): accounts whose
+ * party has no matching Pokémon are left out unless picked, and the other Pokémon fade.
  */
 export function BattleTypeView({ type }: { type: PartyType }) {
   const { data, loading, error } = useQuery(BattlePartiesQuery);
@@ -112,12 +119,20 @@ export function BattleTypeView({ type }: { type: PartyType }) {
     groupInfo,
   });
   const ownOrder = sort.key === "own";
-  const shown = useMemo(
-    () =>
-      accounts.filter((a) =>
-        passesGroupFilter(filter, a.groupId ? groupInfo.get(a.groupId) : undefined),
-      ),
-    [accounts, filter, groupInfo],
+  const search = useAccountSearch({
+    accounts,
+    groups: me?.groups ?? NONE,
+    groupInfo,
+    flags: PARTY_SEARCH_FLAGS,
+    placeholder: "Account, group, team, Pokémon, tag or dex number",
+  });
+  const shown = accounts.filter(
+    (a) =>
+      passesGroupFilter(filter, a.groupId ? groupInfo.get(a.groupId) : undefined) &&
+      search.matchesAccount(a) &&
+      (!search.searchesPokemon ||
+        search.pickedAccounts.has(a.id) ||
+        partyOf(a, type).members.some((m) => search.matchesPokemon(a, m))),
   );
   const label = partyTypeLabel(type);
   const editingAccount = accounts.find((a) => a.id === editing);
@@ -161,6 +176,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
         </nav>
       </div>
 
+      {me && accounts.length > 0 && search.box}
       {me && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <SortBy {...sortBy} />
@@ -197,7 +213,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
             layout="grid"
             label="Accounts"
             cardRem={ACCOUNT_CARD_REM}
-            disabled={isGroupFilterOn(filter)}
+            disabled={isGroupFilterOn(filter) || search.filtering}
             ownOrder={ownOrder}
             onUseOwnOrder={() => sortBy.onChange({ key: "own", dir: "asc" })}
             onProblem={setProblem}
@@ -210,6 +226,7 @@ export function BattleTypeView({ type }: { type: PartyType }) {
                 label={label}
                 onEdit={() => setEditing(account.id)}
                 onViewSlot={(index) => setViewing({ accountId: account.id, index })}
+                faded={(m) => search.searchesPokemon && !search.matchesPokemon(account, m)}
               />
             )}
           />
@@ -236,6 +253,7 @@ function AccountCard({
   label,
   onEdit,
   onViewSlot,
+  faded,
 }: {
   account: Account;
   sortable: CardSortable;
@@ -243,6 +261,8 @@ function AccountCard({
   label: string;
   onEdit: () => void;
   onViewSlot: (index: number) => void;
+  /** Whether a Pokémon fades, because the search doesn't find it. */
+  faded: (member: Member) => boolean;
 }) {
   const party = partyOf(account, type);
   const [saveParty] = useMutation(SetBattlePartyMutation);
@@ -341,6 +361,7 @@ function AccountCard({
                     ).length
                   }
                   onView={() => onViewSlot(i)}
+                  faded={faded(m)}
                 />
               ) : (
                 <li key={`empty-${i}`} aria-label="Empty slot">
@@ -368,9 +389,12 @@ function PartySlotItem({
   accountName,
   openNotes,
   onView,
+  faded,
 }: {
   member: Member;
   accountName: string;
+  /** Shown faded (the search doesn't find it); full again on hover or focus. */
+  faded: boolean;
   /** Open (not done) notes on this Pokémon, shown in the top-right corner like Edit Party's. */
   openNotes: number;
   onView: () => void;
@@ -388,7 +412,7 @@ function PartySlotItem({
         onClick={onView}
         aria-label={`${baseName(member)}'s details for ${accountName}${openNotes ? ` (${openNotes} open notes)` : ""}`}
         title={baseName(member)}
-        className={`${tileClass(member)} cursor-grab touch-none active:cursor-grabbing ${isDragging ? "z-10 shadow-lg" : ""}`}
+        className={`${tileClass(member)} cursor-grab touch-none transition-opacity active:cursor-grabbing ${isDragging ? "z-10 shadow-lg" : ""} ${faded ? "opacity-25 hover:opacity-100 focus-visible:opacity-100" : ""}`}
       >
         <PokemonTileBody
           pokemon={member}

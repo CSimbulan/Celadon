@@ -160,6 +160,30 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   on the `accountIds` array: that would allow only one lucky friend per account. Wider screens
   show a grid, phones one account's list; both use the same "Ash and Misty" toggle buttons.
 
+### Chip search
+
+- Outbox, Battle Parties (grid and type pages) and Wishlist share one Search box:
+  `useAccountSearch` (`AccountSearch.tsx`) gives the box (`ChipSearch.tsx`) and matchers; the
+  rules and parser are pure, in `src/lib/search-chips.ts` (unit tested). Typing suggests accounts,
+  groups, teams (not No Team) and the page's tags (its own flags plus Legendary, Mythical, Ultra
+  Beast, Costume), plus "Search for “…”"; each pick is a chip, Backspace in an empty box removes the
+  last. Typed text searches at once. Account and group chips follow renames and drop out when
+  deleted or hidden. Dragging is off while anything is picked or typed.
+- Text (typed or a chip) matches a Pokémon's name with its tags, its whole dex number, data tag
+  labels, and the account's name, group and team (not No Team). One text chip can combine parts
+  (`parseExpr`): "," is or, "&" is and, read left to right with neither first; brackets group.
+  Each part is plain text. Combined text only offers itself as a suggestion.
+- Two ways to combine chips: the Outbox ORs everything (`matchesAny`, the owner asked). Pages of
+  accounts against Pokémon (`matchesAccount` + `matchesPokemon`): account, group and team chips
+  pick accounts, tag and text chips pick Pokémon, so Ash + "mewtwo" is Ash's Mewtwo. Accounts
+  picked by a chip (or in a picked group or team) always show, even with no matching Pokémon.
+- Battle Parties grid: accounts without a matching party are left out; parties without a matching
+  Pokémon fade (like Needs Work Only); the phone list hides them. Type pages: accounts whose party
+  has no match are left out; non-matching Pokémon fade. Wishlist: rows by account chips (and having
+  a matching column), columns by tag/text chips; Needed counts only the columns shown.
+- The suggestion list isn't modal (`modal={false}`) and is named "Suggestions": while it's open
+  the page must stay reachable (it stays open when picking several).
+
 ## Battle parties
 
 - Pokémon details (`OwnedPokemonDetails.tsx`): with the IVs and base stats, level and CP fill
@@ -216,15 +240,9 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   scene behind it) and name; shiny/purified icons top-left, X top-right, ×quantity bottom-right,
   a note icon bottom-left. Other tags show in the tooltip and Edit. Clicking it opens Edit
   (quantity is changed there).
-- One Search box (`ChipSearch.tsx`, logic in `src/lib/search-chips.ts`) replaces the old search,
-  account and tag filters: typing suggests accounts, groups, teams (not No Team) and tags (and
-  "Search for “…”"), and each pick becomes a chip; Backspace in an empty box removes the last
-  one. Every chip widens the search (OR): Ash + Lucky shows all of Ash's Pokémon and every lucky
-  one; a picked account shows even when empty (so do a picked group's or team's accounts). Text,
-  typed or as a chip, matches the Pokémon's name (with its tags), note, account, group or team
-  name (not No Team), or data tags (Legendary…), or its whole dex number. One text chip can
-  combine parts (`parseExpr`): "," is or, "&" is and, read left to right with neither first;
-  brackets group. Each part is plain text. Combined text only offers itself as a suggestion.
+- One Search box replaces the old search, account and tag filters (see "Chip search" under
+  Accounts). Here every chip widens the search (`matchesAny`): Ash + Lucky shows all of Ash's
+  Pokémon and every lucky one. Text also matches each Pokémon's note.
 - X (and Delete in Edit) removes the entry at once and shows an Undo bar for 8 seconds. Undo calls
   `addTradeFodder` with the saved Pokémon, quantity and note; the Pokémon keeps its own `id`, so
   notes on it (which deleting doesn't remove) show again.

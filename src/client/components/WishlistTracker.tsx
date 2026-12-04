@@ -10,12 +10,14 @@ import {
   slotsOf,
   stillNeeded,
   trimSlots,
+  WISHLIST_FLAGS,
   WISH_LABELS,
   WISH_STATES,
   type WishState,
 } from "@/lib/wishlist";
 import { SetWishlistSlotMutation, WishlistQuery } from "../operations";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
+import { useAccountSearch } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import {
   GroupedAccountList,
@@ -109,7 +111,8 @@ function neededText(slots: readonly WishState[]): string {
  * The Wishlist: what each account still needs. The owner picks the columns (Edit Columns); each
  * account has `count` boxes per column, and a click on one moves it through Needs, Has, Replace
  * and Not Needed. Shown as a table (accounts against columns) or as account cards listing what
- * each one still needs; both drag to reorder.
+ * each one still needs; both drag to reorder. The search picks rows (account, group and team chips)
+ * and columns (tag and text chips) apart: Ash and "mewtwo" show Ash's Mewtwo boxes.
  */
 export function WishlistTracker() {
   const { data, loading, error } = useQuery(WishlistQuery);
@@ -149,8 +152,32 @@ export function WishlistTracker() {
   });
   const infoOf = (a: { groupId: string | null }) =>
     a.groupId ? groupInfo.get(a.groupId) : undefined;
-  const shown = sorted.filter((a) => passesGroupFilter(groupFilter, infoOf(a)));
-  const dragOff = isGroupFilterOn(groupFilter);
+  const search = useAccountSearch({
+    accounts: sorted,
+    groups: me?.groups ?? NONE,
+    groupInfo,
+    flags: WISHLIST_FLAGS,
+    placeholder: "Account, group, team, Pokémon, tag or dex number",
+  });
+  const columnMatches = (account: Account, column: WishlistColumn) =>
+    search.matchesPokemon(account, column.pokemon);
+  // Rows: accounts the account chips pass that have a column the Pokémon chips find (picked
+  // accounts always show). Columns: those found for any shown row.
+  const shown = sorted.filter(
+    (a) =>
+      passesGroupFilter(groupFilter, infoOf(a)) &&
+      search.matchesAccount(a) &&
+      (!search.searchesPokemon ||
+        search.pickedAccounts.has(a.id) ||
+        columns.some((c) => columnMatches(a, c))),
+  );
+  const shownColumns = search.searchesPokemon
+    ? columns.filter((c) => shown.some((a) => columnMatches(a, c)))
+    : columns;
+  /** What's still needed in the columns shown. */
+  const neededShown = (account: Account) =>
+    shownColumns.reduce((sum, c) => sum + stillNeeded(slotsFor(account, c)), 0);
+  const dragOff = isGroupFilterOn(groupFilter) || search.filtering;
   const dragOptions = {
     groups: groupInfo,
     tab: "WISHLIST" as const,
@@ -254,6 +281,7 @@ export function WishlistTracker() {
         </div>
       ) : me ? (
         <>
+          {columns.length > 0 && search.box}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <SortBy {...sortBy} />
             {bulk.toggle}
@@ -280,6 +308,10 @@ export function WishlistTracker() {
                 Edit Columns
               </button>
             </div>
+          ) : shown.length === 0 || shownColumns.length === 0 ? (
+            <p className="text-muted border-border rounded-xl border border-dashed p-6 text-center text-sm">
+              Nothing matches. Try another search or filter.
+            </p>
           ) : view === "list" ? (
             <div className="border-border bg-surface max-w-full overflow-x-auto rounded-xl border">
               <TableDragContext drag={drag}>
@@ -289,7 +321,7 @@ export function WishlistTracker() {
                       <th className="bg-surface sticky left-0 z-[1]">
                         <span className="sr-only">Account</span>
                       </th>
-                      {columns.map((c) => (
+                      {shownColumns.map((c) => (
                         <th key={c.id} scope="col" className="px-2 py-2 align-bottom">
                           <span className="flex flex-col items-center gap-0.5">
                             {avatar(c, 36)}
@@ -312,7 +344,7 @@ export function WishlistTracker() {
                   </thead>
                   <GroupedRows
                     drag={drag}
-                    colSpan={columns.length + 2}
+                    colSpan={shownColumns.length + 2}
                     renderRow={(account, row) => (
                       <tr ref={row.setNode} style={row.style} className="border-border border-t">
                         <th
@@ -330,12 +362,12 @@ export function WishlistTracker() {
                             )}
                           </span>
                         </th>
-                        {columns.map((c) => (
+                        {shownColumns.map((c) => (
                           <td key={c.id} className="px-2 py-1.5">
                             <span className="flex justify-center gap-1">{boxes(account, c)}</span>
                           </td>
                         ))}
-                        <td className="px-3 font-semibold tabular-nums">{neededOf(account)}</td>
+                        <td className="px-3 font-semibold tabular-nums">{neededShown(account)}</td>
                       </tr>
                     )}
                   />
@@ -360,7 +392,7 @@ export function WishlistTracker() {
                 layout="grid"
                 cardRem={ACCOUNT_CARD_REM}
                 renderCard={(account, sortable) => {
-                  const listed = columns.filter(
+                  const listed = shownColumns.filter(
                     (c) => showAll || stillNeeded(slotsFor(account, c)) > 0,
                   );
                   return (
@@ -372,7 +404,7 @@ export function WishlistTracker() {
                         <>
                           <span className="text-sm font-semibold tabular-nums">
                             <span className="sr-only">Pokémon needed: </span>
-                            {neededOf(account)}
+                            {neededShown(account)}
                           </span>
                           {notesButton(account, `${headerButtonClass} w-auto min-w-8 gap-0.5 px-1`)}
                         </>

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   evalExpr,
+  matchesAccount,
   matchesChips,
+  matchesPokemon,
   parseExpr,
+  searchesPokemon,
   suggest,
   textChip,
   type ChipTarget,
@@ -152,5 +155,37 @@ describe("matchesChips", () => {
     expect(matchesChips(target(), [], "ash&")).toBe(true);
     expect(matchesChips(target(), [misty], "(")).toBe(false);
     expect(matchesChips(target(), [], "(")).toBe(true);
+  });
+});
+
+describe("matchesAccount and matchesPokemon (accounts against Pokémon)", () => {
+  it("picks accounts by account, group and team chips only", () => {
+    expect(matchesAccount(target(), [])).toBe(true);
+    expect(matchesAccount(target(), [lucky, textChip("eevee")])).toBe(true);
+    expect(matchesAccount(target(), [misty])).toBe(false);
+    expect(matchesAccount(target(), [misty, raid])).toBe(true);
+    expect(matchesAccount(target(), [valor, mystic])).toBe(true);
+  });
+
+  it("picks Pokémon by tag and text chips only", () => {
+    expect(matchesPokemon(target(), [misty])).toBe(true);
+    expect(matchesPokemon(target(), [misty, lucky])).toBe(false);
+    expect(matchesPokemon(target(), [lucky, textChip("mewtwo")])).toBe(true);
+    expect(matchesPokemon(target(), [], "eevee")).toBe(false);
+  });
+
+  it("so an account chip and a Pokémon chip narrow each other", () => {
+    const shows = (t: ChipTarget, chips: SearchChip[]) =>
+      matchesAccount(t, chips) && matchesPokemon(t, chips);
+    expect(shows(target(), [ash, textChip("mewtwo")])).toBe(true);
+    expect(shows(target(), [misty, textChip("mewtwo")])).toBe(false);
+    expect(shows(target(), [ash, textChip("eevee")])).toBe(false);
+  });
+
+  it("knows when the Pokémon are being searched", () => {
+    expect(searchesPokemon([ash, raid, mystic])).toBe(false);
+    expect(searchesPokemon([ash, lucky])).toBe(true);
+    expect(searchesPokemon([], "mew")).toBe(true);
+    expect(searchesPokemon([], " & ")).toBe(false);
   });
 });

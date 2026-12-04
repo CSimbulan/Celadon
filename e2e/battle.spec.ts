@@ -122,6 +122,31 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   ).toBeVisible();
   await page.getByRole("button", { name: "Needs Work Only" }).click();
 
+  // Search: Pokémon text and tags keep the accounts and parties that have a match (the grid fades
+  // the other parties, the phone list hides them); account chips pick accounts.
+  const searchBox = page.getByRole("combobox", { name: "Search" });
+  await searchBox.fill("chari");
+  await searchBox.press("Enter");
+  await expect(page.getByText("18 of 19 parties need work")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fire party for Misty", exact: true })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("button", { name: "Fire party for Ash", exact: true })).toBeVisible();
+  if (isMobile)
+    await expect(
+      page.getByRole("button", { name: "Water party for Ash", exact: true }),
+    ).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await searchBox.fill("mis");
+  await page.getByRole("option", { name: /^Misty/ }).click();
+  await expect(page.getByText("19 of 19 parties need work")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await searchBox.fill("meg");
+  await page.getByRole("option", { name: /^Mega/ }).click();
+  await expect(page.getByText("18 of 19 parties need work")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await expect(page.getByText("37 of 38 parties need work")).toBeVisible();
+
   // Party Icons Large (the default), Small or Compact, remembered on this device.
   const view = page.getByRole("group", { name: "View" });
   await expect(view.getByRole("button", { name: "Party Icons Large" })).toHaveAttribute(
@@ -151,6 +176,17 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   ]);
   const mistyCard = page.getByRole("listitem", { name: "Misty", exact: true });
   await expect(mistyCard.getByRole("listitem", { name: "Empty slot" })).toHaveCount(6);
+  // The search here too: an account chip, then a Pokémon no party has.
+  const typeSearch = page.getByRole("combobox", { name: "Search" });
+  await typeSearch.fill("mis");
+  await page.getByRole("option", { name: /^Misty/ }).click();
+  await expect(ashCard).toHaveCount(0);
+  await expect(mistyCard).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await typeSearch.fill("lapras");
+  await expect(page.getByText("No accounts match the filters.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
+  await expect(ashCard).toBeVisible();
   // Edit Party opens the editor on this page.
   await mistyCard.getByRole("button", { name: "Edit Fire party for Misty" }).click();
   await page

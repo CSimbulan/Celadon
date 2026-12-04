@@ -1,6 +1,12 @@
-// A search box that collects chips: accounts, groups, teams, tags and bits of text (the
-// Outbox's search). Every chip widens the search: Ash, Lucky and "eevee" find all of Ash's Pokémon, every
-// lucky one and every Eevee. What's still being typed counts as one more text chip.
+// A search box that collects chips: accounts, groups, teams, tags and bits of text, used on the
+// Outbox, Battle Parties and Wishlist pages. What's still being typed counts as one more text chip.
+//
+// Two ways to combine chips:
+// - `matchesChips` (the Outbox): every chip widens the search. Ash, Lucky and "eevee" find all of
+//   Ash's Pokémon, every lucky one and every Eevee.
+// - `matchesAccount` + `matchesPokemon` (pages laid out as accounts against Pokémon): account,
+//   group and team chips pick the accounts, tag and text chips pick the Pokémon, and a Pokémon
+//   shows only when both agree. Ash and "mewtwo" find Ash's Mewtwo. Within each side chips widen.
 //
 // A text chip can combine parts: "," is or, "&" is and, read left to right with neither first
 // ("ash, misty & lucky" is (ash or misty) and lucky); brackets group ("ash, (misty & lucky)").
@@ -119,18 +125,19 @@ export type ChipTarget = {
   hasTag: (tag: string) => boolean;
 };
 
-/** Whether any chip (or the text still being typed) matches. No chips and no text match all. */
-export function matchesChips(target: ChipTarget, chips: SearchChip[], typed = ""): boolean {
-  const live = parseExpr(typed);
-  if (chips.length === 0 && !live) return true;
+/** Account, group and team chips pick accounts; tag and text chips pick Pokémon. */
+export const isAccountChip = (c: SearchChip) =>
+  c.kind === "account" || c.kind === "group" || c.kind === "team";
+
+function chipMatcher(target: ChipTarget) {
   const folded = target.text.map(fold);
   const dex = target.dex == null ? null : String(target.dex);
   const termMatches = (term: string) =>
     folded.some((t) => t.includes(term)) || dex === term.replace(/^#/, "");
   const textMatches = (expr: Expr | null) => !!expr && evalExpr(expr, termMatches);
-  return (
-    textMatches(live) ||
-    chips.some((c) =>
+  return {
+    textMatches,
+    chip: (c: SearchChip) =>
       c.kind === "account"
         ? c.id === target.accountId
         : c.kind === "group"
@@ -140,6 +147,37 @@ export function matchesChips(target: ChipTarget, chips: SearchChip[], typed = ""
             : c.kind === "tag"
               ? target.hasTag(c.id)
               : textMatches(parseExpr(c.label)),
-    )
-  );
+  };
+}
+
+/** Whether any chip (or the text still being typed) matches. No chips and no text match all. */
+export function matchesChips(target: ChipTarget, chips: SearchChip[], typed = ""): boolean {
+  const live = parseExpr(typed);
+  if (chips.length === 0 && !live) return true;
+  const match = chipMatcher(target);
+  return match.textMatches(live) || chips.some(match.chip);
+}
+
+/** Whether any account, group or team chip matches the account (true when there are none). */
+export function matchesAccount(
+  target: Pick<ChipTarget, "accountId" | "groupId" | "team">,
+  chips: SearchChip[],
+): boolean {
+  const picked = chips.filter(isAccountChip);
+  if (picked.length === 0) return true;
+  const match = chipMatcher({ ...target, text: [], hasTag: () => false });
+  return picked.some(match.chip);
+}
+
+/** Whether there's a tag or text chip, or text being typed, to pick Pokémon by. */
+export const searchesPokemon = (chips: SearchChip[], typed = "") =>
+  chips.some((c) => !isAccountChip(c)) || parseExpr(typed) !== null;
+
+/** Whether any tag or text chip (or the typed text) matches the Pokémon (true when none). */
+export function matchesPokemon(target: ChipTarget, chips: SearchChip[], typed = ""): boolean {
+  const picked = chips.filter((c) => !isAccountChip(c));
+  const live = parseExpr(typed);
+  if (picked.length === 0 && !live) return true;
+  const match = chipMatcher(target);
+  return match.textMatches(live) || picked.some(match.chip);
 }
