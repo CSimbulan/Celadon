@@ -821,11 +821,11 @@ function SortableCard<A extends GroupedAccount>({
     },
     isDragging: false,
     setHandle: setActivatorNodeRef,
-    handleProps: {
-      ...attributes,
-      ...(disabled ? {} : listeners),
-      "aria-label": `Drag ${account.name}`,
-    },
+    // Not draggable: no handle role at all, as an aria-disabled "button" would also disable the
+    // links and buttons inside the header for assistive tech (and Playwright).
+    handleProps: disabled
+      ? {}
+      : { ...attributes, ...listeners, "aria-label": `Drag ${account.name}` },
   });
 }
 
@@ -858,7 +858,7 @@ function GroupBox<A extends GroupedAccount>({
       span={span}
       setNode={setNodeRef}
       setHandle={setActivatorNodeRef}
-      handleProps={disabled ? attributes : { ...attributes, ...listeners }}
+      handleProps={disabled ? {} : { ...attributes, ...listeners }}
       draggable={!disabled}
       faded={isDragging}
     >
@@ -923,7 +923,7 @@ function GroupBoxFrame({
       <div
         ref={setHandle}
         {...handleProps}
-        aria-label={`Drag the ${group.name} group`}
+        aria-label={draggable ? `Drag the ${group.name} group` : undefined}
         style={color ? { background: color.background, color: color.text } : undefined}
         // contain-inline-size: a long name or many tags wrap or cut short instead of widening the box.
         className={
