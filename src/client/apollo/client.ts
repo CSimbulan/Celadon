@@ -11,6 +11,7 @@ function makeCache() {
           notes: { merge: false },
           luckyPairs: { merge: false },
           tradeFodder: { merge: false },
+          bulkTradeFodder: { merge: false },
           medals: { merge: false },
           groups: { merge: false },
           wishlistColumns: { merge: false },

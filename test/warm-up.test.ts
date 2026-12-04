@@ -28,7 +28,13 @@ describe("e2e warm-up pages", () => {
 
   it("warms only the pages of the files being run", () => {
     expect(pagesToWarm(["e2e/medals.spec.ts"])).toEqual(["/medals"]);
-    expect(pagesToWarm(["battle", "outbox"])).toEqual(["/battle", "/battle/fire", "/outbox"]);
+    expect(pagesToWarm(["battle", "e2e/outbox.spec"])).toEqual([
+      "/battle",
+      "/battle/fire",
+      "/outbox",
+    ]);
+    // A filter matches every file it's part of, as in Playwright: "outbox" runs outbox-bulk too.
+    expect(pagesToWarm(["outbox"])).toEqual(["/outbox", "/outbox/bulk"]);
     expect(pagesToWarm(["accounts"])).toEqual([]);
   });
 });

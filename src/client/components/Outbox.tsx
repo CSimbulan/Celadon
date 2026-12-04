@@ -6,7 +6,14 @@ import { Check, ChevronDown, Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { TRADE_FLAGS } from "@/lib/owned-pokemon";
-import { AddTradeFodderMutation, DeleteTradeFodderMutation, TradeFodderQuery } from "../operations";
+import {
+  AddBulkTradeFodderMutation,
+  AddTradeFodderMutation,
+  BulkTradeFodderQuery,
+  DeleteBulkTradeFodderMutation,
+  DeleteTradeFodderMutation,
+  TradeFodderQuery,
+} from "../operations";
 import { AccountCardShell, headerButtonClass, HIGHLIGHT_BORDER } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
 import {
@@ -53,6 +60,26 @@ const NONE: never[] = [];
 const LUCKY_MAIN_KEY = "celadon.outboxLuckyMain";
 const ON_OFF = ["on", "off"] as const;
 
+/** The Bulk page's Show level switch, saved per device; on by default. */
+const SHOW_LEVEL_KEY = "celadon.outboxBulkLevel";
+
+/**
+ * The documents for each page. The Bulk page's return the bulk entries under the same name
+ * (`tradeFodder:`), so the page reads and updates either one the same way.
+ */
+const DOCS = {
+  regular: {
+    query: TradeFodderQuery,
+    add: AddTradeFodderMutation,
+    remove: DeleteTradeFodderMutation,
+  },
+  bulk: {
+    query: BulkTradeFodderQuery as typeof TradeFodderQuery,
+    add: AddBulkTradeFodderMutation as typeof AddTradeFodderMutation,
+    remove: DeleteBulkTradeFodderMutation as typeof DeleteTradeFodderMutation,
+  },
+};
+
 /**
  * The Outbox: the Pokémon each account will send to the main account (stored as Trade Fodder).
  * Shown as a row per account (its Pokémon side by side) or as account cards; both drag to
@@ -60,11 +87,19 @@ const ON_OFF = ["on", "off"] as const;
  * narrows both; + on an account adds to it, and
  * X on a Pokémon removes it, with Undo (which adds it back, same id, so its notes return too).
  * With `scopeId` (/outbox/<id>, from the side nav) it shows only that account or group.
+ * `bulk` is the Bulk page (/outbox/bulk): the same, with its own Pokémon (shown nowhere else) and
+ * a Show level switch. Both share the account order and the Outbox notes.
  */
-export function Outbox({ scopeId }: { scopeId?: string } = {}) {
-  const { data, loading, error } = useQuery(TradeFodderQuery);
-  const [deleteEntry] = useMutation(DeleteTradeFodderMutation);
-  const [addEntry] = useMutation(AddTradeFodderMutation);
+export function Outbox({
+  scopeId,
+  bulk: bulkPage = false,
+}: { scopeId?: string; bulk?: boolean } = {}) {
+  const docs = DOCS[bulkPage ? "bulk" : "regular"];
+  const { data, loading, error } = useQuery(docs.query);
+  const [deleteEntry] = useMutation(docs.remove);
+  const [addEntry] = useMutation(docs.add);
+  const [showLevel, setShowLevel] = useSavedView(SHOW_LEVEL_KEY, ON_OFF, "on");
+  const levelsShown = bulkPage && showLevel === "on";
   const [dialog, setDialog] = useState<OutboxDialogMode | null>(null);
   // The last Pokémon removed, while its Undo bar shows.
   const [removed, setRemoved] = useState<{ entry: OutboxEntry; accountName: string } | null>(null);
@@ -238,12 +273,20 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Outbox</h1>
-          <p className="text-muted mt-1 text-sm">
-            What each account will send to your main. Adding one an account already has adds to its
-            count.
-          </p>
+        <div className="flex flex-col gap-3">
+          <OutboxPages bulk={bulkPage} scopeId={scopeId} />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">
+              {bulkPage ? "Bulk Outbox" : "Outbox"}
+            </h1>
+            <p className="text-muted mt-1 text-sm">
+              {bulkPage
+                ? "Bulk Pokémon each account will send to your main, kept apart from the Outbox. " +
+                  "Adding one an account already has (at the same level) adds to its count."
+                : "What each account will send to your main. Adding one an account already has " +
+                  "adds to its count."}
+            </p>
+          </div>
         </div>
         {accounts.length > 0 && (
           <button
@@ -286,6 +329,18 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
             {!pageScope.single && <SortBy {...sortBy} />}
             {!pageScope.scoped && bulk.toggle}
             <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
+            {bulkPage && (
+              <label className="flex items-center gap-2 text-sm whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={showLevel === "on"}
+                  onChange={(e) => setShowLevel(e.target.checked ? "on" : "off")}
+                  className="size-4"
+                />
+                Show level
+              </label>
+            )}
             {mainAccount && (
               <LuckyWithMainMenu
                 mainName={mainAccount.name}
@@ -372,6 +427,7 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
                             accountName={account.name}
                             onEdit={() => setDialog({ kind: "edit", entry })}
                             onRemove={() => remove(entry)}
+                            showLevel={levelsShown}
                           />
                         ))}
                         <OutboxAddTile accountName={account.name} onAdd={() => addTo(account.id)} />
@@ -410,6 +466,7 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
                         accountName={account.name}
                         onEdit={() => setDialog({ kind: "edit", entry })}
                         onRemove={() => remove(entry)}
+                        showLevel={levelsShown}
                       />
                     ))}
                     <OutboxAddTile accountName={account.name} onAdd={() => addTo(account.id)} />
@@ -430,6 +487,7 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
           setDialog(null);
           remove(entry);
         }}
+        bulk={bulkPage}
       />
       {removed && (
         <div
@@ -448,6 +506,38 @@ export function Outbox({ scopeId }: { scopeId?: string } = {}) {
       )}
       <NotesDialog account={notesAccount} tab="TRADE" onClose={() => setNotesFor(null)} />
     </div>
+  );
+}
+
+/**
+ * The Outbox / Bulk switch above the heading: links between the two pages, keeping the account or
+ * group the page is filtered to.
+ */
+function OutboxPages({ bulk, scopeId }: { bulk: boolean; scopeId?: string }) {
+  const suffix = scopeId ? `/${scopeId}` : "";
+  const pages = [
+    { label: "Outbox", href: `/outbox${suffix}`, current: !bulk },
+    { label: "Bulk", href: `/outbox/bulk${suffix}`, current: bulk },
+  ];
+  return (
+    <nav aria-label="Outbox pages">
+      <ul className="border-border flex w-fit overflow-hidden rounded-full border text-sm font-medium">
+        {pages.map((p) => (
+          <li key={p.label}>
+            <Link
+              href={p.href}
+              aria-current={p.current ? "page" : undefined}
+              className={
+                "block px-3 py-1.5 transition-colors " +
+                (p.current ? "bg-celadon-blue text-on-blue" : "text-foreground hover:bg-highlight")
+              }
+            >
+              {p.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

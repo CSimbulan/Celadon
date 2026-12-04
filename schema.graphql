@@ -227,9 +227,9 @@ type Move {
 
 type Mutation {
   """
-  Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to that entry's quantity (its note is kept). Returns the owner.
+  Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to that entry's quantity (its note is kept). `bulk` adds it to the Bulk page instead, kept apart from the regular entries. Returns the owner.
   """
-  addTradeFodder(accountId: ID!, note: String, pokemon: OwnedPokemonInput!, quantity: Int = 1): User!
+  addTradeFodder(accountId: ID!, bulk: Boolean = false, note: String, pokemon: OwnedPokemonInput!, quantity: Int = 1): User!
 
   """
   Add a Pokémon (with tags) to the end of the Wishlist, with `count` boxes per account. Returns the owner.
@@ -373,7 +373,7 @@ type Mutation {
   updateNote(category: NoteCategory, done: Boolean, id: ID!, priority: NotePriority, text: String): NoteChangePayload!
 
   """
-  Change an entry's tags, quantity or note (leave out what stays). Changing the tags to match another entry of the same account merges the two. Returns the owner.
+  Change an entry's tags, quantity or note (leave out what stays). Changing the tags to match another entry of the same account (and page: regular or bulk) merges the two. Returns the owner.
   """
   updateTradeFodder(id: ID!, note: String, pokemon: OwnedPokemonInput, quantity: Int): User!
 
@@ -641,6 +641,11 @@ enum UnownVariant {
 type User {
   """Their Pokémon GO accounts, in their own order."""
   accounts: [GoAccount!]!
+
+  """
+  Every account's bulk Pokémon to trade (the Outbox's Bulk page), oldest first.
+  """
+  bulkTradeFodder: [TradeFodder!]!
   email: String!
 
   """Their account groups: favorites first, then by name."""
@@ -657,7 +662,7 @@ type User {
   """Every note on every account: open first, High first, newest first."""
   notes: [Note!]!
 
-  """Every account's Pokémon to trade, oldest first."""
+  """Every account's Pokémon to trade (not the bulk ones), oldest first."""
   tradeFodder: [TradeFodder!]!
 
   """

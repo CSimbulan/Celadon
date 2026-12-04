@@ -259,6 +259,9 @@ export const DeleteAccountMutation = graphql(`
       tradeFodder {
         id
       }
+      bulkTradeFodder {
+        id
+      }
     }
   }
 `);
@@ -275,6 +278,9 @@ export const DeleteAccountsMutation = graphql(`
         ...NoteFields
       }
       tradeFodder {
+        id
+      }
+      bulkTradeFodder {
         id
       }
     }
@@ -616,6 +622,89 @@ export const DeleteTradeFodderMutation = graphql(`
     deleteTradeFodder(id: $id) {
       id
       tradeFodder {
+        ...TradeFodderFields
+      }
+    }
+  }
+`);
+
+/**
+ * The Outbox's Bulk page: the same as TradeFodderQuery with the bulk entries, under the same
+ * name (`tradeFodder:`), so the page reads either one the same way.
+ */
+export const BulkTradeFodderQuery = graphql(`
+  query BulkTradeFodder {
+    me {
+      id
+      groups {
+        ...GroupFields
+      }
+      accounts {
+        ...SortFields
+        id
+        name
+        team
+        groupId
+        position(tab: TRADE)
+        notes {
+          ...NoteFields
+        }
+      }
+      tradeFodder: bulkTradeFodder {
+        ...TradeFodderFields
+      }
+      luckyPairs {
+        id
+        accountIds
+      }
+    }
+  }
+`);
+
+/** The Bulk page's mutations: the same as the Outbox's, with the bulk entries back. */
+export const AddBulkTradeFodderMutation = graphql(`
+  mutation AddBulkTradeFodder(
+    $accountId: ID!
+    $pokemon: OwnedPokemonInput!
+    $quantity: Int
+    $note: String
+  ) {
+    addTradeFodder(
+      accountId: $accountId
+      pokemon: $pokemon
+      quantity: $quantity
+      note: $note
+      bulk: true
+    ) {
+      id
+      tradeFodder: bulkTradeFodder {
+        ...TradeFodderFields
+      }
+    }
+  }
+`);
+
+export const UpdateBulkTradeFodderMutation = graphql(`
+  mutation UpdateBulkTradeFodder(
+    $id: ID!
+    $pokemon: OwnedPokemonInput
+    $quantity: Int
+    $note: String
+  ) {
+    updateTradeFodder(id: $id, pokemon: $pokemon, quantity: $quantity, note: $note) {
+      id
+      tradeFodder: bulkTradeFodder {
+        ...TradeFodderFields
+      }
+    }
+  }
+`);
+
+export const DeleteBulkTradeFodderMutation = graphql(`
+  mutation DeleteBulkTradeFodder($id: ID!) {
+    deleteTradeFodder(id: $id) {
+      id
+      tradeFodder: bulkTradeFodder {
         ...TradeFodderFields
       }
     }

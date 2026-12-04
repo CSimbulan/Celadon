@@ -33,27 +33,31 @@ function StatusIcon({ icon, label }: { icon: "shiny" | "purified"; label: string
  * One Outbox Pokémon: the picture (on its background scene, if it has one) and the name, with
  * shiny/purified icons top-left. Its full name with every tag is in the tooltip and Edit.
  * Clicking it opens Edit; X in the top-right corner removes it (the page offers Undo); the
- * quantity is in the bottom-right corner.
+ * quantity is in the bottom-right corner. `showLevel` (the Bulk page's Show level) puts its level,
+ * when it has one, in the picture's bottom-left corner.
  */
 export function OutboxTile({
   entry,
   accountName,
   onEdit,
   onRemove,
+  showLevel = false,
 }: {
   entry: OutboxEntry;
   accountName: string;
   onEdit: () => void;
   onRemove: () => void;
+  showLevel?: boolean;
 }) {
   const p = entry.pokemon;
   const name = ownedName(p, TRADE_FLAGS);
+  const level = showLevel && p.level != null ? p.level : null;
   return (
     <li className="relative">
       <button
         type="button"
         onClick={onEdit}
-        aria-label={`Edit ${name} (${entry.quantity})`}
+        aria-label={`Edit ${name}${level != null ? `, level ${level}` : ""} (${entry.quantity})`}
         title={entry.note ? `${name}: ${entry.note}` : name}
         className={`border-border bg-background/40 hover:bg-highlight flex flex-col items-center overflow-hidden rounded-lg border text-center transition-colors ${OUTBOX_TILE_SIZE}`}
       >
@@ -88,6 +92,14 @@ export function OutboxTile({
             <span className="absolute top-0.5 left-0.5 flex flex-col gap-0.5">
               {p.shiny && <StatusIcon icon="shiny" label="Shiny" />}
               {p.purified && <StatusIcon icon="purified" label="Purified" />}
+            </span>
+          )}
+          {level != null && (
+            <span
+              aria-hidden
+              className="border-border bg-surface/90 absolute bottom-0 left-0.5 rounded-full border px-1 text-[10px] leading-3.5 font-semibold tabular-nums"
+            >
+              Lv {level}
             </span>
           )}
         </span>

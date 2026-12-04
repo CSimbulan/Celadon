@@ -269,13 +269,19 @@ function MoveSelect({
   );
 }
 
-/** The details of one Pokémon, edited in place. Changes go to `onChange` as they're typed. */
+/**
+ * The details of one Pokémon, edited in place. Changes go to `onChange` as they're typed.
+ * `hideLevel` leaves the Level box out, for a form that has its own (the Outbox's Bulk page): a
+ * CP typed here still works out the level. Remount it (a new key) when that level changes.
+ */
 export function OwnedPokemonDetails({
   pokemon,
   onChange,
+  hideLevel = false,
 }: {
   pokemon: OwnedPokemonView;
   onChange: (next: OwnedPokemonView) => void;
+  hideLevel?: boolean;
 }) {
   const id = useId();
   // What's typed, so "40." or "" can sit in a box while the number is being written.
@@ -428,8 +434,10 @@ export function OwnedPokemonDetails({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-        {numberBox("level", "Level", { placeholder: "1–51" })}
+      <div
+        className={`grid gap-2 ${hideLevel ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3 sm:grid-cols-5"}`}
+      >
+        {!hideLevel && numberBox("level", "Level", { placeholder: "1–51" })}
         {numberBox("ivAttack", "Attack IV", { placeholder: "0–15" })}
         {numberBox("ivDefense", "Defense IV", { placeholder: "0–15" })}
         {numberBox("ivStamina", "HP IV", { placeholder: "0–15" })}

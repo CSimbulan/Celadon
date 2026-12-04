@@ -1,5 +1,5 @@
 // The side nav filters the page you're on to one account or group, at `/<tab>/<id>`
-// (`/outbox/<id>`, `/battle/<id>`, `/battle/fire/<id>`). These helpers read and build those paths;
+// (`/outbox/<id>`, `/outbox/bulk/<id>`, `/battle/<id>`, `/battle/fire/<id>`). These helpers read and build those paths;
 // what the id picks is in scope.ts.
 
 import { partyTypeFromSlug } from "./battle";
@@ -25,6 +25,11 @@ export function splitScopedPath(pathname: string): { base: string | null; id: st
   // Battle type pages are a tab of their own: /battle/fire, filtered as /battle/fire/<id>.
   if (tab.href === "/battle" && rest[0] && partyTypeFromSlug(rest[0])) {
     base = `/battle/${rest[0].toLowerCase()}`;
+    rest = rest.slice(1);
+  }
+  // The Outbox's Bulk page likewise: /outbox/bulk, filtered as /outbox/bulk/<id>.
+  if (tab.href === "/outbox" && rest[0]?.toLowerCase() === "bulk") {
+    base = "/outbox/bulk";
     rest = rest.slice(1);
   }
   const id = rest.length === 1 && isScopeId(rest[0]!) ? rest[0]! : null;

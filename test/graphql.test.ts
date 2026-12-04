@@ -1117,6 +1117,46 @@ describe("trade fodder", () => {
     await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
     expect((await list(ann)).map((e: Data) => [e.accountId, e.quantity])).toEqual([[misty.id, 1]]);
   });
+
+  it("keeps bulk entries apart: only on the Bulk page, merged only with each other", async () => {
+    const BULK_ADD = `mutation ($a: ID!, $p: OwnedPokemonInput!, $q: Int) {
+      addTradeFodder(accountId: $a, pokemon: $p, quantity: $q, bulk: true) {
+        bulkTradeFodder { ${ENTRY} }
+      }
+    }`;
+    const bulkList = async (userId: string) =>
+      (await run(userId, `{ me { bulkTradeFodder { ${ENTRY} pokemon { level } } } }`)).me
+        .bulkTradeFodder;
+    const ash = await addAccount(ann, { name: "Ash" });
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "PIDGEY" } });
+    await run(ann, BULK_ADD, { a: ash.id, p: { pokemonId: "PIDGEY", level: 20 } });
+    await run(ann, BULK_ADD, { a: ash.id, p: { pokemonId: "PIDGEY", level: 20 }, q: 2 });
+    await run(ann, BULK_ADD, { a: ash.id, p: { pokemonId: "PIDGEY", level: 25.5 } });
+    // The same Pokémon with no details on both pages stays two entries.
+    await run(ann, BULK_ADD, { a: ash.id, p: { pokemonId: "PIDGEY" } });
+
+    expect((await list(ann)).map((e: Data) => [e.pokemon.pokemonId, e.quantity])).toEqual([
+      ["PIDGEY", 1],
+    ]);
+    const bulk = await bulkList(ann);
+    expect(bulk.map((e: Data) => [e.pokemon.level, e.quantity])).toEqual([
+      [20, 3],
+      [25.5, 1],
+      [null, 1],
+    ]);
+
+    // Editing a bulk entry to match another bulk one merges them, never into the regular one.
+    await run(ann, UPDATE, { id: bulk[2].id, p: { pokemonId: "PIDGEY", level: 25.5 } });
+    expect((await bulkList(ann)).map((e: Data) => [e.pokemon.level, e.quantity])).toEqual([
+      [20, 3],
+      [25.5, 2],
+    ]);
+    expect(await list(ann)).toHaveLength(1);
+
+    expect(await bulkList(bob)).toEqual([]);
+    await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
+    expect(await TradeFodderModel.countDocuments()).toBe(0);
+  });
 });
 
 describe("wishlist", () => {

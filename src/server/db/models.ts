@@ -173,7 +173,8 @@ export interface BattlePartyDoc extends Timestamps {
 
 /**
  * A Pokémon one account has to trade. One per account and Pokémon-with-tags (`key`, see
- * ownedKey): adding the same one again adds to `quantity`.
+ * fodderKey): adding the same one again adds to `quantity`. Bulk ones (`bulk`) are only on the
+ * Outbox's Bulk page; their key starts "bulk|", so one can sit beside the same regular entry.
  */
 export interface TradeFodderDoc extends Timestamps {
   _id: Types.ObjectId;
@@ -183,6 +184,8 @@ export interface TradeFodderDoc extends Timestamps {
   key: string;
   quantity: number;
   note: string;
+  /** Missing on entries saved before the Bulk page: those are regular. */
+  bulk?: boolean;
 }
 
 /**
@@ -400,6 +403,7 @@ const tradeFodderSchema = new Schema<TradeFodderDoc>(
     key: { type: String, required: true },
     quantity: { type: Number, required: true, default: 1 },
     note: { type: String, default: "" },
+    bulk: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

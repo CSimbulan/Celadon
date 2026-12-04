@@ -297,6 +297,19 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - X (and Delete in Edit) removes the entry at once and shows an Undo bar for 8 seconds. Undo calls
   `addTradeFodder` with the saved Pokémon, quantity and note; the Pokémon keeps its own `id`, so
   notes on it (which deleting doesn't remove) show again.
+- Bulk page, `/outbox/bulk` (and `/outbox/bulk/<id>` from the side nav, `splitScopedPath`): the
+  same `Outbox` component with `bulk`, for bulk Pokémon that show nowhere else. They're
+  `TradeFodder` entries with `bulk: true` and a key starting `bulk|` (`fodderKey`), so the same
+  Pokémon can be on both pages without merging and the old unique index still works;
+  `tradeFodder` leaves them out, `bulkTradeFodder` lists them, `addTradeFodder(bulk: true)` adds
+  one, and update/delete work by id. The Bulk documents alias `tradeFodder: bulkTradeFodder` so
+  they type and update like the Outbox's (`DOCS` in `Outbox.tsx`). An Outbox / Bulk link pill
+  above the heading switches pages (keeping the filter). The Bulk dialog has Level up front,
+  beside Quantity (Details hides its own Level box, `hideLevel`, and is remounted when the level
+  changes so a worked-out CP follows); entries at different levels stay apart (level is part of
+  `ownedKey`). Show level (saved per device as `celadon.outboxBulkLevel`, on by default) puts
+  "Lv N" on each tile. Account order, notes, view, sort and the bulk-accounts switch are shared
+  with the Outbox.
 
 ## Wishlist
 

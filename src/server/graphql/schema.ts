@@ -337,6 +337,10 @@ function tradePokemon(input: Record<string, unknown>): OwnedPokemon {
   return pokemon;
 }
 
+/** An Outbox entry's key: the Pokémon with its tags (ownedKey), kept apart for the Bulk page. */
+const fodderKey = (pokemon: OwnedPokemon, bulk: boolean) =>
+  bulk ? `bulk|${ownedKey(pokemon)}` : ownedKey(pokemon);
+
 /** A Wishlist column's Pokémon: valid, tags a wanted Pokémon can have, and no details. */
 function wishPokemon(input: Record<string, unknown>): OwnedPokemon {
   const pokemon = parse(ownedPokemonSchema, given(input));
@@ -700,9 +704,20 @@ function buildSchema() {
       }),
       tradeFodder: t.field({
         type: [TradeFodderRef],
-        description: "Every account's Pokémon to trade, oldest first.",
+        description: "Every account's Pokémon to trade (not the bulk ones), oldest first.",
         resolve: (u) =>
-          TradeFodderModel.find({ ownerId: u._id }).sort({ createdAt: 1 }).lean<TradeFodderDoc[]>(),
+          TradeFodderModel.find({ ownerId: u._id, bulk: { $ne: true } })
+            .sort({ createdAt: 1 })
+            .lean<TradeFodderDoc[]>(),
+      }),
+      bulkTradeFodder: t.field({
+        type: [TradeFodderRef],
+        description:
+          "Every account's bulk Pokémon to trade (the Outbox's Bulk page), oldest first.",
+        resolve: (u) =>
+          TradeFodderModel.find({ ownerId: u._id, bulk: true })
+            .sort({ createdAt: 1 })
+            .lean<TradeFodderDoc[]>(),
       }),
       wishlistColumns: t.field({
         type: [WishlistColumnRef],
@@ -1515,19 +1530,22 @@ function buildSchema() {
         type: UserRef,
         description:
           "Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to " +
-          "that entry's quantity (its note is kept). Returns the owner.",
+          "that entry's quantity (its note is kept). `bulk` adds it to the Bulk page instead, " +
+          "kept apart from the regular entries. Returns the owner.",
         args: {
           accountId: t.arg.id({ required: true }),
           pokemon: t.arg({ type: OwnedPokemonInput, required: true }),
           quantity: t.arg.int({ defaultValue: 1 }),
           note: t.arg.string(),
+          bulk: t.arg.boolean({ defaultValue: false }),
         },
         resolve: async (_root, args, ctx) => {
           const account = await ownedAccount(ctx, args.accountId);
           const pokemon = tradePokemon(args.pokemon);
           const quantity = parse(quantitySchema, args.quantity ?? 1);
           const note = parse(tradeNoteSchema, args.note ?? "");
-          const key = ownedKey(pokemon);
+          const bulk = args.bulk ?? false;
+          const key = fodderKey(pokemon, bulk);
           // One update that creates or adds to the entry, capped at the maximum. A pipeline, so
           // it goes through the driver (Mongoose doesn't add timestamps to pipelines).
           const upsert = () =>
@@ -1539,6 +1557,7 @@ function buildSchema() {
                     ownerId: { $ifNull: ["$ownerId", account.ownerId] },
                     pokemon: { $ifNull: ["$pokemon", { $literal: pokemon }] },
                     note: { $ifNull: ["$note", note] },
+                    bulk: { $literal: bulk },
                     quantity: {
                       $min: [{ $add: [{ $ifNull: ["$quantity", 0] }, quantity] }, QUANTITY_MAX],
                     },
@@ -1562,7 +1581,8 @@ function buildSchema() {
         type: UserRef,
         description:
           "Change an entry's tags, quantity or note (leave out what stays). Changing the tags to " +
-          "match another entry of the same account merges the two. Returns the owner.",
+          "match another entry of the same account (and page: regular or bulk) merges the two. " +
+          "Returns the owner.",
         args: {
           id: t.arg.id({ required: true }),
           pokemon: t.arg({ type: OwnedPokemonInput }),
@@ -1579,7 +1599,7 @@ function buildSchema() {
             if (pokemon.pokemonId !== entry.pokemon.pokemonId)
               throw badInput("Add a different Pokémon as a new entry");
             $set.pokemon = pokemon;
-            $set.key = ownedKey(pokemon);
+            $set.key = fodderKey(pokemon, !!entry.bulk);
           }
           const other =
             $set.key && $set.key !== entry.key

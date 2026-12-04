@@ -4,6 +4,7 @@ import { useMutation } from "@apollo/client/react";
 import { useState, type FormEvent } from "react";
 import { ChevronDown } from "lucide-react";
 import {
+  detailsShape,
   hasDetails,
   NO_DETAILS,
   ownedKey,
@@ -12,7 +13,12 @@ import {
   type OwnedPokemon,
 } from "@/lib/owned-pokemon";
 import { QUANTITY_MAX, quantitySchema, TRADE_NOTE_MAX, tradeNoteSchema } from "@/lib/trade";
-import { AddTradeFodderMutation, UpdateTradeFodderMutation } from "../operations";
+import {
+  AddBulkTradeFodderMutation,
+  AddTradeFodderMutation,
+  UpdateBulkTradeFodderMutation,
+  UpdateTradeFodderMutation,
+} from "../operations";
 import { Dialog } from "./Dialog";
 import {
   FlagToggles,
@@ -21,7 +27,7 @@ import {
   toInput,
   type OwnedPokemonView,
 } from "./OwnedPokemon";
-import { detailsProblem, OwnedPokemonDetails } from "./OwnedPokemonDetails";
+import { detailsProblem, OwnedPokemonDetails, workedOutCp } from "./OwnedPokemonDetails";
 import { PokemonPicker, type PickedPokemon } from "./PokemonPicker";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
@@ -42,10 +48,21 @@ export type OutboxDialogMode =
 
 const FORM_ID = "outbox-form";
 
+/** The Bulk page's documents return the bulk entries under the same name, so they type the same. */
+const ADD = {
+  regular: AddTradeFodderMutation,
+  bulk: AddBulkTradeFodderMutation as typeof AddTradeFodderMutation,
+};
+const UPDATE = {
+  regular: UpdateTradeFodderMutation,
+  bulk: UpdateBulkTradeFodderMutation as typeof UpdateTradeFodderMutation,
+};
+
 /**
  * Add a Pokémon an account will send to the main account, or edit one: tags, details (background
  * included), quantity and note. Adding one the account already has (same Pokémon and tags) adds to
  * it, and the dialog says so first. When editing, `onDelete` adds a Delete button (the page offers Undo).
+ * `bulk` (the Bulk page) saves bulk entries and has the Level up front, beside Quantity.
  */
 export function OutboxDialog({
   mode,
@@ -53,19 +70,27 @@ export function OutboxDialog({
   entries,
   onClose,
   onDelete,
+  bulk = false,
 }: {
   mode: OutboxDialogMode | null;
   accounts: Account[];
   entries: OutboxEntry[];
   onClose: () => void;
   onDelete?: (entry: OutboxEntry) => void;
+  bulk?: boolean;
 }) {
   const editing = mode?.kind === "edit" ? mode.entry : null;
   return (
     <Dialog
       open={!!mode}
       onClose={onClose}
-      title={editing ? `Edit ${ownedName(editing.pokemon, TRADE_FLAGS)}` : "Add Pokémon to Outbox"}
+      title={
+        editing
+          ? `Edit ${ownedName(editing.pokemon, TRADE_FLAGS)}`
+          : bulk
+            ? "Add Bulk Pokémon"
+            : "Add Pokémon to Outbox"
+      }
       actions={
         <>
           {editing && onDelete && (
@@ -94,6 +119,7 @@ export function OutboxDialog({
           accounts={accounts}
           entries={entries}
           onClose={onClose}
+          bulk={bulk}
         />
       )}
     </Dialog>
@@ -105,11 +131,13 @@ function TradeForm({
   accounts,
   entries,
   onClose,
+  bulk,
 }: {
   mode: OutboxDialogMode;
   accounts: Account[];
   entries: OutboxEntry[];
   onClose: () => void;
+  bulk: boolean;
 }) {
   const editing = mode.kind === "edit" ? mode.entry : null;
   const [accountId, setAccountId] = useState(
@@ -123,13 +151,28 @@ function TradeForm({
   const [note, setNote] = useState(editing?.note ?? "");
   const [errors, setErrors] = useState<{
     pokemon?: string;
+    level?: string;
     quantity?: string;
     note?: string;
     details?: string;
   }>({});
-  const [showDetails, setShowDetails] = useState(hasDetails(tags));
-  const [add, adding] = useMutation(AddTradeFodderMutation);
-  const [update, updating] = useMutation(UpdateTradeFodderMutation);
+  // Bulk only: the Level box up front, kept apart from Details (whose own Level box is hidden).
+  const [levelText, setLevelText] = useState(tags.level?.toString() ?? "");
+  const [seenLevel, setSeenLevel] = useState(tags.level);
+  // Remounts Details when the level changes up front, so its worked-out CP follows.
+  const [detailsKey, setDetailsKey] = useState(0);
+  // A CP typed in Details can work out the level: show it up front too.
+  // (Object.is, as a half-typed level can be NaN.)
+  if (!Object.is(tags.level, seenLevel)) {
+    setSeenLevel(tags.level);
+    const typed = levelText.trim() === "" ? null : Number(levelText.trim().replace(/,/g, ""));
+    if (!Object.is(typed, tags.level)) setLevelText(tags.level?.toString() ?? "");
+  }
+  const [showDetails, setShowDetails] = useState(
+    bulk ? hasDetails({ ...tags, level: null }) : hasDetails(tags),
+  );
+  const [add, adding] = useMutation(ADD[bulk ? "bulk" : "regular"]);
+  const [update, updating] = useMutation(UPDATE[bulk ? "bulk" : "regular"]);
   const busy = adding.loading || updating.loading;
   const failure = adding.error ?? updating.error;
 
@@ -151,15 +194,17 @@ function TradeForm({
     if (busy) return;
     const q = quantitySchema.safeParse(quantity.trim() === "" ? NaN : Number(quantity));
     const n = tradeNoteSchema.safeParse(note);
+    const l = detailsShape.level.safeParse(tags.level);
     const next = {
       pokemon: pokemonId ? undefined : "Pick a Pokémon",
+      level: !bulk || l.success ? undefined : l.error.issues[0]?.message,
       quantity: q.success ? undefined : q.error.issues[0]?.message,
       note: n.success ? undefined : n.error.issues[0]?.message,
-      details: detailsProblem(tags) ?? undefined,
+      details: detailsProblem(bulk ? { ...tags, level: null } : tags) ?? undefined,
     };
     setErrors(next);
     if (next.details) setShowDetails(true);
-    if (next.pokemon || next.details || !q.success || !n.success) return;
+    if (next.pokemon || next.level || next.details || !q.success || !n.success) return;
     try {
       if (editing) {
         await update({
@@ -176,6 +221,24 @@ function TradeForm({
 
   const error = (text?: string) =>
     text ? <span className="text-danger-text">{text}</span> : undefined;
+
+  function changeLevel(value: string) {
+    setLevelText(value);
+    const clean = value.trim().replace(/,/g, "");
+    const level = clean === "" ? null : Number(clean);
+    setSeenLevel(level);
+    setTags((t) => {
+      const view = { ...t, pokemonId, pokemon: picked };
+      const next = { ...t, level };
+      // A CP that was worked out from the old level follows the new one (a typed one stays).
+      if (t.cp != null && t.cp === workedOutCp(view)) {
+        next.cp = workedOutCp({ ...view, level });
+      }
+      return next;
+    });
+    setDetailsKey((k) => k + 1);
+    if (errors.level) setErrors((e) => ({ ...e, level: undefined }));
+  }
 
   return (
     <form id={FORM_ID} onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -213,8 +276,10 @@ function TradeForm({
               value={picked}
               onChange={(p) => {
                 setPicked(p);
-                // Details belong to one Pokémon (its moves, its CP): start them again.
-                setTags((t) => ({ ...t, ...NO_DETAILS }));
+                // Details belong to one Pokémon (its moves, its CP): start them again. The Bulk
+                // page's Level up front stays.
+                setTags((t) => ({ ...t, ...NO_DETAILS, level: bulk ? t.level : null }));
+                setDetailsKey((k) => k + 1);
                 if (p) setErrors((e) => ({ ...e, pokemon: undefined }));
               }}
             />
@@ -247,16 +312,28 @@ function TradeForm({
           </button>
           {showDetails && (
             <OwnedPokemonDetails
-              key={pokemonId}
+              key={`${pokemonId}:${detailsKey}`}
               pokemon={{ ...tags, pokemonId, pokemon: picked }}
               onChange={(next) => setTags(toInput(next))}
+              hideLevel={bulk}
             />
           )}
           {errors.details && <p className="text-danger-text text-xs">{errors.details}</p>}
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-[8rem_1fr]">
+      <div className={bulk ? "grid grid-cols-2 gap-3" : "grid gap-3 sm:grid-cols-[8rem_1fr]"}>
+        {bulk && (
+          <TextField
+            label="Level"
+            inputMode="decimal"
+            placeholder="1–51"
+            value={levelText}
+            onChange={(e) => changeLevel(e.target.value)}
+            aria-invalid={!!errors.level}
+            help={error(errors.level)}
+          />
+        )}
         <TextField
           label="Quantity"
           type="number"
@@ -269,6 +346,7 @@ function TradeForm({
           help={error(errors.quantity)}
         />
         <TextField
+          className={bulk ? "col-span-2" : undefined}
           label="Note"
           placeholder="IVs, event, who it's for"
           maxLength={TRADE_NOTE_MAX}

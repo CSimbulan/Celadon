@@ -19,6 +19,8 @@ describe("scoped paths", () => {
     expect(splitScopedPath("/battle/fire")).toEqual({ base: "/battle/fire", id: null });
     expect(splitScopedPath(`/battle/Fire/${ASH}`)).toEqual({ base: "/battle/fire", id: ASH });
     expect(splitScopedPath("/outbox/nope")).toEqual({ base: "/outbox", id: null });
+    expect(splitScopedPath("/outbox/bulk")).toEqual({ base: "/outbox/bulk", id: null });
+    expect(splitScopedPath(`/outbox/bulk/${ASH}`)).toEqual({ base: "/outbox/bulk", id: ASH });
     expect(splitScopedPath("/settings")).toEqual({ base: null, id: null });
     expect(splitScopedPath("/")).toEqual({ base: null, id: null });
   });
@@ -28,12 +30,15 @@ describe("scoped paths", () => {
     expect(scopedHref(`/lucky/${RAID}`, ASH)).toBe(`/lucky/${ASH}`);
     expect(scopedHref(`/lucky/${ASH}`, ASH)).toBe("/lucky");
     expect(scopedHref("/battle/generic", ASH)).toBe(`/battle/generic/${ASH}`);
+    expect(scopedHref("/outbox/bulk", ASH)).toBe(`/outbox/bulk/${ASH}`);
+    expect(scopedHref(`/outbox/bulk/${ASH}`, ASH)).toBe("/outbox/bulk");
     expect(scopedHref("/settings", ASH)).toBe(`/accounts/${ASH}`);
   });
 
   it("keeps the filter on the top tabs", () => {
     expect(tabHref("/lucky", `/outbox/${ASH}`)).toBe(`/lucky/${ASH}`);
     expect(tabHref("/battle", `/battle/fire/${ASH}`)).toBe(`/battle/${ASH}`);
+    expect(tabHref("/outbox", `/outbox/bulk/${ASH}`)).toBe(`/outbox/${ASH}`);
     expect(tabHref("/lucky", "/outbox")).toBe("/lucky");
     expect(tabHref("/lucky", "/settings")).toBe("/lucky");
   });
