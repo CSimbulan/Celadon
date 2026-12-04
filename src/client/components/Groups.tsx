@@ -479,7 +479,9 @@ export function useGroupedDrag<A extends GroupedAccount>({
   const sensors = useSensors(
     useSensor(MouseSensor, MOUSE),
     useSensor(TouchSensor, TOUCH),
-    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
+    // Instant: when an arrow key's move needs the page to scroll, a smooth scroll is still
+    // under way when the drop place is worked out, so the item stayed where it was.
+    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates, scrollBehavior: "instant" }),
   );
 
   const containerOf = (id: UniqueIdentifier): string | null => {
