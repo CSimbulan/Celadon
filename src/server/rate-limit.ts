@@ -49,10 +49,14 @@ export function clientIp(headers: { get(name: string): string | null }): string 
   return forwarded || headers.get("x-real-ip")?.trim() || null;
 }
 
-/** Per-visitor limits on forms that create accounts or send email. */
+/**
+ * Limits on forms that create accounts or send email: per visitor (network address), except
+ * feedback, which is per signed-in user.
+ */
 export const FORM_LIMITS = {
   signUp: { max: 5, windowMs: 60 * 60 * 1000 },
   passwordEmail: { max: 5, windowMs: 60 * 60 * 1000 },
+  feedback: { max: 5, windowMs: 60 * 60 * 1000 },
 } as const;
 
 export const TOO_MANY_FROM_NETWORK = "Too many attempts from your network. Try again later.";

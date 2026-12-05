@@ -10,8 +10,8 @@ import {
   signInWithPassword,
   signUpAction,
   updateNameAction,
-  type FormState,
 } from "@/app/auth-actions";
+import type { FormState } from "@/app/form-data";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
 

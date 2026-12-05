@@ -6,7 +6,14 @@
 
 import { BRAND } from "../brand";
 
-export type Email = { to: string; subject: string; text: string; html: string };
+export type Email = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  /** Where replies go instead of the sender (feedback: the person who sent it). */
+  replyTo?: string;
+};
 
 /**
  * Emails "sent" without an API key, newest last (at most 20). Kept on globalThis: page code and
@@ -31,7 +38,10 @@ export async function sendEmail(email: Email): Promise<void> {
     outbox.push(email);
     if (outbox.length > 20) outbox.shift();
     if (process.env.NODE_ENV !== "test") {
-      console.info(`\n[email] To: ${email.to}\n[email] ${email.subject}\n${email.text}\n`);
+      const replyTo = email.replyTo ? `\n[email] Reply-To: ${email.replyTo}` : "";
+      console.info(
+        `\n[email] To: ${email.to}${replyTo}\n[email] ${email.subject}\n${email.text}\n`,
+      );
     }
     return;
   }
@@ -46,6 +56,7 @@ export async function sendEmail(email: Email): Promise<void> {
       subject: email.subject,
       textContent: email.text,
       htmlContent: email.html,
+      ...(email.replyTo ? { replyTo: { email: email.replyTo } } : {}),
     }),
   });
   if (!res.ok) {
@@ -55,10 +66,33 @@ export async function sendEmail(email: Email): Promise<void> {
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+const MUTED = "font-size:13px;line-height:1.5;color:#2c3d36";
+
 /**
- * A short email with one button-style link, laid out like the sign-in page: a card with a brand
- * strip and "Celadon" on top. Tables and inline styles, as email clients expect.
+ * An email laid out like the sign-in page: a card with a brand strip and "Celadon" on top, then
+ * `body` (HTML, already escaped). Tables and inline styles, as email clients expect.
  */
+function card(body: string, maxWidth = 480): string {
+  return `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
+<body style="margin:0;padding:0;background:#ace1af">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ace1af">
+<tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:${maxWidth}px;background:#8cb88e;border-radius:8px;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#13201c">
+<tr><td style="height:6px;line-height:6px;font-size:0;background:${BRAND.primary}">&nbsp;</td></tr>
+<tr><td align="center" style="padding:28px 32px 8px">
+<div style="font-size:24px;font-weight:700;color:${BRAND.primaryText}">Celadon</div>
+</td></tr>
+<tr><td style="padding:16px 32px 28px;font-size:15px;line-height:1.5">
+${body}
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>`;
+}
+
+/** A short email with one button-style link. */
 function linkEmail(
   to: string,
   subject: string,
@@ -67,31 +101,14 @@ function linkEmail(
   url: string,
   outro: string,
 ): Email {
-  const muted = "font-size:13px;line-height:1.5;color:#2c3d36";
   return {
     to,
     subject,
     text: `Celadon\n\n${intro}\n\n${action}: ${url}\n\n${outro}`,
-    html: `<!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
-<body style="margin:0;padding:0;background:#ace1af">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ace1af">
-<tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#8cb88e;border-radius:8px;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#13201c">
-<tr><td style="height:6px;line-height:6px;font-size:0;background:${BRAND.primary}">&nbsp;</td></tr>
-<tr><td align="center" style="padding:28px 32px 8px">
-<div style="font-size:24px;font-weight:700;color:${BRAND.primaryText}">Celadon</div>
-</td></tr>
-<tr><td style="padding:16px 32px 28px;font-size:15px;line-height:1.5">
-<p style="margin:0 0 20px">${escapeHtml(intro)}</p>
+    html: card(`<p style="margin:0 0 20px">${escapeHtml(intro)}</p>
 <p style="margin:0 0 20px;text-align:center"><a href="${escapeHtml(url)}" style="display:inline-block;padding:11px 22px;background:${BRAND.primary};color:${BRAND.onPrimary};border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(action)}</a></p>
-<p style="margin:0 0 12px;${muted}">Or paste this link into your browser:<br><span style="word-break:break-all">${escapeHtml(url)}</span></p>
-<p style="margin:0;${muted}">${escapeHtml(outro)}</p>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body></html>`,
+<p style="margin:0 0 12px;${MUTED}">Or paste this link into your browser:<br><span style="word-break:break-all">${escapeHtml(url)}</span></p>
+<p style="margin:0;${MUTED}">${escapeHtml(outro)}</p>`),
   };
 }
 
@@ -114,3 +131,67 @@ export const passwordEmailMessage = (to: string, url: string) =>
     url,
     "The link works for 1 hour. If you didn't ask for this, you can ignore this email; your account hasn't changed.",
   );
+
+/** What a feedback email says: the form's fields, who sent it, and the technical details. */
+export type FeedbackEmail = {
+  to: string;
+  type: string;
+  area: string | null;
+  subject: string;
+  message: string;
+  steps: string | null;
+  sender: { id: string; name: string | null; email: string; verified: boolean };
+  replyTo: string | null;
+  details: [label: string, value: string | null][];
+};
+
+/** The email the Send Feedback form sends to the contact address. */
+export function feedbackEmailMessage(f: FeedbackEmail): Email {
+  const senderEmail = `${f.sender.email}${f.sender.verified ? "" : " (not confirmed)"}`;
+  const from = `${f.sender.name ? `${f.sender.name} <${senderEmail}>` : senderEmail}`;
+  const facts: [string, string][] = [
+    ["Type", f.type],
+    ["Area", f.area ?? "Not given"],
+    ["From", from],
+    ["User ID", f.sender.id],
+    ["Reply", f.replyTo ? "Replies go to the sender" : "The sender didn't ask for a reply"],
+  ];
+  const details = f.details.map(([label, value]): [string, string] => [label, value ?? "Unknown"]);
+  const rows = (list: [string, string][]) =>
+    list
+      .map(
+        ([label, value]) =>
+          `<tr><td style="padding:2px 12px 2px 0;vertical-align:top;font-weight:600;white-space:nowrap">${escapeHtml(label)}</td><td style="padding:2px 0;word-break:break-word">${escapeHtml(value)}</td></tr>`,
+      )
+      .join("\n");
+  const block = (title: string, text: string) =>
+    `<h2 style="margin:20px 0 6px;font-size:15px">${escapeHtml(title)}</h2>
+<div style="white-space:pre-wrap;word-break:break-word;background:#ffffff;border-radius:6px;padding:10px 12px">${escapeHtml(text)}</div>`;
+  const lines = (list: [string, string][]) => list.map(([l, v]) => `${l}: ${v}`).join("\n");
+
+  return {
+    to: f.to,
+    replyTo: f.replyTo ?? undefined,
+    subject: `[Celadon ${f.type === "Other" ? "Feedback" : f.type}] ${f.subject}`,
+    text: [
+      `Celadon feedback: ${f.subject}`,
+      lines(facts),
+      `Message:\n${f.message}`,
+      ...(f.steps ? [`Steps to Reproduce:\n${f.steps}`] : []),
+      `Technical details:\n${lines(details)}`,
+    ].join("\n\n"),
+    html: card(
+      `<h1 style="margin:0 0 12px;font-size:18px;word-break:break-word">${escapeHtml(f.subject)}</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px">
+${rows(facts)}
+</table>
+${block("Message", f.message)}
+${f.steps ? block("Steps to Reproduce", f.steps) : ""}
+<h2 style="margin:20px 0 6px;font-size:15px">Technical Details</h2>
+<table role="presentation" cellpadding="0" cellspacing="0" style="${MUTED}">
+${rows(details)}
+</table>`,
+      640,
+    ),
+  };
+}

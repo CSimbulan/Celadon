@@ -19,19 +19,10 @@ import { HOME_PATH, safeReturnPath } from "@/lib/return-path";
 import { configuredSiteUrl } from "@/server/env";
 import { clientIp, FORM_LIMITS, hitLimit, TOO_MANY_FROM_NETWORK } from "@/server/rate-limit";
 import { auth, signIn, signOut, TOO_MANY_ATTEMPTS } from "@/server/auth/config";
+import { field, kept, type FormState } from "./form-data";
 
 // Server actions for the sign-in, sign-up, password and Settings pages. Each returns a FormState
 // for useActionState; success usually ends in a redirect (thrown by signIn) instead.
-
-export type FormState = {
-  error?: string;
-  message?: string;
-  /**
-   * What was typed in the form's text fields (never passwords). React clears a form after its
-   * action runs, so the fields refill from these after an error.
-   */
-  values?: Record<string, string>;
-} | null;
 
 /**
  * The site's address for emailed links: AUTH_URL or the Vercel deployment's own address (see
@@ -57,21 +48,12 @@ async function overFormLimit(form: keyof typeof FORM_LIMITS): Promise<boolean> {
   return hitLimit(`${form}:${ip}`, max, windowMs);
 }
 
-const field = (formData: FormData, name: string) => {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
-};
-
 const EMAIL_FAILED = "We couldn't send the email just now. Try again in a few minutes.";
 
 /** Sign in with email and password; on success this redirects (signIn throws the redirect). */
 async function passwordSignIn(email: string, password: string, redirectTo = HOME_PATH) {
   await signIn("password", { email, password, redirectTo });
 }
-
-/** The form's non-password text fields, to refill it after an error. */
-const kept = (formData: FormData, names: string[]) =>
-  Object.fromEntries(names.map((name) => [name, field(formData, name)]));
 
 /**
  * Turn an AccountError into a message for the form, keeping what was typed in `values`;

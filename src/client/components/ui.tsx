@@ -54,6 +54,28 @@ export function Alert({
   );
 }
 
+/** A multi-line text box, styled like TextField. */
+export const textareaClass =
+  "border-border bg-field focus:border-brand-text focus:ring-brand/30 w-full rounded-lg border px-3 py-2 text-base outline-none focus:ring-2 sm:text-sm";
+
+/** A native dropdown on a white field, sized for inline use. */
+export const selectClass =
+  "border-border bg-field focus:border-brand-text focus:ring-brand/30 rounded-lg border px-2 py-1.5 text-sm outline-none focus:ring-2";
+
+/** "120 / 500" under a text box, in red once it's full. `id` is for aria-describedby. */
+export function CharCount({ id, length, max }: { id: string; length: number; max: number }) {
+  const full = length >= max;
+  return (
+    <p
+      id={id}
+      className={`-mt-1 text-right text-xs tabular-nums ${full ? "text-danger-text font-semibold" : "text-muted"}`}
+    >
+      {length.toLocaleString("en")} / {max.toLocaleString("en")}
+      {full && " (limit reached)"}
+    </p>
+  );
+}
+
 /** "or" (or another word) between two groups, with a line either side. */
 export function Divider({ children }: { children: ReactNode }) {
   return (

@@ -9,8 +9,19 @@ import {
   MenuSection,
   MenuSeparator,
 } from "@headlessui/react";
-import { Check, ChevronDown, LogOut, Monitor, Moon, Settings, Sun, Tags } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  LogOut,
+  MessageSquare,
+  Monitor,
+  Moon,
+  Settings,
+  Sun,
+  Tags,
+} from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { signOutAction } from "@/app/auth-actions";
 import { useTheme } from "@/client/theme";
 import { THEME_LABELS, THEMES, type Theme } from "@/lib/theme";
@@ -28,11 +39,17 @@ export function initials(name: string | null, email: string): string {
 }
 
 /**
- * The avatar button at the right of the top bar: Settings, Tags (for notes), the theme (per
- * device) and Sign Out.
+ * The avatar button at the right of the top bar: Settings, Tags (for notes), Send Feedback, the
+ * theme (per device) and Sign Out.
  */
 export function UserMenu({ name, email }: { name: string | null; email: string }) {
   const [theme, setTheme] = useTheme();
+  // Send Feedback notes the page it was opened on (to fill in the area and the report).
+  const pathname = usePathname();
+  const feedbackHref =
+    pathname && pathname !== "/feedback"
+      ? `/feedback?from=${encodeURIComponent(pathname)}`
+      : "/feedback";
   const item =
     "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm data-focus:bg-highlight";
   return (
@@ -68,6 +85,12 @@ export function UserMenu({ name, email }: { name: string | null; email: string }
           <Link href="/tags" className={item}>
             <Tags size={16} aria-hidden />
             Tags
+          </Link>
+        </MenuItem>
+        <MenuItem>
+          <Link href={feedbackHref} className={item}>
+            <MessageSquare size={16} aria-hidden />
+            Send Feedback
           </Link>
         </MenuItem>
         <MenuSeparator className="bg-border my-1 h-px" />

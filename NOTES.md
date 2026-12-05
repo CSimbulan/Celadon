@@ -252,6 +252,20 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 - **New per-account data must be added to both `buildExport` and `importAccounts`** (and to
   `deleteAccountsAndData`), or exports silently leave it out.
 
+## Feedback
+
+- Account menu → Send Feedback opens `/feedback?from=<page>`. The form (`FeedbackForm.tsx`) has
+  Type (Bug Report / Idea / Other), Area (preselected from `from` by `areaForPath`), Subject,
+  Message, Steps to Reproduce (bug reports only) and "You can reply to me at …" (Reply-To).
+  Hidden fields add the browser, window size, theme and `from`; the server adds the user, the app
+  version (`appVersion()`: Vercel commit and environment, else "local") and the time.
+- `sendFeedbackAction` (`src/app/feedback-actions.ts`) → `sendFeedback` (`src/server/feedback.ts`,
+  framework-free, tested) → `feedbackEmailMessage` + `sendEmail`. Validation and limits are in
+  `src/lib/feedback.ts`. It goes to `contactEmail()` (`CONTACT_EMAIL`, contact@celadon.one live);
+  without a Brevo key it lands in the outbox and `/api/dev/last-email?to=` like the auth emails.
+- Limit: 5 per signed-in user per hour (`FORM_LIMITS.feedback`, keyed by user id, so it also
+  applies locally). Nothing is stored apart from that count. `/privacy` describes what's sent.
+
 ## Notes and tags
 
 - A note belongs to one account and one tab (changeable in Edit, except a note on one Pokémon,

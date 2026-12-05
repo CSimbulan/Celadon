@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 export const dynamic = "force-dynamic";
 
 /** Bump when the text changes in substance (shown under the title). */
-const UPDATED = "December 4, 2026";
+const UPDATED = "December 5, 2026";
 
 /**
  * What Celadon stores, why, who else handles it, and people's rights under Canada's PIPEDA.
@@ -44,6 +44,12 @@ export default function PrivacyPage() {
         passwords; please don&apos;t put them in notes.
       </p>
       <p>
+        <strong>Feedback you send.</strong> When you use Send Feedback, what you write is emailed to
+        us with your name, email address and account ID, the page you came from, and technical
+        details: your browser and device, window size, light or dark mode, and which version of
+        Celadon you were using. It&apos;s kept in our inbox, not in Celadon&apos;s database.
+      </p>
+      <p>
         <strong>Security records.</strong> To keep accounts safe we briefly keep:
       </p>
       <ul>
@@ -54,8 +60,9 @@ export default function PrivacyPage() {
         <li>a count of wrong passwords entered for an email address, for 15 minutes;</li>
         <li>
           a count of sign-ups and password-reset requests from each network (IP) address, for one
-          hour, to stop automated abuse.
+          hour, to stop automated abuse;
         </li>
+        <li>a count of the feedback each account sends, for one hour.</li>
       </ul>
       <p>
         <strong>Server logs.</strong> Our hosting provider records technical details of requests,
@@ -86,6 +93,7 @@ export default function PrivacyPage() {
           to email you about your account: confirming your email address and resetting your
           password. We don&apos;t send marketing email;
         </li>
+        <li>to read and answer feedback you send;</li>
         <li>to protect accounts and the service from misuse;</li>
         <li>to fix problems and improve the service.</li>
       </ul>
@@ -99,7 +107,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Vercel, which hosts the website (United States);</li>
         <li>MongoDB Atlas, which stores the database (United States);</li>
-        <li>Brevo, which sends our emails (European Union);</li>
+        <li>Brevo, which sends our emails, including feedback you send (European Union);</li>
         <li>Google, only if you choose to sign in with it.</li>
       </ul>
       <p>

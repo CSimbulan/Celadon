@@ -30,7 +30,7 @@ import { DASHBOARD_TABS } from "@/lib/tabs";
 import { CreateNoteMutation, DeleteNoteMutation, UpdateNoteMutation } from "../operations";
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { TagPicker } from "./NoteTags";
-import { Alert, button } from "./ui";
+import { Alert, button, CharCount, selectClass, textareaClass } from "./ui";
 
 type Note = NoteFieldsFragment;
 
@@ -112,26 +112,6 @@ export function useUnsavedNotesGuard(onClose: () => void) {
   );
   return { guard, requestClose, confirm };
 }
-
-const textareaClass =
-  "border-border bg-field focus:border-brand-text focus:ring-brand/30 w-full rounded-lg border px-3 py-2 text-base outline-none focus:ring-2 sm:text-sm";
-
-/** "120 / 500" under a note's text box, in red once it's full. `id` is for aria-describedby. */
-function CharCount({ id, length }: { id: string; length: number }) {
-  const full = length >= NOTE_MAX;
-  return (
-    <p
-      id={id}
-      className={`-mt-1 text-right text-xs tabular-nums ${full ? "text-danger-text font-semibold" : "text-muted"}`}
-    >
-      {length.toLocaleString("en")} / {NOTE_MAX.toLocaleString("en")}
-      {full && " (limit reached)"}
-    </p>
-  );
-}
-
-const selectClass =
-  "border-border bg-field focus:border-brand-text focus:ring-brand/30 rounded-lg border px-2 py-1.5 text-sm outline-none focus:ring-2";
 
 /** "12 AM" … "11 PM" for each hour of the day. */
 const HOURS = Array.from({ length: 24 }, (_, h) => ({
@@ -242,7 +222,7 @@ export function NoteDraftFields({
         aria-describedby={`${id}-count`}
         className={textareaClass}
       />
-      <CharCount id={`${id}-count`} length={draft.text.length} />
+      <CharCount id={`${id}-count`} length={draft.text.length} max={NOTE_MAX} />
       {problem && <Alert tone="error">{problem}</Alert>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">
@@ -470,7 +450,7 @@ export function NoteItem({
               autoFocus
               className={textareaClass}
             />
-            <CharCount id={`note-${note.id}-count`} length={draft.text.length} />
+            <CharCount id={`note-${note.id}-count`} length={draft.text.length} max={NOTE_MAX} />
             <DueDateFields
               id={`note-${note.id}-due`}
               value={draft.due}
