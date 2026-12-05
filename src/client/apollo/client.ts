@@ -13,6 +13,7 @@ function makeCache() {
           luckyPairs: { merge: false },
           tradeFodder: { merge: false },
           bulkTradeFodder: { merge: false },
+          gyms: { merge: false },
           medals: { merge: false },
           groups: { merge: false },
           wishlistColumns: { merge: false },

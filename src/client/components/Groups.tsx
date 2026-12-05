@@ -712,6 +712,7 @@ export function GroupedAccountList<A extends GroupedAccount>({
   label,
   renderCard,
   cardRem,
+  groupActions,
   ...options
 }: GroupedDragOptions<A> & {
   /** The list's accessible name. */
@@ -719,6 +720,8 @@ export function GroupedAccountList<A extends GroupedAccount>({
   renderCard: (account: A, sortable: CardSortable) => ReactNode;
   /** "grid" layout: each card's width (it sets that width itself; this only counts columns). */
   cardRem?: number;
+  /** Buttons at the right of each group box's label (not on the dragged copy). */
+  groupActions?: (info: GroupInfo) => ReactNode;
 }) {
   const { layout, groups } = options;
   const drag = useGroupedDrag(options);
@@ -776,6 +779,7 @@ export function GroupedAccountList<A extends GroupedAccount>({
               strategy={strategy}
               disabled={disabled}
               renderCard={renderCard}
+              actions={groupActions?.(groups.get(run.groupId)!)}
             />
           ),
         )}
@@ -846,6 +850,7 @@ function GroupBox<A extends GroupedAccount>({
   strategy,
   disabled,
   renderCard,
+  actions,
 }: {
   run: Extract<AccountRun<A>, { kind: "group" }>;
   info: GroupInfo;
@@ -854,6 +859,7 @@ function GroupBox<A extends GroupedAccount>({
   strategy: typeof rectSortingStrategy;
   disabled: boolean;
   renderCard: (account: A, sortable: CardSortable) => ReactNode;
+  actions?: ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useSortable({
     id: run.id,
@@ -870,6 +876,7 @@ function GroupBox<A extends GroupedAccount>({
       handleProps={disabled ? {} : { ...attributes, ...listeners }}
       draggable={!disabled}
       faded={isDragging}
+      actions={actions}
     >
       <SortableContext id={run.id} items={run.accounts.map((a) => a.id)} strategy={strategy}>
         {run.accounts.map((account) => (
@@ -896,6 +903,7 @@ function GroupBoxFrame({
   draggable = true,
   faded = false,
   lifted = false,
+  actions,
   children,
 }: {
   info: GroupInfo;
@@ -909,6 +917,8 @@ function GroupBoxFrame({
   faded?: boolean;
   /** The dragged copy. */
   lifted?: boolean;
+  /** Buttons at the label's right; a press on them doesn't start a drag. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const { group, color } = info;
@@ -942,6 +952,15 @@ function GroupBoxFrame({
         }
       >
         <GroupLabel group={group} draggable={draggable} />
+        {actions && (
+          <div
+            className="ml-auto flex items-center gap-1"
+            onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            {actions}
+          </div>
+        )}
       </div>
       <ul
         className={layout === "grid" ? "grid items-start gap-2" : "flex flex-col gap-3"}

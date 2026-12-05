@@ -9,6 +9,7 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   auth: ["/", "/signup", "/forgot-password", "/reset-password", "/verify-email", "/settings"],
   battle: ["/battle", "/battle/fire"],
   groups: ["/battle/fire"],
+  gyms: ["/gyms"],
   home: ["/", "/privacy"],
   lucky: ["/lucky"],
   "main-account": ["/outbox"],

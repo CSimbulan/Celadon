@@ -13,6 +13,7 @@ export const NOTE_TABS = [
   "WISHLIST",
   "UNOWN",
   "MEDALS",
+  "GYMS",
 ] as const;
 export type NoteTab = (typeof NOTE_TABS)[number];
 
@@ -24,6 +25,7 @@ export const NOTE_TAB_INFO: Record<NoteTab, { label: string; href: string }> = {
   WISHLIST: { label: "Wishlist", href: "/wishlist" },
   UNOWN: { label: "Unown", href: "/unown" },
   MEDALS: { label: "Medals", href: "/medals" },
+  GYMS: { label: "Gyms", href: "/gyms" },
 };
 
 export const NOTE_PRIORITIES = ["HIGH", "NORMAL"] as const;

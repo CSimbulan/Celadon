@@ -280,6 +280,9 @@ export const DeleteAccountMutation = graphql(`
       bulkTradeFodder {
         id
       }
+      gyms {
+        id
+      }
     }
   }
 `);
@@ -299,6 +302,9 @@ export const DeleteAccountsMutation = graphql(`
         id
       }
       bulkTradeFodder {
+        id
+      }
+      gyms {
         id
       }
     }
@@ -1037,6 +1043,78 @@ export const DeleteMedalMutation = graphql(`
           progress
           tier
         }
+      }
+    }
+  }
+`);
+
+export const GymFields = graphql(`
+  fragment GymFields on Gym {
+    id
+    accountId
+    latitude
+    longitude
+    name
+    addedAt
+  }
+`);
+
+/** Gyms: every account (with notes, for the Gyms notes) and every gym. */
+export const GymsQuery = graphql(`
+  query Gyms {
+    me {
+      id
+      groups {
+        ...GroupFields
+      }
+      accounts {
+        ...SortFields
+        id
+        name
+        team
+        groupId
+        friendCode
+        referralCode
+        position(tab: GYMS)
+        notes {
+          ...NoteFields
+        }
+      }
+      gyms {
+        ...GymFields
+      }
+    }
+  }
+`);
+
+export const AddGymMutation = graphql(`
+  mutation AddGym($accountIds: [ID!]!, $input: GymInput!) {
+    addGym(accountIds: $accountIds, input: $input) {
+      id
+      gyms {
+        ...GymFields
+      }
+    }
+  }
+`);
+
+export const UpdateGymMutation = graphql(`
+  mutation UpdateGym($id: ID!, $input: GymInput!) {
+    updateGym(id: $id, input: $input) {
+      id
+      gyms {
+        ...GymFields
+      }
+    }
+  }
+`);
+
+export const DeleteGymMutation = graphql(`
+  mutation DeleteGym($id: ID!) {
+    deleteGym(id: $id) {
+      id
+      gyms {
+        ...GymFields
       }
     }
   }

@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { Check, ChevronDown, Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { TRADE_FLAGS } from "@/lib/owned-pokemon";
 import {
   AddBulkTradeFodderMutation,
@@ -35,6 +35,7 @@ import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
+import { UndoBar } from "./UndoBar";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 
 /** Dex order, then name, so an account's list reads like the Pokédex. */
@@ -51,9 +52,6 @@ function compareEntries(a: OutboxEntry, b: OutboxEntry) {
 const VIEWS = ["list", "cards"] as const;
 type View = (typeof VIEWS)[number];
 const VIEW_LABELS: Record<View, string> = { list: "List", cards: "Cards" };
-
-/** How long the Undo bar stays after removing a Pokémon. */
-const UNDO_MS = 8000;
 
 const NONE: never[] = [];
 
@@ -198,12 +196,6 @@ export function Outbox({
     .filter((a) => !filtering || itemsOf(a.id).length > 0 || pickedAccounts.has(a.id));
   // Counts only the accounts shown, so the group and lucky filters change it too.
   const total = sections.reduce((sum, a) => sum + countOf(a.id), 0);
-
-  useEffect(() => {
-    if (!removed) return;
-    const timer = setTimeout(() => setRemoved(null), UNDO_MS);
-    return () => clearTimeout(timer);
-  }, [removed]);
 
   function remove(entry: OutboxEntry) {
     if (!me) return;
@@ -488,21 +480,15 @@ export function Outbox({
         }}
         bulk={bulkPage}
       />
-      {removed && (
-        <div
-          role="status"
-          className="border-border bg-surface fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg"
-        >
-          <span className="min-w-0 flex-1">
+      <UndoBar open={!!removed} resetKey={removed} onUndo={undo} onExpire={() => setRemoved(null)}>
+        {removed && (
+          <>
             Removed {ownedName(removed.entry.pokemon, TRADE_FLAGS)}
             {removed.entry.quantity > 1 ? ` ×${removed.entry.quantity}` : ""} from{" "}
             {removed.accountName}.
-          </span>
-          <button type="button" className={button.save} onClick={undo}>
-            Undo
-          </button>
-        </div>
-      )}
+          </>
+        )}
+      </UndoBar>
       <NotesDialog account={notesAccount} tab="TRADE" onClose={() => setNotesFor(null)} />
     </div>
   );

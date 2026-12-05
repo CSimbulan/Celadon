@@ -7,6 +7,7 @@ import {
   AccountGroupModel,
   BattlePartyModel,
   GoAccountModel,
+  GymModel,
   LuckyPairModel,
   MedalDefinitionModel,
   MedalProgressModel,
@@ -548,6 +549,11 @@ describe("bulk accounts", () => {
     await run(ann, note, { id: keep.id });
     await run(
       ann,
+      `mutation ($ids: [ID!]!) { addGym(accountIds: $ids, input: { latitude: 1, longitude: 2, addedAt: "2026-01-01T00:00:00Z" }) { id } }`,
+      { ids: [ids[0], keep.id] },
+    );
+    await run(
+      ann,
       `mutation ($a: ID!, $b: ID!) { setLucky(accountId: $a, otherAccountId: $b, lucky: true) { id } }`,
       { a: ids[1], b: keep.id },
     );
@@ -563,6 +569,7 @@ describe("bulk accounts", () => {
     expect(data.deleteAccounts.accounts).toEqual([{ name: "Keep" }]);
     expect(await NoteModel.countDocuments()).toBe(1);
     expect(await LuckyPairModel.countDocuments()).toBe(0);
+    expect(await GymModel.countDocuments()).toBe(1);
     expect(await GoAccountModel.countDocuments({ ownerId: bob })).toBe(1);
   });
 
@@ -1396,6 +1403,113 @@ describe("trade fodder", () => {
     expect(await bulkList(bob)).toEqual([]);
     await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
     expect(await TradeFodderModel.countDocuments()).toBe(0);
+  });
+});
+
+describe("gyms", () => {
+  const GYM = `id accountId latitude longitude name addedAt`;
+  const ADD = `mutation ($ids: [ID!]!, $input: GymInput!) {
+    addGym(accountIds: $ids, input: $input) { gyms { ${GYM} } }
+  }`;
+  const UPDATE = `mutation ($id: ID!, $input: GymInput!) {
+    updateGym(id: $id, input: $input) { gyms { ${GYM} } }
+  }`;
+  const DELETE = `mutation ($id: ID!) { deleteGym(id: $id) { gyms { id } } }`;
+  const list = async (userId: string) => (await run(userId, `{ me { gyms { ${GYM} } } }`)).me.gyms;
+  const gym = (latitude: number, longitude: number, extra: object = {}) => ({
+    latitude,
+    longitude,
+    addedAt: "2026-12-01T10:00:00.000Z",
+    ...extra,
+  });
+
+  it("are added to one or several accounts, skipping those that have it", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    const brock = await addAccount(ann, { name: "Brock" });
+    await run(ann, ADD, {
+      ids: [ash.id],
+      input: gym(43.12345678, -79.5, { name: " CN Tower ", addedAt: "2026-11-30T10:00:00Z" }),
+    });
+    // The group's +: Ash already has it, so only Misty and Brock get it.
+    await run(ann, ADD, { ids: [ash.id, misty.id, brock.id], input: gym(43.123457, -79.5) });
+    await run(ann, ADD, { ids: [misty.id], input: gym(1, 2) });
+
+    const gyms = await list(ann);
+    expect(gyms.map((g: Data) => [g.accountId, g.latitude, g.longitude, g.name])).toEqual([
+      [ash.id, 43.123457, -79.5, "CN Tower"],
+      [misty.id, 43.123457, -79.5, ""],
+      [brock.id, 43.123457, -79.5, ""],
+      [misty.id, 1, 2, ""],
+    ]);
+    expect(gyms[0].addedAt).toBe("2026-11-30T10:00:00.000Z");
+
+    // Every account already has it: refused.
+    expect(
+      await errorCode(ann, ADD, { ids: [ash.id, misty.id], input: gym(43.123457, -79.5) }),
+    ).toBe("BAD_USER_INPUT");
+  });
+
+  it("refuse bad input, a time in the future and more than 20 per account", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const future = new Date(Date.now() + 60 * 60_000).toISOString();
+    for (const input of [
+      gym(91, 0),
+      gym(0, 181),
+      gym(0, 0, { addedAt: future }),
+      gym(0, 0, { addedAt: "soon" }),
+      gym(0, 0, { name: "x".repeat(51) }),
+    ])
+      expect(await errorCode(ann, ADD, { ids: [ash.id], input })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, ADD, { ids: [], input: gym(0, 0) })).toBe("BAD_USER_INPUT");
+
+    for (let i = 0; i < 20; i++) await run(ann, ADD, { ids: [ash.id], input: gym(i, 0) });
+    expect(await errorCode(ann, ADD, { ids: [ash.id], input: gym(50, 0) })).toBe("BAD_USER_INPUT");
+    expect(await GymModel.countDocuments()).toBe(20);
+  });
+
+  it("are edited and deleted, without two at one place", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    await run(ann, ADD, { ids: [ash.id], input: gym(1, 1) });
+    await run(ann, ADD, { ids: [ash.id], input: gym(2, 2) });
+    const [one, two] = await list(ann);
+
+    const data = await run(ann, UPDATE, {
+      id: one.id,
+      input: gym(3, 3, { name: "Fountain", addedAt: "2026-12-02T08:30:00Z" }),
+    });
+    expect(data.updateGym.gyms).toMatchObject([
+      { id: two.id },
+      {
+        id: one.id,
+        latitude: 3,
+        longitude: 3,
+        name: "Fountain",
+        addedAt: "2026-12-02T08:30:00.000Z",
+      },
+    ]);
+    expect(await errorCode(ann, UPDATE, { id: one.id, input: gym(2, 2) })).toBe("BAD_USER_INPUT");
+
+    await run(ann, DELETE, { id: one.id });
+    expect((await list(ann)).map((g: Data) => g.id)).toEqual([two.id]);
+  });
+
+  it("are deleted with their account, and private to their owner", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    await run(ann, ADD, { ids: [ash.id, misty.id], input: gym(1, 1) });
+    const [entry] = await list(ann);
+
+    for (const [source, vars] of [
+      [ADD, { ids: [ash.id], input: gym(5, 5) }],
+      [UPDATE, { id: entry.id, input: gym(5, 5) }],
+      [DELETE, { id: entry.id }],
+    ] as [string, object][])
+      expect(await errorCode(bob, source, vars)).toBe("NOT_FOUND");
+    expect(await list(bob)).toEqual([]);
+
+    await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
+    expect((await list(ann)).map((g: Data) => g.accountId)).toEqual([misty.id]);
   });
 });
 

@@ -176,6 +176,26 @@ input GroupInput {
   tags: [String!]
 }
 
+"""A gym where one account has a Pokémon, and when it went in."""
+type Gym {
+  accountId: ID!
+  addedAt: String!
+  createdAt: String!
+  id: ID!
+  latitude: Float!
+  longitude: Float!
+  name: String!
+}
+
+"""A gym: its coordinates, an optional name and when the Pokémon went in."""
+input GymInput {
+  """When the Pokémon went in (ISO time)."""
+  addedAt: String!
+  latitude: Float!
+  longitude: Float!
+  name: String
+}
+
 """Two of the owner's accounts that are lucky friends."""
 type LuckyPair {
   """The two accounts, in a fixed order."""
@@ -255,6 +275,11 @@ type Move {
 
 type Mutation {
   """
+  Add a gym to one or more accounts (a whole group at once). Accounts that already have these coordinates, or 20 gyms, are skipped; if every one is, nothing is added and it's refused. Returns the owner.
+  """
+  addGym(accountIds: [ID!]!, input: GymInput!): User!
+
+  """
   Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to that entry's quantity (its note is kept). `bulk` adds it to the Bulk page instead, kept apart from the regular entries. Returns the owner.
   """
   addTradeFodder(accountId: ID!, bulk: Boolean = false, note: String, pokemon: OwnedPokemonInput!, quantity: Int = 1): User!
@@ -324,6 +349,7 @@ type Mutation {
 
   """Delete a group; its accounts stay, in no group. Returns the owner."""
   deleteGroup(id: ID!): User!
+  deleteGym(id: ID!): User!
 
   """
   Delete one of the owner's own medals and every account's progress on it, or put a built-in medal's targets back. Returns the owner.
@@ -408,6 +434,9 @@ type Mutation {
   """Change some of a group's fields: name, tags, favorite or color."""
   updateGroup(id: ID!, input: GroupInput!): AccountGroup!
 
+  """Change a gym's coordinates, name or time added. Returns the owner."""
+  updateGym(id: ID!, input: GymInput!): User!
+
   """
   Change a note's text, priority, tags, due date, tab or done state (leave out what stays; send dueAt null to clear it). A note on one Pokémon stays on its tab.
   """
@@ -480,6 +509,7 @@ enum NotePriority {
 enum NoteTab {
   BATTLE
   GENERAL
+  GYMS
   LUCKY
   MEDALS
   TRADE
@@ -702,6 +732,9 @@ type User {
 
   """Their account groups: favorites first, then by name."""
   groups: [AccountGroup!]!
+
+  """Every account's gyms, longest in first."""
+  gyms: [Gym!]!
   id: ID!
 
   """Pairs of their accounts that are lucky friends."""

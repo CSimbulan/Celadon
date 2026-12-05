@@ -8,4 +8,5 @@ export const DASHBOARD_TABS = [
   { href: "/wishlist", label: "Wishlist", ready: true },
   { href: "/unown", label: "Unown", ready: true },
   { href: "/medals", label: "Medals", ready: true },
+  { href: "/gyms", label: "Gyms", ready: true },
 ] as const;

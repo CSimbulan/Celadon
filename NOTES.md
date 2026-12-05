@@ -395,6 +395,33 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   Show Rank As (Image, the default, or Text; localStorage `celadon.medalsRankStyle`) switches the
   cells and the dialog's buttons to the colored text chips instead.
 
+## Gyms
+
+- `/gyms` (`GymsTracker.tsx`, `GymDialog.tsx`; rules in `src/lib/gyms.ts`): where each account has
+  a Pokémon in a gym. A `Gym` is an account's coordinates (6 decimals), an optional name (at most
+  50 characters) and `addedAt`, the date and time the Pokémon went in (not in the future). One per
+  account and coordinates (`gymKey`, unique index), at most `GYMS_MAX` (20, the game's limit) per
+  account.
+- Account cards like the Outbox's Cards view (own order `GYMS`, "Gym Order" and "Gym Count" in
+  Sort By, Gyms notes). Each card starts with an Add Gym button, then its gyms oldest first:
+  a copy button (copies only "lat, lng", `formatCoordinates`), the name, the coordinates and "Added
+  Dec 1 3:00 PM (2:05:13)", days:hours:minutes in the gym (`formatTimeInGym`; the long form is the
+  tooltip). The counter reads one page-wide clock that changes each minute and shows only in the
+  browser (the server's time would differ). Pencil edits, × removes at once with Undo (the shared
+  `UndoBar`, also the Outbox's), which adds it back as a new gym.
+- A group box's label has a + (`groupActions` on `GroupedAccountList`, no other page uses it)
+  that adds one gym to every account of that group shown on the page. `addGym` takes several
+  accounts and skips those that already have it or are full (refused only if every one would be);
+  the dialog names them first.
+- The dialog's one box takes decimal coordinates ("43.6532, -79.3832", comma or spaces, ° allowed)
+  or a full Google Maps link (`parseGymLocation`): the place pin `!3d…!4d…` first, then
+  `q`/`query`/`ll`/`destination`/`center`, then a `/place/` or `/search/` segment, then the map
+  centre `@lat,lng`. A `/maps/place/<Name>/` link fills an empty Gym Name. Short links
+  (`maps.app.goo.gl`) have no coordinates; the owner chose not to have the server follow them, so
+  they get a message instead. Copy From fills the box and name from a gym already on any account.
+- The chip search offers each gym (by coordinates) as a Gym chip; text matches gym names and
+  coordinates as well as accounts.
+
 ## Pokémon data
 
 pokemon-go-api (`https://pokemon-go-api.onrender.com`, Rails, REST only) needs an `X-API-Key`,

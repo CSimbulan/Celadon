@@ -39,8 +39,9 @@ export default function PrivacyPage() {
         changed them), whether each is a bulk account or a favorite and which is your main account,
         the groups you put them in (with their names, tags, colors and favorites), your notes (with
         their due dates and the tags you put on them, which have the names and colors you choose)
-        and your tracker entries. Celadon never asks for your Pokémon GO passwords; please
-        don&apos;t put them in notes.
+        and your tracker entries, including the gyms you record (their map coordinates, the names
+        you give them and when your Pokémon went in). Celadon never asks for your Pokémon GO
+        passwords; please don&apos;t put them in notes.
       </p>
       <p>
         <strong>Security records.</strong> To keep accounts safe we briefly keep:

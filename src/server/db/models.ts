@@ -207,6 +207,21 @@ export interface TradeFodderDoc extends Timestamps {
 }
 
 /**
+ * A gym where one account has a Pokémon (src/lib/gyms.ts): its coordinates, an optional name and
+ * when the Pokémon went in. One per account and coordinates (`key`, see gymKey).
+ */
+export interface GymDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  accountId: Types.ObjectId;
+  latitude: number;
+  longitude: number;
+  key: string;
+  name: string;
+  addedAt: Date;
+}
+
+/**
  * One Wishlist column: a Pokémon (with tags, no details) and how many of it each account should
  * have. Unique per owner and Pokémon-with-tags (`key`, see ownedKey); ordered by `position`.
  */
@@ -449,6 +464,21 @@ const tradeFodderSchema = new Schema<TradeFodderDoc>(
 tradeFodderSchema.index({ accountId: 1, key: 1 }, { unique: true });
 tradeFodderSchema.index({ ownerId: 1, createdAt: 1 });
 
+const gymSchema = new Schema<GymDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    accountId: { type: ObjectId, ref: "GoAccount", required: true },
+    latitude: { type: Number, required: true },
+    longitude: { type: Number, required: true },
+    key: { type: String, required: true },
+    name: { type: String, default: "" },
+    addedAt: { type: Date, required: true },
+  },
+  { timestamps: true },
+);
+gymSchema.index({ accountId: 1, key: 1 }, { unique: true });
+gymSchema.index({ ownerId: 1, addedAt: 1 });
+
 const wishlistColumnSchema = new Schema<WishlistColumnDoc>(
   {
     ownerId: { type: ObjectId, ref: "User", required: true },
@@ -541,6 +571,7 @@ export const PokemonCacheModel = model("PokemonCache", pokemonCacheSchema);
 export const LuckyPairModel = model("LuckyPair", luckyPairSchema);
 export const BattlePartyModel = model("BattleParty", battlePartySchema);
 export const TradeFodderModel = model("TradeFodder", tradeFodderSchema);
+export const GymModel = model("Gym", gymSchema);
 export const UnownModel = model("Unown", unownSchema);
 export const WishlistColumnModel = model("WishlistColumn", wishlistColumnSchema);
 export const WishlistMarkModel = model("WishlistMark", wishlistMarkSchema);

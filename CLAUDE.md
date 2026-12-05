@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 Celadon: a dashboard for managing several Pokémon GO accounts (General, Lucky Chart, Battle
-Party, Outbox (stored as Trade Fodder, with a Bulk page), Unown and Medal tabs, with per-account notes
+Party, Outbox (stored as Trade Fodder, with a Bulk page), Unown, Medal and Gyms tabs, with per-account notes
 that carry the owner's own tags and a due date). Next.js 16 (App Router),
 Tailwind CSS 4, GraphQL (Yoga + Pothos, served by Next at `/api/graphql`, no Express),
 Apollo Client 4, MongoDB (Mongoose 9), Auth.js 5 (email + password and Google). Package manager

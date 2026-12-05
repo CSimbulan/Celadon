@@ -57,6 +57,7 @@ import {
   type Medal,
 } from "../../lib/medals";
 import { sortLetters, unownLetterSchema, UNOWN_VARIANTS } from "../../lib/unown";
+import { gymInputSchema, gymKey, GYMS_MAX } from "../../lib/gyms";
 import { isTradeFlag, QUANTITY_MAX, quantitySchema, tradeNoteSchema } from "../../lib/trade";
 import {
   COLUMN_LIMIT,
@@ -71,6 +72,7 @@ import {
   AccountGroupModel,
   BattlePartyModel,
   GoAccountModel,
+  GymModel,
   LuckyPairModel,
   MedalDefinitionModel,
   MedalProgressModel,
@@ -84,6 +86,7 @@ import {
   type AccountGroupDoc,
   type BattlePartyDoc,
   type GoAccountDoc,
+  type GymDoc,
   type LuckyPairDoc,
   type MedalDefinitionDoc,
   type MedalProgressDoc,
@@ -220,6 +223,7 @@ async function deleteAccountsAndData(ctx: Context, ids: Types.ObjectId[]) {
   await LuckyPairModel.deleteMany({ accountIds: { $in: ids } });
   await BattlePartyModel.deleteMany({ accountId });
   await TradeFodderModel.deleteMany({ accountId });
+  await GymModel.deleteMany({ accountId });
   await UnownModel.deleteMany({ accountId });
   await MedalProgressModel.deleteMany({ accountId });
   await WishlistMarkModel.deleteMany({ accountId });
@@ -360,6 +364,13 @@ async function ownedFodder(ctx: Context, id: string): Promise<TradeFodderDoc> {
   }).lean<TradeFodderDoc>();
   if (!entry) throw notFound("Trade entry");
   return entry;
+}
+
+async function ownedGym(ctx: Context, id: string): Promise<GymDoc> {
+  const ownerId = requireUserId(ctx);
+  const gym = await GymModel.findOne({ _id: objectId(id, "Gym"), ownerId }).lean<GymDoc>();
+  if (!gym) throw notFound("Gym");
+  return gym;
 }
 
 /** GraphQL input → plain object without the fields that were left out (or sent as null). */
@@ -508,6 +519,7 @@ function buildSchema() {
   const MoveRef = builder.objectRef<{ id: string; elite: boolean }>("Move");
   const BattlePartyRef = builder.objectRef<BattlePartyDoc>("BattleParty");
   const TradeFodderRef = builder.objectRef<TradeFodderDoc>("TradeFodder");
+  const GymRef = builder.objectRef<GymDoc>("Gym");
   const MedalCategoryEnum = builder.enumType("MedalCategory", { values: MEDAL_CATEGORIES });
   const MedalRef = builder.objectRef<OwnerMedal>("Medal");
   const MedalTierEnum = builder.enumType("MedalTier", { values: MEDAL_TIERS });
@@ -710,6 +722,19 @@ function buildSchema() {
     }),
   });
 
+  GymRef.implement({
+    description: "A gym where one account has a Pokémon, and when it went in.",
+    fields: (t) => ({
+      id: t.id({ resolve: (g) => g._id.toString() }),
+      accountId: t.id({ resolve: (g) => g.accountId.toString() }),
+      latitude: t.exposeFloat("latitude"),
+      longitude: t.exposeFloat("longitude"),
+      name: t.string({ resolve: (g) => g.name ?? "" }),
+      addedAt: t.string({ resolve: (g) => iso(g.addedAt) }),
+      createdAt: t.string({ resolve: (g) => iso(g.createdAt) }),
+    }),
+  });
+
   WishlistColumnRef.implement({
     description: "A Pokémon on the Wishlist, and how many of it each account should have.",
     fields: (t) => ({
@@ -772,6 +797,12 @@ function buildSchema() {
           TradeFodderModel.find({ ownerId: u._id, bulk: true })
             .sort({ createdAt: 1 })
             .lean<TradeFodderDoc[]>(),
+      }),
+      gyms: t.field({
+        type: [GymRef],
+        description: "Every account's gyms, longest in first.",
+        resolve: (u) =>
+          GymModel.find({ ownerId: u._id }).sort({ addedAt: 1, _id: 1 }).lean<GymDoc[]>(),
       }),
       wishlistColumns: t.field({
         type: [WishlistColumnRef],
@@ -1024,6 +1055,16 @@ function buildSchema() {
       name: t.string(),
       description: t.string(),
       targets: t.intList({ required: true }),
+    }),
+  });
+
+  const GymInput = builder.inputType("GymInput", {
+    description: "A gym: its coordinates, an optional name and when the Pokémon went in.",
+    fields: (t) => ({
+      latitude: t.float({ required: true }),
+      longitude: t.float({ required: true }),
+      name: t.string(),
+      addedAt: t.string({ required: true, description: "When the Pokémon went in (ISO time)." }),
     }),
   });
 
@@ -1751,6 +1792,96 @@ function buildSchema() {
         resolve: async (_root, { id }, ctx) => {
           const entry = await ownedFodder(ctx, id);
           await TradeFodderModel.deleteOne({ _id: entry._id });
+          return me(ctx);
+        },
+      }),
+
+      addGym: t.field({
+        type: UserRef,
+        description:
+          "Add a gym to one or more accounts (a whole group at once). Accounts that already have " +
+          `these coordinates, or ${GYMS_MAX} gyms, are skipped; if every one is, nothing is ` +
+          "added and it's refused. Returns the owner.",
+        args: {
+          accountIds: t.arg.idList({ required: true }),
+          input: t.arg({ type: GymInput, required: true }),
+        },
+        resolve: async (_root, { accountIds, input }, ctx) => {
+          const ownerId = requireUserId(ctx);
+          if (accountIds.length === 0) throw badInput("Pick an account");
+          if (accountIds.length > DELETE_MANY_MAX) throw badInput("Too many accounts at once");
+          const gym = parse(gymInputSchema, input);
+          const key = gymKey(gym.latitude, gym.longitude);
+          const accounts = await Promise.all(
+            [...new Set(accountIds.map(String))].map((id) => ownedAccount(ctx, id)),
+          );
+          const ids = accounts.map((a) => a._id);
+          const [already, counts] = await Promise.all([
+            GymModel.find({ accountId: { $in: ids }, key }, { accountId: 1 }).lean<GymDoc[]>(),
+            GymModel.aggregate<{ _id: Types.ObjectId; n: number }>([
+              { $match: { accountId: { $in: ids } } },
+              { $group: { _id: "$accountId", n: { $sum: 1 } } },
+            ]),
+          ]);
+          const has = new Set(already.map((g) => g.accountId.toString()));
+          const full = new Set(counts.filter((c) => c.n >= GYMS_MAX).map((c) => c._id.toString()));
+          const adding = accounts.filter(
+            (a) => !has.has(a._id.toString()) && !full.has(a._id.toString()),
+          );
+          if (adding.length === 0) {
+            if (accounts.length === 1) {
+              throw badInput(
+                has.size > 0
+                  ? `${accounts[0].name} already has this gym`
+                  : `${accounts[0].name} already has ${GYMS_MAX} gyms`,
+              );
+            }
+            throw badInput("Every account already has this gym or is full");
+          }
+          await GymModel.insertMany(
+            adding.map((a) => ({ ownerId, accountId: a._id, key, ...gym })),
+            { ordered: false },
+          ).catch((err: { code?: number }) => {
+            // Added at the same moment by another request: that copy stands.
+            if (err.code !== 11000) throw err;
+          });
+          return me(ctx);
+        },
+      }),
+
+      updateGym: t.field({
+        type: UserRef,
+        description: "Change a gym's coordinates, name or time added. Returns the owner.",
+        args: {
+          id: t.arg.id({ required: true }),
+          input: t.arg({ type: GymInput, required: true }),
+        },
+        resolve: async (_root, { id, input }, ctx) => {
+          const entry = await ownedGym(ctx, id);
+          const gym = parse(gymInputSchema, input);
+          const key = gymKey(gym.latitude, gym.longitude);
+          if (
+            key !== entry.key &&
+            (await GymModel.exists({ accountId: entry.accountId, key, _id: { $ne: entry._id } }))
+          ) {
+            throw badInput("This account already has a gym there");
+          }
+          await GymModel.updateOne({ _id: entry._id }, { $set: { key, ...gym } }).catch(
+            (err: { code?: number }) => {
+              if (err.code === 11000) throw badInput("This account already has a gym there");
+              throw err;
+            },
+          );
+          return me(ctx);
+        },
+      }),
+
+      deleteGym: t.field({
+        type: UserRef,
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) => {
+          const gym = await ownedGym(ctx, id);
+          await GymModel.deleteOne({ _id: gym._id });
           return me(ctx);
         },
       }),

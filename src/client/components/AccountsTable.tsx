@@ -2,7 +2,7 @@
 
 import { Menu, MenuButton, MenuItem, MenuItems, MenuSeparator } from "@headlessui/react";
 import { useMutation } from "@apollo/client/react";
-import { ArrowDown, ArrowUp, Check, Copy, EllipsisVertical, StickyNote } from "lucide-react";
+import { ArrowDown, ArrowUp, EllipsisVertical, StickyNote } from "lucide-react";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { AccountFieldsFragment, NoteFieldsFragment } from "@/gql/graphql";
 import {
@@ -27,6 +27,7 @@ import {
   SetMainAccountMutation,
   UpdateAccountMutation,
 } from "../operations";
+import { CopyButton } from "./CopyButton";
 import { AccountMarks } from "./AccountMarks";
 import { ConfirmDelete } from "./Dialog";
 import { GroupedRows, TableDragContext, useTableDrag, type RowSortable } from "./DraggableRows";
@@ -572,28 +573,5 @@ function TeamSelect({
         ))}
       </select>
     </span>
-  );
-}
-
-function CopyButton({ text, what }: { text: string; what: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      aria-label={copied ? "Copied" : `Copy ${what}`}
-      title={copied ? "Copied" : "Copy"}
-      onClick={() => {
-        navigator.clipboard
-          ?.writeText(text)
-          .then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          })
-          .catch(() => {});
-      }}
-      className="text-muted hover:text-foreground grid size-7 shrink-0 place-items-center rounded-md"
-    >
-      {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-    </button>
   );
 }
