@@ -307,6 +307,14 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   above), By Tag (a card per tag with open notes), Account Summary (count totals without bulk
   accounts; accounts none of whose counts changed in `STALE_DAYS` 14). Grouping is pure, in
   `src/lib/home.ts` (tested).
+- Tracker sections (`HomeTrackers.tsx`, summaries in `src/lib/home-trackers.ts`, tested), in tab
+  order before Account Summary, each its own `HOME_SECTIONS` value: Lucky Friends (not lucky with
+  the main account; with no main, accounts with no lucky friends), Battle Parties (types not made,
+  unranked, or C/D), Wishlist (Needs + Replace per Pokémon, most accounts first), Unown (letters with
+  no Unown of any kind, fewest missing first), Medals (counted entries closest to their next tier)
+  and Gyms (longest held first). Each runs its tab's own query only while shown (shared cache),
+  lists 8 rows then "and N more", and covers `trackerAccounts`: bulk accounts left out unless Home is
+  filtered from the side nav.
 - Customize Home saves `homeSettings` on the user as what's hidden (`hiddenSections`,
   `hiddenTabs`, `hiddenTagIds`), so new tags and tabs show. `updateHomeSettings` replaces all three
   and drops tag ids that aren't the owner's; `deleteNoteTag` pulls the id. The tab chips on the

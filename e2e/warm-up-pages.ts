@@ -20,7 +20,12 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   groups: ["/battle/fire"],
   gyms: ["/gyms"],
   home: ["/", "/privacy"],
-  "home-tab": ["/home", "/home/000000000000000000000000", "/accounts/000000000000000000000000"],
+  "home-tab": [
+    "/home",
+    "/home/000000000000000000000000",
+    "/accounts/000000000000000000000000",
+    "/unown/000000000000000000000000",
+  ],
   lucky: ["/lucky"],
   "main-account": ["/outbox"],
   medals: ["/medals"],

@@ -999,12 +999,12 @@ describe("home settings", () => {
     const trade = await tagId(ann, "Trade");
     const bobs = await tagId(bob, "Trade");
     const saved = await run(ann, SAVE, {
-      sections: ["ACCOUNTS", "ACCOUNTS"],
+      sections: ["ACCOUNTS", "ACCOUNTS", "GYMS"],
       tabs: ["GYMS"],
       tags: [trade, bobs, "not-an-id"],
     });
     expect(saved.updateHomeSettings.homeSettings).toEqual({
-      hiddenSections: ["ACCOUNTS"],
+      hiddenSections: ["ACCOUNTS", "GYMS"],
       hiddenTabs: ["GYMS"],
       hiddenTagIds: [trade],
     });

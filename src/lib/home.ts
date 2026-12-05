@@ -6,13 +6,31 @@ import { z } from "zod";
 import { TRACKED_COUNTS, updatedAtKey, type TrackedCount } from "./accounts";
 import { compareNotes, NOTE_TABS, type NotePriority, type NoteTab } from "./notes";
 
-export const HOME_SECTIONS = ["DUE", "HIGH", "TAGS", "ACCOUNTS"] as const;
+/** Home's sections, in page order: notes, then the trackers (in tab order), then accounts. */
+export const HOME_SECTIONS = [
+  "DUE",
+  "HIGH",
+  "TAGS",
+  "LUCKY",
+  "BATTLE",
+  "WISHLIST",
+  "UNOWN",
+  "MEDALS",
+  "GYMS",
+  "ACCOUNTS",
+] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
 export const HOME_SECTION_INFO: Record<HomeSection, { label: string; anchor: string }> = {
   DUE: { label: "Overdue and Due Soon", anchor: "home-due" },
   HIGH: { label: "High Priority", anchor: "home-high" },
   TAGS: { label: "By Tag", anchor: "home-tags" },
+  LUCKY: { label: "Lucky Friends", anchor: "home-lucky" },
+  BATTLE: { label: "Battle Parties", anchor: "home-battle" },
+  WISHLIST: { label: "Wishlist", anchor: "home-wishlist" },
+  UNOWN: { label: "Unown", anchor: "home-unown" },
+  MEDALS: { label: "Medals", anchor: "home-medals" },
+  GYMS: { label: "Gyms", anchor: "home-gyms" },
   ACCOUNTS: { label: "Account Summary", anchor: "home-accounts" },
 };
 

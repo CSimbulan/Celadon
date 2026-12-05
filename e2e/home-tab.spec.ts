@@ -141,3 +141,45 @@ test("Home groups open notes, marks them done in place and customizes what shows
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test("Home sums up the trackers, links to them, and hides one", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Go to Accounts" }).click();
+  await addAccount(page, "Ash");
+  await addAccount(page, "Misty");
+
+  // Unown: neither account has a letter yet.
+  await openTab(page, "Home");
+  const unown = page.getByRole("list", { name: "Unown letters missing" });
+  await expect(unown.getByRole("listitem")).toHaveCount(2);
+  await expect(unown).toContainText("Missing 28 letters");
+
+  // No main account yet: Lucky Friends lists accounts with no lucky friends at all.
+  const lucky = page.getByRole("list", { name: "Not lucky friends" });
+  await expect(lucky.getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByText("Mark a main account on Accounts")).toBeVisible();
+
+  // Battle Parties: nothing made, so every type needs work.
+  await expect(page.getByRole("list", { name: "Parties that need work" })).toContainText(
+    "19 types need work",
+  );
+  // The Wishlist's default columns are all still needed by both accounts.
+  await expect(page.getByRole("list", { name: "Pokémon still needed" })).toContainText(
+    "2 accounts",
+  );
+  await expect(page.getByText("No medal counts to go on yet.")).toBeVisible();
+  await expect(page.getByText("No Pokémon in gyms right now.")).toBeVisible();
+
+  // A row links to that account on the tab.
+  await unown.getByRole("link", { name: "Ash" }).click();
+  await expect(page).toHaveURL(/\/unown\/[0-9a-f]{24}$/);
+
+  // Customize Home hides a tracker section.
+  await openTab(page, "Home");
+  await page.getByRole("button", { name: "Customize Home" }).click();
+  const dialog = page.getByRole("dialog", { name: "Customize Home" });
+  await dialog.getByLabel("Gyms", { exact: true }).first().uncheck();
+  await dialog.getByRole("button", { name: "Exit" }).click();
+  await expect(page.getByRole("heading", { name: "Gyms", level: 2 })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Medals", level: 2 })).toBeVisible();
+});

@@ -79,12 +79,18 @@ export type GymInput = {
   name?: string | null | undefined;
 };
 
-/** A section of Home: DUE (overdue and due soon), HIGH, TAGS, ACCOUNTS (summary). */
+/** A section of Home: DUE (overdue and due soon), HIGH, TAGS, a tracker tab's summary (LUCKY, BATTLE, WISHLIST, UNOWN, MEDALS, GYMS) or ACCOUNTS (summary). */
 export type HomeSection =
   | 'ACCOUNTS'
+  | 'BATTLE'
   | 'DUE'
+  | 'GYMS'
   | 'HIGH'
-  | 'TAGS';
+  | 'LUCKY'
+  | 'MEDALS'
+  | 'TAGS'
+  | 'UNOWN'
+  | 'WISHLIST';
 
 export type MedalCategory =
   | 'ACTIVITY'

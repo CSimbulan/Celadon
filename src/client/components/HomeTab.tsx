@@ -19,10 +19,13 @@ import {
 } from "@/lib/home";
 import { TRACKED_COUNTS, type TrackedCount } from "@/lib/accounts";
 import { NOTE_TAB_INFO, NOTE_TABS, type NoteTab } from "@/lib/notes";
+import { trackerAccounts } from "@/lib/home-trackers";
 import { tabHref } from "@/lib/scope-path";
 import { timeAgo } from "@/lib/updated";
 import { HomeQuery, UpdateHomeSettingsMutation } from "../operations";
 import { Dialog } from "./Dialog";
+import { Empty, Section } from "./HomeParts";
+import { TrackerSections } from "./HomeTrackers";
 import { useGroupInfo } from "./Groups";
 import { Loading } from "./Loading";
 import { NoteItem } from "./Notes";
@@ -295,6 +298,12 @@ export function HomeTab({ scopeId }: { scopeId?: string } = {}) {
             </Section>
           )}
 
+          <TrackerSections
+            shown={sectionShown}
+            accounts={trackerAccounts(pageScope.shown, pageScope.scoped)}
+            now={now}
+          />
+
           {sectionShown("ACCOUNTS") && (
             <Section
               id={HOME_SECTION_INFO.ACCOUNTS.anchor}
@@ -354,38 +363,6 @@ function Tile({
         <span className="text-muted text-sm">{label}</span>
       </a>
     </li>
-  );
-}
-
-function Section({
-  id,
-  title,
-  extra,
-  children,
-}: {
-  id: string;
-  title: string;
-  extra?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-labelledby={id} className="flex scroll-mt-20 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="text-lg font-semibold">
-          {title}
-        </h2>
-        {extra}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return (
-    <p className="border-border text-muted rounded-xl border border-dashed p-4 text-center text-sm">
-      {children}
-    </p>
   );
 }
 

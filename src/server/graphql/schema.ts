@@ -512,7 +512,9 @@ function buildSchema() {
   });
   const NotePriorityEnum = builder.enumType("NotePriority", { values: NOTE_PRIORITIES });
   const HomeSectionEnum = builder.enumType("HomeSection", {
-    description: "A section of Home: DUE (overdue and due soon), HIGH, TAGS, ACCOUNTS (summary).",
+    description:
+      "A section of Home: DUE (overdue and due soon), HIGH, TAGS, a tracker tab's summary " +
+      "(LUCKY, BATTLE, WISHLIST, UNOWN, MEDALS, GYMS) or ACCOUNTS (summary).",
     values: HOME_SECTIONS,
   });
   const HomeSettingsRef = builder.objectRef<NonNullable<UserDoc["homeSettings"]>>("HomeSettings");

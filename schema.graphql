@@ -197,13 +197,19 @@ input GymInput {
 }
 
 """
-A section of Home: DUE (overdue and due soon), HIGH, TAGS, ACCOUNTS (summary).
+A section of Home: DUE (overdue and due soon), HIGH, TAGS, a tracker tab's summary (LUCKY, BATTLE, WISHLIST, UNOWN, MEDALS, GYMS) or ACCOUNTS (summary).
 """
 enum HomeSection {
   ACCOUNTS
+  BATTLE
   DUE
+  GYMS
   HIGH
+  LUCKY
+  MEDALS
   TAGS
+  UNOWN
+  WISHLIST
 }
 
 """What Home leaves out by default (everything else shows)."""
