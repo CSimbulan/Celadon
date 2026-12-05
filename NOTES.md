@@ -238,7 +238,7 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 ## Export and import
 
 - General → Export Accounts downloads `<display name or email before @>_account_data_<local
-  date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then saves
+date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then saves
   (`importAccounts`). File format, checks and limits: `src/lib/account-transfer.ts` (version 1);
   server work: `src/server/graphql/account-transfer.ts`.
 - The file holds every account with all its tab data, plus groups, note tags, Wishlist columns and
