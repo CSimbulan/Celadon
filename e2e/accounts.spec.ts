@@ -158,6 +158,14 @@ test("counts show when they last changed; the table fits a 1440px screen", async
     return box.scrollWidth - box.clientWidth;
   });
   expect(overflow).toBe(0);
+
+  // On a wider screen the table stretches to fill its box.
+  await page.setViewportSize({ width: 2200, height: 900 });
+  const gap = await page.locator("table").evaluate((table) => {
+    const box = table.closest(".overflow-x-auto")!;
+    return box.clientWidth - table.getBoundingClientRect().width;
+  });
+  expect(gap).toBeLessThan(1);
 });
 
 test("notes on an account show in the feed, High first, done hidden", async ({ page }) => {

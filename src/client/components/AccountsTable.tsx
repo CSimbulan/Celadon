@@ -55,19 +55,20 @@ type Column = {
 
 const COLUMNS: Column[] = [
   { key: "name", label: "Name", sortKey: "name", className: "min-w-36" },
-  { key: "team", label: "Team", sortKey: "team", className: "w-28" },
-  { key: "level", label: "Level", sortKey: "level", numeric: true, className: "w-16" },
+  { key: "team", label: "Team", sortKey: "team", className: "min-w-28" },
+  { key: "level", label: "Level", sortKey: "level", numeric: true, className: "min-w-16" },
   { key: "friendCode", label: "Friend Code", className: "min-w-42" },
   { key: "referralCode", label: "Referral Code", className: "min-w-28" },
-  // The counts' headings wrap onto two lines, so the table fits a 1440px screen with the side
-  // nav open.
+  // The table fills the page, so columns grow on wide screens. These are their smallest sizes:
+  // the counts' headings wrap onto two lines there, so the table still fits a 1440px screen with
+  // the side nav open.
   {
     key: "raidPasses",
     label: "Raid Passes",
     sortKey: "raidPasses",
     numeric: true,
     wrap: true,
-    className: "w-18",
+    className: "min-w-18",
   },
   {
     key: "remoteRaidPasses",
@@ -75,7 +76,7 @@ const COLUMNS: Column[] = [
     sortKey: "remoteRaidPasses",
     numeric: true,
     wrap: true,
-    className: "w-22",
+    className: "min-w-22",
   },
   {
     key: "maxParticles",
@@ -83,9 +84,16 @@ const COLUMNS: Column[] = [
     sortKey: "maxParticles",
     numeric: true,
     wrap: true,
-    className: "w-18",
+    className: "min-w-18",
   },
-  { key: "coins", label: "Coins", sortKey: "coins", numeric: true, wrap: true, className: "w-18" },
+  {
+    key: "coins",
+    label: "Coins",
+    sortKey: "coins",
+    numeric: true,
+    wrap: true,
+    className: "min-w-18",
+  },
 ];
 
 /**
@@ -200,9 +208,9 @@ export function AccountsTable({
 
       {problem && <Alert tone="error">{problem}</Alert>}
 
-      <div className="border-border bg-surface w-fit max-w-full overflow-x-auto rounded-xl border">
+      <div className="border-border bg-surface w-full overflow-x-auto rounded-xl border">
         <TableDragContext drag={drag}>
-          <table className="border-collapse text-sm">
+          <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-border text-muted border-b text-left text-xs">
                 <th className="w-8" aria-label="Reorder" />

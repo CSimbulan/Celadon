@@ -4,7 +4,16 @@ import { useMutation } from "@apollo/client/react";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { EllipsisVertical, Flag } from "lucide-react";
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
 import { formatDueDate, formatShortDate } from "@/lib/format-date";
 import {
@@ -28,6 +37,81 @@ type Note = NoteFieldsFragment;
 /** Whether a tab's page exists yet (so a note can link to it). */
 const tabReady = (tab: NoteTab) =>
   DASHBOARD_TABS.some((t) => t.href === NOTE_TAB_INFO[tab].href && t.ready);
+
+/** Which note boxes inside a dialog hold something not saved yet, by box id. */
+type UnsavedRegistry = {
+  report: (id: string, unsaved: boolean) => void;
+  forget: (id: string) => void;
+  any: () => boolean;
+};
+
+function newUnsavedRegistry(): UnsavedRegistry {
+  const boxes = new Map<string, boolean>();
+  return {
+    report: (id, unsaved) => void boxes.set(id, unsaved),
+    forget: (id) => void boxes.delete(id),
+    any: () => [...boxes.values()].some(Boolean),
+  };
+}
+
+const UnsavedNotesContext = createContext<UnsavedRegistry | null>(null);
+
+/** Tells the dialog around this note box (if it guards unsaved notes) whether it's unsaved. */
+export function useReportUnsaved(unsaved: boolean) {
+  const registry = useContext(UnsavedNotesContext);
+  const id = useId();
+  useEffect(() => {
+    if (!registry) return;
+    registry.report(id, unsaved);
+    return () => registry.forget(id);
+  }, [registry, id, unsaved]);
+}
+
+/**
+ * Keeps a dialog from throwing away a note that isn't saved yet (a new note typed but not added,
+ * or an open edit with changes). Wrap the dialog's content in `guard`, close through
+ * `requestClose`, and put `confirm` inside the dialog: it asks "Discard Changes?" first.
+ */
+export function useUnsavedNotesGuard(onClose: () => void) {
+  const [registry] = useState(newUnsavedRegistry);
+  const [confirming, setConfirming] = useState(false);
+  const requestClose = useCallback(() => {
+    if (registry.any()) setConfirming(true);
+    else onClose();
+  }, [registry, onClose]);
+  const guard = (children: ReactNode) => (
+    <UnsavedNotesContext value={registry}>{children}</UnsavedNotesContext>
+  );
+  const confirm = (
+    <Dialog
+      open={confirming}
+      onClose={() => setConfirming(false)}
+      title="Discard Changes?"
+      actions={
+        <>
+          <button type="button" className={button.cancel} onClick={() => setConfirming(false)}>
+            Keep Editing
+          </button>
+          <button
+            type="button"
+            className={button.danger}
+            onClick={() => {
+              setConfirming(false);
+              onClose();
+            }}
+          >
+            Discard
+          </button>
+        </>
+      }
+    >
+      <p className="text-muted text-sm">
+        A note you were writing hasn&apos;t been saved. It will be lost if you leave.
+      </p>
+    </Dialog>
+  );
+  return { guard, requestClose, confirm };
+}
 
 const textareaClass =
   "border-border bg-field focus:border-brand-text focus:ring-brand/30 w-full rounded-lg border px-3 py-2 text-base outline-none focus:ring-2 sm:text-sm";
@@ -115,6 +199,11 @@ export type NoteDraft = { text: string; high: boolean; tagIds: string[]; due: Du
 
 export const emptyNoteDraft = (): NoteDraft => ({ text: "", high: false, tagIds: [], due: null });
 
+/** Whether a new note holds something that would be lost. Tags alone don't count: they stay on
+ * purpose after a note is added. */
+export const draftUnsaved = (draft: NoteDraft) =>
+  draft.text.trim() !== "" || draft.high || draft.due !== null;
+
 /** A draft's tags and due date as mutation variables. */
 export const draftExtras = (draft: NoteDraft) => ({
   tagIds: draft.tagIds,
@@ -200,6 +289,7 @@ export function AddNoteForm({
   const [draft, setDraft] = useState(emptyNoteDraft);
   const [problem, setProblem] = useState<string | null>(null);
   const [create, { loading }] = useMutation(CreateNoteMutation);
+  useReportUnsaved(draftUnsaved(draft));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -263,9 +353,17 @@ const editOf = (note: Note): NoteEdit => ({
 /**
  * One note: a done checkbox, its text, tags, due date, priority and date, and a menu to edit
  * (text, due date, tab), change priority or delete it. `accountName` (in the feed) shows which
- * account and tab it belongs to.
+ * account and tab it belongs to; `showTab` shows only the tab.
  */
-export function NoteItem({ note, accountName }: { note: Note; accountName?: string }) {
+export function NoteItem({
+  note,
+  accountName,
+  showTab,
+}: {
+  note: Note;
+  accountName?: string;
+  showTab?: boolean;
+}) {
   const [update] = useMutation(UpdateNoteMutation);
   const [remove, { loading: deleting }] = useMutation(DeleteNoteMutation);
   const [editing, setEditing] = useState(false);
@@ -280,6 +378,14 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
   const [now] = useState(() => Date.now());
   const tab = NOTE_TAB_INFO[note.tab];
   const overdue = !!note.dueAt && !note.done && new Date(note.dueAt).getTime() < now;
+  const saved = editOf(note);
+  useReportUnsaved(
+    editing &&
+      (draft.text !== saved.text ||
+        draft.tab !== saved.tab ||
+        draft.due?.date !== saved.due?.date ||
+        draft.due?.hour !== saved.due?.hour),
+  );
 
   const change = (variables: {
     text?: string;
@@ -335,10 +441,14 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
         className="mt-0.5 size-4 shrink-0"
       />
       <div className="min-w-0 flex-1">
-        {accountName && (
+        {(accountName || showTab) && (
           <p className="text-muted mb-0.5 text-xs">
-            <span className="text-foreground font-semibold">{accountName}</span>
-            {" · "}
+            {accountName && (
+              <>
+                <span className="text-foreground font-semibold">{accountName}</span>
+                {" · "}
+              </>
+            )}
             {tabReady(note.tab) ? (
               <Link href={tab.href} className="underline">
                 {tab.label}
@@ -505,46 +615,68 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
   );
 }
 
+type NotesAccount = { id: string; name: string; notes: Note[] };
+
 /**
- * One account's notes for one tab, with a form to add more. Changes save as you go, so the only
- * button is Exit.
+ * One account's notes for one tab, with a form to add more, and a switch to show its notes from
+ * every tab (on by default on General). Changes save as you go, so the only button is Exit; a
+ * note not saved yet asks before it's thrown away.
  */
 export function NotesDialog({
   account,
   tab,
   onClose,
 }: {
-  account: { id: string; name: string; notes: Note[] } | null;
+  account: NotesAccount | null;
   tab: NoteTab;
   onClose: () => void;
 }) {
-  // The account's own notes: ones on a single Pokémon belong to that Pokémon.
-  const notes = account?.notes.filter((n) => n.tab === tab && !n.ownedPokemonId) ?? [];
+  const { guard, requestClose, confirm } = useUnsavedNotesGuard(onClose);
   return (
     <Dialog
       open={!!account}
-      onClose={onClose}
+      onClose={requestClose}
       title={`${account?.name ?? ""} Notes · ${NOTE_TAB_INFO[tab].label}`}
       actions={
-        <button type="button" className={button.cancel} onClick={onClose}>
+        <button type="button" className={button.cancel} onClick={requestClose}>
           Exit
         </button>
       }
     >
-      {account && (
-        <div className="flex flex-col gap-4">
-          <AddNoteForm accountId={account.id} tab={tab} />
-          {notes.length > 0 ? (
-            <ul className="flex flex-col gap-2" aria-label="Notes">
-              {notes.map((note) => (
-                <NoteItem key={note.id} note={note} />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted text-sm">No notes on this tab yet.</p>
-          )}
-        </div>
-      )}
+      {/* Keyed so the every-tab switch starts from the tab's default each time. */}
+      {account && guard(<AccountNotes key={account.id} account={account} tab={tab} />)}
+      {confirm}
     </Dialog>
+  );
+}
+
+function AccountNotes({ account, tab }: { account: NotesAccount; tab: NoteTab }) {
+  const [allTabs, setAllTabs] = useState(tab === "GENERAL");
+  // The account's own notes: ones on a single Pokémon belong to that Pokémon.
+  const notes = account.notes.filter((n) => !n.ownedPokemonId && (allTabs || n.tab === tab));
+  return (
+    <div className="flex flex-col gap-4">
+      <AddNoteForm accountId={account.id} tab={tab} />
+      <label className="flex w-fit items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={allTabs}
+          onChange={(e) => setAllTabs(e.target.checked)}
+          className="accent-celadon-blue size-4"
+        />
+        Show notes from every tab
+      </label>
+      {notes.length > 0 ? (
+        <ul className="flex flex-col gap-2" aria-label="Notes">
+          {notes.map((note) => (
+            <NoteItem key={note.id} note={note} showTab={allTabs} />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted text-sm">
+          {allTabs ? "No notes yet." : "No notes on this tab yet."}
+        </p>
+      )}
+    </div>
   );
 }

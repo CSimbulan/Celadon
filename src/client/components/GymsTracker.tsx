@@ -314,6 +314,15 @@ export function GymsTracker({ scopeId }: { scopeId?: string } = {}) {
                     className="flex w-[22.25rem] max-w-[calc(100vw-4.5rem)] flex-col gap-1"
                     aria-label={`${account.name}'s gyms`}
                   >
+                    {gyms.map((gym) => (
+                      <GymRow
+                        key={gym.id}
+                        gym={gym}
+                        now={now}
+                        onEdit={() => setDialog({ kind: "edit", gym })}
+                        onRemove={() => remove(gym)}
+                      />
+                    ))}
                     <li>
                       <button
                         type="button"
@@ -327,15 +336,6 @@ export function GymsTracker({ scopeId }: { scopeId?: string } = {}) {
                         Add Gym
                       </button>
                     </li>
-                    {gyms.map((gym) => (
-                      <GymRow
-                        key={gym.id}
-                        gym={gym}
-                        now={now}
-                        onEdit={() => setDialog({ kind: "edit", gym })}
-                        onRemove={() => remove(gym)}
-                      />
-                    ))}
                   </ol>
                 </AccountCardShell>
               );

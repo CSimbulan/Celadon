@@ -15,7 +15,7 @@ import {
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
 import { SetBattlePartyMutation } from "../operations";
 import { Dialog } from "./Dialog";
-import { AddNoteForm, NoteItem } from "./Notes";
+import { AddNoteForm, NoteItem, useUnsavedNotesGuard } from "./Notes";
 import {
   baseName,
   FlagToggles,
@@ -51,15 +51,16 @@ export function BattlePartyDialog({
 }) {
   // The editor puts its save function here, for the Save button in the dialog's action row.
   const saveRef = useRef<() => void>(null);
+  const { guard, requestClose, confirm } = useUnsavedNotesGuard(onClose);
   return (
     <Dialog
       open={!!target}
-      onClose={onClose}
+      onClose={requestClose}
       wide
       title={target ? `${target.account.name} · ${partyTypeLabel(target.type)} Party` : ""}
       actions={
         <>
-          <button type="button" className={button.cancel} onClick={onClose}>
+          <button type="button" className={button.cancel} onClick={requestClose}>
             Cancel
           </button>
           <button type="button" className={button.save} onClick={() => saveRef.current?.()}>
@@ -69,14 +70,16 @@ export function BattlePartyDialog({
       }
     >
       {/* Keyed so each party starts from its saved state. */}
-      {target && (
-        <PartyEditor
-          key={`${target.account.id}:${target.type}`}
-          target={target}
-          onClose={onClose}
-          saveRef={saveRef}
-        />
-      )}
+      {target &&
+        guard(
+          <PartyEditor
+            key={`${target.account.id}:${target.type}`}
+            target={target}
+            onClose={requestClose}
+            saveRef={saveRef}
+          />,
+        )}
+      {confirm}
     </Dialog>
   );
 }

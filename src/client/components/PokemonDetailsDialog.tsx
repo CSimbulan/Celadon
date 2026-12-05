@@ -8,7 +8,16 @@ import { noteTextSchema } from "@/lib/notes";
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
 import { CreateNoteMutation, SetBattlePartyMutation } from "../operations";
 import { Dialog } from "./Dialog";
-import { AddNoteForm, draftExtras, emptyNoteDraft, NoteDraftFields, NoteItem } from "./Notes";
+import {
+  AddNoteForm,
+  draftExtras,
+  emptyNoteDraft,
+  NoteDraftFields,
+  draftUnsaved,
+  NoteItem,
+  useReportUnsaved,
+  useUnsavedNotesGuard,
+} from "./Notes";
 import {
   baseName,
   FlagToggles,
@@ -48,16 +57,17 @@ export function PokemonDetailsDialog({
   onClose: () => void;
 }) {
   const saveRef = useRef<() => void>(null);
+  const { guard, requestClose, confirm } = useUnsavedNotesGuard(onClose);
   const pokemon = target ? (target.members[target.index] ?? null) : null;
   return (
     <Dialog
       open={!!target}
-      onClose={onClose}
+      onClose={requestClose}
       wide
       title={pokemon ? baseName(pokemon) : "Add Pokémon"}
       actions={
         <>
-          <button type="button" className={button.cancel} onClick={onClose}>
+          <button type="button" className={button.cancel} onClick={requestClose}>
             Cancel
           </button>
           <button type="button" className={button.save} onClick={() => saveRef.current?.()}>
@@ -66,15 +76,18 @@ export function PokemonDetailsDialog({
         </>
       }
     >
-      {target && (
-        <PokemonEditor
-          key={`${target.account.id}:${target.type}:${target.index}`}
-          target={target}
-          pokemon={pokemon}
-          onClose={onClose}
-          saveRef={saveRef}
-        />
-      )}
+      {target &&
+        guard(
+          <PokemonEditor
+            key={`${target.account.id}:${target.type}:${target.index}`}
+            target={target}
+            pokemon={pokemon}
+            onClose={requestClose}
+            onSaved={onClose}
+            saveRef={saveRef}
+          />,
+        )}
+      {confirm}
     </Dialog>
   );
 }
@@ -83,11 +96,14 @@ function PokemonEditor({
   target,
   pokemon,
   onClose,
+  onSaved,
   saveRef,
 }: {
   target: PokemonDetailsTarget;
   pokemon: OwnedPokemonView | null;
   onClose: () => void;
+  /** Closes without asking, once a new Pokémon and its note are saved. */
+  onSaved: () => void;
   saveRef: RefObject<(() => void) | null>;
 }) {
   // A Pokémon kept before notes existed has no id of its own yet: give it one straight away, so
@@ -104,6 +120,7 @@ function PokemonEditor({
   const [added, setAdded] = useState(false);
   const [save, { loading }] = useMutation(SetBattlePartyMutation);
   const [createNote, { loading: creatingNote }] = useMutation(CreateNoteMutation);
+  useReportUnsaved(!pokemon && draftUnsaved(note));
 
   function saveMembers(members: OwnedPokemonView[]) {
     return save({
@@ -171,7 +188,10 @@ function PokemonEditor({
         return;
       }
     }
-    onClose();
+    // A new Pokémon's note was just saved with it; an existing one's note box may still hold
+    // an unsaved note, so that close asks first.
+    if (pokemon) onClose();
+    else onSaved();
   }
 
   useEffect(() => {

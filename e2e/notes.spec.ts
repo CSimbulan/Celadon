@@ -78,11 +78,14 @@ test("make a tag, put tags and a due date on a note, move it, filter and delete"
   await expect(note).toContainText("Finish by: Aug 8, 2030 7:00 PM");
   await expect(note.getByRole("button", { name: "Tags" })).toHaveText("TradeRaids");
 
-  // Move it to the Medals tab: it leaves this General dialog, and the feed links to Medals.
+  // Move it to the Medals tab: General shows every tab's notes by default, so it stays, marked
+  // Medals; with the switch off it leaves this dialog. The feed links to Medals.
   await note.getByRole("button", { name: "Note actions" }).click();
   await page.getByRole("menuitem", { name: "Edit" }).click();
   await note.getByLabel("Tab").selectOption({ label: "Medals" });
   await note.getByRole("button", { name: "Save" }).click();
+  await expect(note.getByRole("link", { name: "Medals" })).toBeVisible();
+  await dialog.getByLabel("Show notes from every tab").uncheck();
   await expect(dialog.getByText("No notes on this tab yet.")).toBeVisible();
   await dialog.getByRole("button", { name: "Exit" }).click();
   const feed = page.getByRole("list", { name: "Notes feed" });
@@ -107,4 +110,57 @@ test("make a tag, put tags and a due date on a note, move it, filter and delete"
   await expect(
     page.getByRole("list", { name: "Notes feed" }).getByRole("button", { name: "Tags" }),
   ).toHaveText("Trade");
+});
+
+test("other tabs show only their own notes at first; an unsaved note asks before it's lost", async ({
+  page,
+}) => {
+  await signIn(page);
+  await addAccount(page, "Misty");
+
+  // A General note.
+  await page.getByRole("button", { name: "Notes for Misty" }).click();
+  let dialog = page.getByRole("dialog", { name: "Misty Notes · General" });
+  await dialog.getByLabel("New Note").fill("Walk the buddy");
+  await dialog.getByRole("button", { name: "Add Note" }).click();
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+
+  // Typed but not added: Exit asks; Keep Editing keeps it, Discard throws it away.
+  await dialog.getByLabel("New Note").fill("Half written");
+  await dialog.getByRole("button", { name: "Exit" }).click();
+  let discard = page.getByRole("dialog", { name: "Discard Changes?" });
+  await discard.getByRole("button", { name: "Keep Editing" }).click();
+  await expect(discard).toBeHidden();
+  await expect(dialog.getByLabel("New Note")).toHaveValue("Half written");
+  await page.keyboard.press("Escape");
+  discard = page.getByRole("dialog", { name: "Discard Changes?" });
+  await discard.getByRole("button", { name: "Discard" }).click();
+  await expect(dialog).toBeHidden();
+
+  // The Gyms dialog starts with this tab only; the switch shows the General note too.
+  await page.goto("/gyms");
+  await page.getByRole("button", { name: /^Gyms notes for Misty/ }).click();
+  dialog = page.getByRole("dialog", { name: "Misty Notes · Gyms" });
+  await expect(dialog.getByText("No notes on this tab yet.")).toBeVisible();
+  await dialog.getByLabel("Show notes from every tab").check();
+  await expect(dialog.getByRole("listitem").filter({ hasText: "Walk the buddy" })).toContainText(
+    "General",
+  );
+
+  // An open edit with changes asks too; with nothing typed, Exit just closes.
+  // (Its text is in a box while editing, so find it by position: it's the only note.)
+  const note = dialog.getByRole("listitem").first();
+  await note.getByRole("button", { name: "Note actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await note.getByLabel("Note text").fill("Walk the buddy twice");
+  await dialog.getByRole("button", { name: "Exit" }).click();
+  // (Headless UI's dialog wrapper has no size, so look for its button.)
+  await page
+    .getByRole("dialog", { name: "Discard Changes?" })
+    .getByRole("button", { name: "Keep Editing" })
+    .click();
+  await note.getByRole("button", { name: "Save" }).click();
+  await expect(note).toContainText("Walk the buddy twice");
+  await dialog.getByRole("button", { name: "Exit" }).click();
+  await expect(dialog).toBeHidden();
 });
