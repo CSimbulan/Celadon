@@ -203,7 +203,7 @@ export function ImportAccountsDialog({ open, onClose }: { open: boolean; onClose
           </div>
         )}
 
-        {busy && !summary && <p className="text-muted">Checking the fileâ€¦</p>}
+        {busy && !summary && <p className="text-muted">Checking the file…</p>}
 
         {problems.length > 0 && (
           <Alert tone="error">
