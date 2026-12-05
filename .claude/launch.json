@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:memory"],
       "port": 3000
+    },
+    {
+      "name": "dev-memory-email",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:memory:email"],
+      "port": 3000
     }
   ]
 }
