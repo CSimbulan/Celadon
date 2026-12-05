@@ -7,6 +7,8 @@ import { useMemo, useState } from "react";
 import type { WishlistQuery as WishlistData } from "@/gql/graphql";
 import { stillNeeded, WISHLIST_FLAGS, WISH_LABELS, WISH_STATES } from "@/lib/wishlist";
 import { WishlistQuery } from "../operations";
+import { wishlistHelp } from "../help/wishlist";
+import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
@@ -155,20 +157,22 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Wishlist</h1>
-          <p className="text-muted mt-1 text-sm">
-            What each account still needs. Click a box to change it.
-          </p>
+      <HeadingRow help={wishlistHelp}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Wishlist</h1>
+            <p className="text-muted mt-1 text-sm">
+              What each account still needs. Click a box to change it.
+            </p>
+          </div>
+          {me && (
+            <button type="button" className={button.cancel} onClick={() => setEditing(true)}>
+              <Settings2 size={16} aria-hidden />
+              Edit Columns
+            </button>
+          )}
         </div>
-        {me && (
-          <button type="button" className={button.cancel} onClick={() => setEditing(true)}>
-            <Settings2 size={16} aria-hidden />
-            Edit Columns
-          </button>
-        )}
-      </div>
+      </HeadingRow>
 
       {error && <Alert tone="error">Couldn&apos;t load the Wishlist: {error.message}</Alert>}
       {problem && <Alert tone="error">{problem}</Alert>}

@@ -12,6 +12,7 @@ import {
   parseGymLocation,
 } from "@/lib/gyms";
 import { AddGymMutation, UpdateGymMutation } from "../operations";
+import { gymHelp } from "../help/gyms";
 import { Dialog } from "./Dialog";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
@@ -61,6 +62,7 @@ export function GymDialog({
       open={!!mode}
       onClose={onClose}
       title={editing ? "Edit Gym" : mode?.kind === "add" ? `Add Gym to ${mode.target}` : ""}
+      help={gymHelp(!!editing)}
       actions={
         <>
           <button type="button" className={button.cancel} onClick={onClose}>

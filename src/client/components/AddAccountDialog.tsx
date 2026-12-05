@@ -6,6 +6,7 @@ import { COUNT_MAX, fieldError, LEVEL, NAME_MAX, newAccountSchema } from "@/lib/
 import { noteTextSchema } from "@/lib/notes";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { CreateAccountMutation } from "../operations";
+import { addAccountHelp } from "../help/accounts";
 import { Dialog } from "./Dialog";
 import {
   dialogSelectClass as selectClass,
@@ -165,6 +166,7 @@ export function AddAccountDialog({
       open={open}
       onClose={requestClose}
       title={confirmDiscard ? "Discard Changes?" : "Add Account"}
+      help={confirmDiscard ? undefined : addAccountHelp}
       actions={
         confirmDiscard ? (
           <>

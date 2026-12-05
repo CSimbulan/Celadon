@@ -88,6 +88,8 @@ sorting / groups, battle parties, and Pokémon data. Read the section before cha
   text (`rank-*` colors in `globals.css`): it's bold with a 2px black outline instead (`rank-text`,
   both themes).
 - Pages use the full browser width (`AppShell` has no max width).
+- Every signed-in page and working dialog has a "?" (`HelpButton`: `HeadingRow`, `PageTitle help`,
+  `Dialog help`). When its controls change, update its help in `src/client/help/` (NOTES.md, Help).
 
 ## Repository workflow
 

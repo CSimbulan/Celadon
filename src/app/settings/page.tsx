@@ -5,6 +5,7 @@ import { AppShell, PageTitle } from "@/client/components/AppShell";
 import { NameForm, SavePasswordForm } from "@/client/components/AuthForms";
 import { ThemePicker } from "@/client/components/ThemePicker";
 import { Alert } from "@/client/components/ui";
+import { settingsHelp } from "@/client/help/profile";
 import { requireUser } from "@/server/auth/session";
 import { connectDb } from "@/server/db/connect";
 import { UserModel, isEmailVerified, type UserDoc } from "@/server/db/models";
@@ -40,7 +41,7 @@ export default async function SettingsPage({
   return (
     <AppShell user={sessionUser}>
       <div className="max-w-2xl">
-        <PageTitle title="Settings" />
+        <PageTitle title="Settings" help={settingsHelp} />
 
         <Section title="Profile">
           <p className="text-muted mb-4 text-sm">

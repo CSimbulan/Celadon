@@ -12,6 +12,7 @@ import {
   TIER_INFO,
 } from "@/lib/medals";
 import { DeleteMedalMutation, SaveMedalMutation } from "../operations";
+import { medalHelp } from "../help/medals";
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
@@ -42,6 +43,7 @@ export function MedalDialog({
         open={open && !confirmDelete}
         onClose={onClose}
         title={medal ? `Edit ${medal.name}` : "Add Medal"}
+        help={medalHelp(!!medal)}
         actions={
           <>
             <button type="button" className={button.cancel} onClick={onClose}>

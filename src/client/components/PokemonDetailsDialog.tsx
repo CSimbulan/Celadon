@@ -7,6 +7,7 @@ import { partyTypeLabel, pickerType, type BattleRating, type PartyType } from "@
 import { noteTextSchema } from "@/lib/notes";
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
 import { CreateNoteMutation, SetBattlePartyMutation } from "../operations";
+import { pokemonDetailsHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
 import {
   AddNoteForm,
@@ -65,6 +66,7 @@ export function PokemonDetailsDialog({
       onClose={requestClose}
       wide
       title={pokemon ? baseName(pokemon) : "Add Pokémon"}
+      help={pokemonDetailsHelp(!pokemon)}
       actions={
         <>
           <button type="button" className={button.cancel} onClick={requestClose}>

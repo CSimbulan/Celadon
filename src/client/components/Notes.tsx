@@ -28,6 +28,7 @@ import {
 } from "@/lib/notes";
 import { DASHBOARD_TABS } from "@/lib/tabs";
 import { CreateNoteMutation, DeleteNoteMutation, UpdateNoteMutation } from "../operations";
+import { notesHelp } from "../help/notes";
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { TagPicker } from "./NoteTags";
 import { Alert, button, CharCount, selectClass, textareaClass } from "./ui";
@@ -617,6 +618,7 @@ export function NotesDialog({
       open={!!account}
       onClose={requestClose}
       title={`${account?.name ?? ""} Notes · ${NOTE_TAB_INFO[tab].label}`}
+      help={notesHelp}
       actions={
         <button type="button" className={button.cancel} onClick={requestClose}>
           Exit

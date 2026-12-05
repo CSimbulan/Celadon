@@ -23,7 +23,9 @@ import { trackerAccounts } from "@/lib/home-trackers";
 import { tabHref } from "@/lib/scope-path";
 import { timeAgo } from "@/lib/updated";
 import { HomeQuery, UpdateHomeSettingsMutation } from "../operations";
+import { customizeHomeHelp, homeHelp } from "../help/home";
 import { Dialog } from "./Dialog";
+import { HeadingRow } from "./Help";
 import { Empty, Section } from "./HomeParts";
 import { TrackerSections } from "./HomeTrackers";
 import { useGroupInfo } from "./Groups";
@@ -109,18 +111,20 @@ export function HomeTab({ scopeId }: { scopeId?: string } = {}) {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Home</h1>
-          <p className="text-muted mt-1 text-sm">What needs doing across your accounts.</p>
+      <HeadingRow help={homeHelp}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Home</h1>
+            <p className="text-muted mt-1 text-sm">What needs doing across your accounts.</p>
+          </div>
+          {me && (
+            <button type="button" className={button.cancel} onClick={() => setCustomizing(true)}>
+              <Settings2 size={16} aria-hidden />
+              Customize Home
+            </button>
+          )}
         </div>
-        {me && (
-          <button type="button" className={button.cancel} onClick={() => setCustomizing(true)}>
-            <Settings2 size={16} aria-hidden />
-            Customize Home
-          </button>
-        )}
-      </div>
+      </HeadingRow>
 
       {error && <Alert tone="error">Couldn&apos;t load Home: {error.message}</Alert>}
 
@@ -469,6 +473,7 @@ function CustomizeHomeDialog({
       open={open}
       onClose={onClose}
       title="Customize Home"
+      help={customizeHomeHelp}
       actions={
         <button type="button" className={button.cancel} onClick={onClose}>
           Exit

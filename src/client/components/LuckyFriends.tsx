@@ -7,6 +7,8 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { LuckyAccountQuery as LuckyAccountData } from "@/gql/graphql";
 import { stillNeeded, WISHLIST_FLAGS, WISH_LABELS, WISH_STATES } from "@/lib/wishlist";
 import { LuckyAccountQuery, SetLuckyMutation } from "../operations";
+import { luckyPairsHelp } from "../help/lucky";
+import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
@@ -261,22 +263,24 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col items-start gap-2">
-        <Link
-          href="/lucky"
-          className="border-blue-text text-blue-text hover:bg-celadon-blue/20 focus-visible:outline-blue-text inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          <ArrowLeft size={14} aria-hidden />
-          Lucky Chart
-        </Link>
-        <h1 className="text-2xl font-bold tracking-tight">
-          {account ? `${account.name}'s Lucky Pairs` : "Lucky Pairs"}
-        </h1>
-        <p className="text-muted -mt-1 text-sm">
-          What {account?.name ?? "this account"} and its lucky friends still need. Click a box to
-          change it.
-        </p>
-      </div>
+      <HeadingRow help={luckyPairsHelp}>
+        <div className="flex flex-col items-start gap-2">
+          <Link
+            href="/lucky"
+            className="border-blue-text text-blue-text hover:bg-celadon-blue/20 focus-visible:outline-blue-text inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <ArrowLeft size={14} aria-hidden />
+            Lucky Chart
+          </Link>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {account ? `${account.name}'s Lucky Pairs` : "Lucky Pairs"}
+          </h1>
+          <p className="text-muted -mt-1 text-sm">
+            What {account?.name ?? "this account"} and its lucky friends still need. Click a box to
+            change it.
+          </p>
+        </div>
+      </HeadingRow>
 
       {error && <Alert tone="error">Couldn&apos;t load the chart: {error.message}</Alert>}
       {problem && <Alert tone="error">{problem}</Alert>}

@@ -14,6 +14,8 @@ import {
   DeleteTradeFodderMutation,
   TradeFodderQuery,
 } from "../operations";
+import { outboxHelp } from "../help/outbox";
+import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { AccountCardShell, headerButtonClass, HIGHLIGHT_BORDER } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
@@ -273,35 +275,37 @@ export function Outbox({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-3">
-          <OutboxPages bulk={bulkPage} scopeId={scopeId} />
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">
-              {bulkPage ? "Bulk Outbox" : "Outbox"}
-            </h1>
-            <p className="text-muted mt-1 text-sm">
-              {bulkPage
-                ? "Bulk Pokémon each account will send to your main, kept apart from the Outbox. " +
-                  "Adding one an account already has (at the same level) adds to its count."
-                : "What each account will send to your main. Adding one an account already has " +
-                  "adds to its count."}
-            </p>
+      <HeadingRow help={outboxHelp(bulkPage)}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-col gap-3">
+            <OutboxPages bulk={bulkPage} scopeId={scopeId} />
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">
+                {bulkPage ? "Bulk Outbox" : "Outbox"}
+              </h1>
+              <p className="text-muted mt-1 text-sm">
+                {bulkPage
+                  ? "Bulk Pokémon each account will send to your main, kept apart from the Outbox. " +
+                    "Adding one an account already has (at the same level) adds to its count."
+                  : "What each account will send to your main. Adding one an account already has " +
+                    "adds to its count."}
+              </p>
+            </div>
           </div>
+          {accounts.length > 0 && (
+            <button
+              type="button"
+              className={button.save}
+              onClick={() =>
+                addTo(accounts.find((a) => pickedAccounts.has(a.id))?.id ?? accounts[0]!.id)
+              }
+            >
+              <Plus size={16} aria-hidden />
+              Add Pokémon
+            </button>
+          )}
         </div>
-        {accounts.length > 0 && (
-          <button
-            type="button"
-            className={button.save}
-            onClick={() =>
-              addTo(accounts.find((a) => pickedAccounts.has(a.id))?.id ?? accounts[0]!.id)
-            }
-          >
-            <Plus size={16} aria-hidden />
-            Add Pokémon
-          </button>
-        )}
-      </div>
+      </HeadingRow>
 
       {error && <Alert tone="error">Couldn&apos;t load the Outbox: {error.message}</Alert>}
       {problem && <Alert tone="error">{problem}</Alert>}

@@ -76,7 +76,7 @@ Ported from Maple Flow without GitHub, account linking or avatar choice. Auth.js
 sessions and no database adapter: the `jwt` callback calls `recordSignIn` (`accounts.ts`), which
 upserts the user by email and stores `uid`, `sv` (session version) and `verified` in the token.
 Pages call `requireUser(ownPath)` (`session.ts`), which redirects to `/signin?next=…`; only
-same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` (`/accounts`).
+same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` (`/home`).
 
 - Google (when `AUTH_GOOGLE_ID`/`SECRET` are set), email + password (Credentials id `password`),
   and a dev login (`AUTH_DEV_LOGIN`, never in production).
@@ -485,8 +485,8 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   account and coordinates (`gymKey`, unique index), at most `GYMS_MAX` (20, the game's limit) per
   account.
 - Account cards like the Outbox's Cards view (own order `GYMS`, "Gym Order" and "Gym Count" in
-  Sort By, Gyms notes). Each card starts with an Add Gym button, then its gyms oldest first:
-  a copy button (copies only "lat, lng", `formatCoordinates`), the name, the coordinates and "Added
+  Sort By, Gyms notes). Each card lists its gyms oldest first, then an Add Gym button at the
+  end: a copy button (copies only "lat, lng", `formatCoordinates`), the name, the coordinates and "Added
   Dec 1 3:00 PM (2:05:13)", days:hours:minutes in the gym (`formatTimeInGym`; the long form is the
   tooltip). The counter reads one page-wide clock that changes each minute and shows only in the
   browser (the server's time would differ). Pencil edits, × removes at once with Undo (the shared
@@ -503,6 +503,28 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   they get a message instead. Copy From fills the box and name from a gym already on any account.
 - The chip search offers each gym (by coordinates) as a Gym chip; text matches gym names and
   coordinates as well as accounts.
+
+## Help
+
+- Every signed-in page and working dialog has a small "?" at the top right that opens "About
+  <name>": what it's for and each control in detail. Confirms ("Delete X?", "Discard Changes?")
+  have none.
+- The text lives in `src/client/help/`, one file per area (`HelpTopic` constants, or functions
+  where it depends on the page, such as `outboxHelp(bulk)`). `parts.tsx` has the building blocks
+  (`HelpSection`, `HelpList`, `Ui` for a control's label, `InlineIcon`) and no "use client", so
+  server pages can pass topics too; `shared.tsx` has the sections several pages share (Search,
+  Sort By, Dragging, Bulk Accounts, group filters, side nav filter, Notes button) so they read
+  the same everywhere.
+- Pages wrap their heading block in `HeadingRow` (`Help.tsx`), or pass `help` to `PageTitle`;
+  dialogs pass `help` to `Dialog`. Dialogs that turn into an in-place confirm pass it only while
+  not confirming. The help dialog renders inside its parent's panel, so Escape or a click outside
+  closes only the help and doesn't trip the parent's Discard Changes guard.
+- The button is named "Help" (`aria-label`, `title`) and sits outside the `h1` and the dialog
+  title, so page and dialog names don't change; "About Add Account" would also match e2e's
+  substring lookups for "Add Account". Look up help dialogs with `exact: true`.
+- Headings avoid the short words (a, the, and, to, by, of) the owner wants asked about.
+  `src/client/help/help.test.ts` renders every topic; `e2e/help.spec.ts` opens each page's.
+- When a page's or dialog's controls change, update its help.
 
 ## Pokémon data
 

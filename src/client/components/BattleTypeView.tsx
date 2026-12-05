@@ -33,6 +33,8 @@ import {
 } from "@/lib/battle";
 import { BATTLE_FLAGS } from "@/lib/owned-pokemon";
 import { BattlePartiesQuery, SetBattlePartyMutation } from "../operations";
+import { battleTypeHelp } from "../help/battle";
+import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { BattlePartyDialog, type PartyTarget } from "./BattlePartyDialog";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
@@ -157,39 +159,41 @@ export function BattleTypeView({ type, scopeId }: { type: PartyType; scopeId?: s
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <Link
-          href={scoped("/battle")}
-          className="text-blue-text inline-flex items-center gap-1 self-start text-sm font-medium hover:underline"
-        >
-          <ArrowLeft size={15} aria-hidden />
-          All Types
-        </Link>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <span aria-hidden className="flex">
-            <PartyTypeBadge type={type} size={28} />
-          </span>
-          {label} Parties
-        </h1>
-        <nav aria-label="Types" className="flex flex-wrap gap-1.5">
-          {PARTY_TYPES.map((t) => (
-            <Link
-              key={t}
-              href={scoped(`/battle/${partyTypeSlug(t)}`)}
-              aria-current={t === type ? "page" : undefined}
-              aria-label={`${partyTypeLabel(t)} parties`}
-              className={
-                "rounded ring-offset-1 " +
-                (t === type
-                  ? "ring-foreground ring-2"
-                  : "opacity-70 hover:opacity-100 hover:ring-2 hover:ring-foreground/40")
-              }
-            >
-              <PartyTypeBadge type={t} size={26} />
-            </Link>
-          ))}
-        </nav>
-      </div>
+      <HeadingRow help={battleTypeHelp(label)}>
+        <div className="flex flex-col gap-3">
+          <Link
+            href={scoped("/battle")}
+            className="text-blue-text inline-flex items-center gap-1 self-start text-sm font-medium hover:underline"
+          >
+            <ArrowLeft size={15} aria-hidden />
+            All Types
+          </Link>
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+            <span aria-hidden className="flex">
+              <PartyTypeBadge type={type} size={28} />
+            </span>
+            {label} Parties
+          </h1>
+          <nav aria-label="Types" className="flex flex-wrap gap-1.5">
+            {PARTY_TYPES.map((t) => (
+              <Link
+                key={t}
+                href={scoped(`/battle/${partyTypeSlug(t)}`)}
+                aria-current={t === type ? "page" : undefined}
+                aria-label={`${partyTypeLabel(t)} parties`}
+                className={
+                  "rounded ring-offset-1 " +
+                  (t === type
+                    ? "ring-foreground ring-2"
+                    : "opacity-70 hover:opacity-100 hover:ring-2 hover:ring-foreground/40")
+                }
+              >
+                <PartyTypeBadge type={t} size={26} />
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </HeadingRow>
 
       {pageScope.bar}
       {me && !pageScope.missing && accounts.length > 0 && search.box}

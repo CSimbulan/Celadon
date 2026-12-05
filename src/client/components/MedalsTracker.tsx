@@ -14,6 +14,8 @@ import {
   type MedalEntry,
 } from "@/lib/medals";
 import { MedalsQuery, SetMedalProgressMutation } from "../operations";
+import { medalsHelp } from "../help/medals";
+import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { useAccountsOnlySearch, type SearchItem } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
@@ -263,20 +265,26 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Medals</h1>
-          <p className="text-muted mt-1 text-sm">
-            Click a medal&apos;s name to edit it, or a cell to set an account&apos;s progress.
-          </p>
+      <HeadingRow help={medalsHelp}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Medals</h1>
+            <p className="text-muted mt-1 text-sm">
+              Click a medal&apos;s name to edit it, or a cell to set an account&apos;s progress.
+            </p>
+          </div>
+          {me && (
+            <button
+              type="button"
+              className={button.save}
+              onClick={() => setEditing({ medal: null })}
+            >
+              <Plus size={16} aria-hidden />
+              Add Medal
+            </button>
+          )}
         </div>
-        {me && (
-          <button type="button" className={button.save} onClick={() => setEditing({ medal: null })}>
-            <Plus size={16} aria-hidden />
-            Add Medal
-          </button>
-        )}
-      </div>
+      </HeadingRow>
 
       {error && <Alert tone="error">Couldn&apos;t load the medals: {error.message}</Alert>}
       {problem && <Alert tone="error">{problem}</Alert>}

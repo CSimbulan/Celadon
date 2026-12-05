@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { SignedInUser } from "@/server/auth/session";
 import { HOME_PATH } from "@/lib/return-path";
+import type { HelpTopic } from "../help/parts";
 import { ConfirmEmailBanner } from "./AuthForms";
+import { HeadingRow } from "./Help";
 import { LogoMark } from "./Logo";
 import { Providers } from "./Providers";
 import { SideNavButton, SideNavLayout, SideNavProvider } from "./SideNav";
@@ -40,12 +42,23 @@ export function AppShell({ user, children }: { user: SignedInUser; children: Rea
   );
 }
 
-/** A page heading with an optional line under it. */
-export function PageTitle({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
-  return (
-    <div className="mb-6">
+/** A page heading with an optional line under it, and a "?" at the right when given `help`. */
+export function PageTitle({
+  title,
+  subtitle,
+  help,
+}: {
+  title: string;
+  subtitle?: ReactNode;
+  help?: HelpTopic;
+}) {
+  const heading = (
+    <>
       <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
       {subtitle && <p className="text-muted mt-1 text-sm">{subtitle}</p>}
-    </div>
+    </>
+  );
+  return (
+    <div className="mb-6">{help ? <HeadingRow help={help}>{heading}</HeadingRow> : heading}</div>
   );
 }

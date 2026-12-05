@@ -12,6 +12,7 @@ import {
   type MedalEntry,
   type MedalTier,
 } from "@/lib/medals";
+import { medalProgressHelp } from "../help/medals";
 import { Dialog } from "./Dialog";
 import { MedalPicture, NextTierBar, nextTierText } from "./MedalBadges";
 import { formatNumber } from "./MedalDialog";
@@ -146,6 +147,7 @@ function ProgressEditor({
       open
       onClose={requestClose}
       title={`${medal.name} · ${account.name}`}
+      help={medalProgressHelp}
       actions={
         <>
           <button type="button" className={button.cancel} onClick={requestClose}>

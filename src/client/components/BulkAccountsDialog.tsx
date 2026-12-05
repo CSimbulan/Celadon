@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { BULK_DIGITS, BULK_MAX, bulkAccountsSchema, bulkNames } from "@/lib/accounts";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { CreateBulkAccountsMutation } from "../operations";
+import { bulkAccountsHelp } from "../help/accounts";
 import { Dialog } from "./Dialog";
 import {
   dialogSelectClass,
@@ -148,6 +149,7 @@ export function BulkAccountsDialog({
       open={open}
       onClose={close}
       title="Create Bulk Accounts"
+      help={bulkAccountsHelp}
       actions={
         result ? (
           <button type="button" className={button.cancel} onClick={close}>

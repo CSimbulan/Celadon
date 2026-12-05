@@ -5,6 +5,8 @@ import { Clover, StickyNote, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { LuckyChartQuery, SetLuckyMutation } from "../operations";
+import { luckyChartHelp } from "../help/lucky";
+import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
@@ -307,12 +309,12 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
+      <HeadingRow help={luckyChartHelp}>
         <h1 className="text-2xl font-bold tracking-tight">Lucky Chart</h1>
         <p className="text-muted mt-1 text-sm">
           Tap a pair to mark them lucky friends. Tap again once you&apos;ve made the lucky trade.
         </p>
-      </div>
+      </HeadingRow>
 
       {error && <Alert tone="error">Couldn&apos;t load the chart: {error.message}</Alert>}
       {problem && <Alert tone="error">{problem}</Alert>}

@@ -24,6 +24,7 @@ import {
   SetAccountGroupMutation,
   UpdateGroupMutation,
 } from "../operations";
+import { manageGroupsHelp, newGroupHelp } from "../help/accounts";
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { EditableCell } from "./EditableCell";
 import {
@@ -148,6 +149,7 @@ export function NewGroupDialog({
       open={open}
       onClose={close}
       title="New Group"
+      help={newGroupHelp}
       actions={
         <>
           <button type="button" className={button.cancel} onClick={close}>
@@ -219,6 +221,7 @@ export function ManageGroupsDialog({
         open={open && !toDelete}
         onClose={close}
         title="Manage Groups"
+        help={manageGroupsHelp}
         wide
         actions={
           <button type="button" className={button.cancel} onClick={close}>

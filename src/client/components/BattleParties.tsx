@@ -20,6 +20,8 @@ import { levelRank, type Rank } from "@/lib/battle-rank";
 import { BATTLE_FLAGS } from "@/lib/owned-pokemon";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { BattlePartiesQuery } from "../operations";
+import { battlePartiesHelp } from "../help/battle";
+import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { BattlePartyDialog, partySummary, type PartyTarget } from "./BattlePartyDialog";
 import { NotesDialog } from "./Notes";
@@ -390,13 +392,13 @@ export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
+      <HeadingRow help={battlePartiesHelp}>
         <h1 className="text-2xl font-bold tracking-tight">Battle Parties</h1>
         <p className="text-muted mt-1 max-w-2xl text-sm">
           Your best attackers of each type, plus a Generic party of any type, per account. Tap a
           party to change it and rate it, or a type to compare every account&apos;s party for it.
         </p>
-      </div>
+      </HeadingRow>
 
       {error && <Alert tone="error">Couldn&apos;t load the parties: {error.message}</Alert>}
       {problem && <Alert tone="error">{problem}</Alert>}

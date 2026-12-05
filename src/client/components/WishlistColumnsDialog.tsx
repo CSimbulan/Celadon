@@ -11,6 +11,7 @@ import {
   MoveWishlistColumnMutation,
   UpdateWishlistColumnMutation,
 } from "../operations";
+import { wishlistColumnsHelp } from "../help/wishlist";
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { FlagToggles, ownedName, type OwnedPokemonView } from "./OwnedPokemon";
 import { PokemonAvatar } from "./PokemonBadges";
@@ -84,6 +85,7 @@ export function WishlistColumnsDialog({
         open={open && !deleting}
         onClose={onClose}
         title="Edit Columns"
+        help={wishlistColumnsHelp}
         actions={
           <button type="button" className={button.cancel} onClick={onClose}>
             Exit

@@ -7,6 +7,7 @@ import { useId, useState, type ChangeEvent } from "react";
 import { exportFileName, IMPORT_BYTES_MAX } from "@/lib/account-transfer";
 import type { ImportSummaryFieldsFragment } from "@/gql/graphql";
 import { AccountExportQuery, ImportAccountsMutation, ImportPreviewQuery } from "../operations";
+import { importAccountsHelp } from "../help/accounts";
 import { Dialog } from "./Dialog";
 import { Alert, button } from "./ui";
 
@@ -161,6 +162,7 @@ export function ImportAccountsDialog({ open, onClose }: { open: boolean; onClose
       open={open}
       onClose={close}
       title="Import Accounts"
+      help={importAccountsHelp}
       actions={
         result ? (
           <button type="button" className={button.cancel} onClick={close}>

@@ -4,6 +4,7 @@ import { useMutation } from "@apollo/client/react";
 import { useMemo, useState } from "react";
 import { sortGroups } from "@/lib/groups";
 import { DeleteAccountsMutation } from "../operations";
+import { deleteBulkAccountsHelp } from "../help/accounts";
 import { Dialog } from "./Dialog";
 import { dialogSelectClass } from "./GroupChoice";
 import type { Group } from "./Groups";
@@ -87,6 +88,7 @@ export function DeleteBulkAccountsDialog({
       open={open}
       onClose={confirming ? () => setConfirming(false) : close}
       title={confirming ? `Delete ${count} Bulk ${accountsWord}?` : "Delete Bulk Accounts"}
+      help={confirming ? undefined : deleteBulkAccountsHelp}
       actions={
         confirming ? (
           <>

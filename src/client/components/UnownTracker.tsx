@@ -16,6 +16,8 @@ import {
   type UnownView,
 } from "@/lib/unown";
 import { SetUnownMutation, UnownQuery } from "../operations";
+import { unownHelp, unownLetterHelp } from "../help/unown";
+import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { Dialog } from "./Dialog";
 import { NotesDialog } from "./Notes";
@@ -175,14 +177,14 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
+      <HeadingRow help={unownHelp}>
         <h1 className="text-2xl font-bold tracking-tight">Unown</h1>
         <p className="text-muted mt-1 text-sm">
           {view === "any"
             ? "A letter is lit if the account has it in any form. Tap one to mark each kind."
             : `Tap a letter to mark whether the account has a ${viewLabel} one.`}
         </p>
-      </div>
+      </HeadingRow>
 
       {error && <Alert tone="error">Couldn&apos;t load the Unown: {error.message}</Alert>}
       {problem && <Alert tone="error">{problem}</Alert>}
@@ -347,6 +349,7 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
         open={!!openAccount}
         onClose={() => setOpen(null)}
         title={openAccount && open ? `${openAccount.name} · Unown ${open.letter}` : ""}
+        help={unownLetterHelp}
         actions={
           <button type="button" className={button.cancel} onClick={() => setOpen(null)}>
             Exit

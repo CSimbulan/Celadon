@@ -19,6 +19,7 @@ import {
   UpdateBulkTradeFodderMutation,
   UpdateTradeFodderMutation,
 } from "../operations";
+import { outboxPokemonHelp } from "../help/outbox";
 import { Dialog } from "./Dialog";
 import {
   FlagToggles,
@@ -91,6 +92,7 @@ export function OutboxDialog({
             ? "Add Bulk Pokémon"
             : "Add Pokémon to Outbox"
       }
+      help={outboxPokemonHelp(!!bulk)}
       actions={
         <>
           {editing && onDelete && (

@@ -14,6 +14,7 @@ import {
 } from "@/lib/battle";
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
 import { SetBattlePartyMutation } from "../operations";
+import { editPartyHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
 import { AddNoteForm, NoteItem, useUnsavedNotesGuard } from "./Notes";
 import {
@@ -58,6 +59,7 @@ export function BattlePartyDialog({
       onClose={requestClose}
       wide
       title={target ? `${target.account.name} · ${partyTypeLabel(target.type)} Party` : ""}
+      help={editPartyHelp}
       actions={
         <>
           <button type="button" className={button.cancel} onClick={requestClose}>

@@ -2,11 +2,15 @@
 
 import { Dialog as HeadlessDialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import type { ReactNode } from "react";
+import type { HelpTopic } from "../help/parts";
+import { HelpButton } from "./Help";
 import { button } from "./ui";
 
 /**
  * A centered dialog (a sheet from the bottom on phones) with a title, content and an action row.
  * Headless UI traps focus and closes on Escape or a click outside, both through `onClose`.
+ * `help` adds a "?" at the title's right; its dialog opens on top of this one (a nested Headless UI
+ * dialog, so Escape or a click outside closes only the help).
  */
 export function Dialog({
   open,
@@ -15,6 +19,7 @@ export function Dialog({
   children,
   actions,
   wide,
+  help,
 }: {
   open: boolean;
   onClose: () => void;
@@ -22,6 +27,7 @@ export function Dialog({
   children: ReactNode;
   actions?: ReactNode;
   wide?: boolean;
+  help?: HelpTopic;
 }) {
   return (
     <HeadlessDialog open={open} onClose={onClose} className="relative z-30">
@@ -33,7 +39,10 @@ export function Dialog({
             (wide ? "sm:max-w-2xl" : "sm:max-w-md")
           }
         >
-          <DialogTitle className="px-5 pt-5 text-lg font-semibold">{title}</DialogTitle>
+          <div className="flex items-start gap-3 px-5 pt-5">
+            <DialogTitle className="min-w-0 flex-1 text-lg font-semibold">{title}</DialogTitle>
+            {help && <HelpButton help={help} className="mt-0.5" />}
+          </div>
           <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
           {actions && (
             <div className="border-border flex flex-wrap justify-end gap-2 border-t px-5 py-3">

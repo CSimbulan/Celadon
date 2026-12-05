@@ -4,6 +4,8 @@ import { useQuery } from "@apollo/client/react";
 import { Layers, Plus, Tags, Trash2, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { DashboardQuery } from "../operations";
+import { accountsHelp } from "../help/accounts";
+import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { AccountsTable } from "./AccountsTable";
 import { ExportAccountsButton, ImportAccountsDialog } from "./AccountTransfer";
@@ -62,41 +64,43 @@ export function GeneralTab({ scopeId }: { scopeId?: string } = {}) {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Accounts</h1>
-          <p className="text-muted mt-1 text-sm">
-            Every account at a glance. Click any value to change it.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={button.cancel} onClick={() => setImporting(true)}>
-            <Upload size={16} aria-hidden />
-            Import Accounts
-          </button>
-          {accounts.length > 0 && <ExportAccountsButton onProblem={setExportProblem} />}
-          {accounts.length > 0 && (
-            <button type="button" className={button.cancel} onClick={() => setManaging(true)}>
-              <Tags size={16} aria-hidden />
-              Manage Groups
+      <HeadingRow help={accountsHelp}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Accounts</h1>
+            <p className="text-muted mt-1 text-sm">
+              Every account at a glance. Click any value to change it.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={button.cancel} onClick={() => setImporting(true)}>
+              <Upload size={16} aria-hidden />
+              Import Accounts
             </button>
-          )}
-          {accounts.some((a) => a.bulk) && (
-            <button type="button" className={button.cancel} onClick={() => setDeletingBulk(true)}>
-              <Trash2 size={16} aria-hidden />
-              Delete Bulk Accounts
+            {accounts.length > 0 && <ExportAccountsButton onProblem={setExportProblem} />}
+            {accounts.length > 0 && (
+              <button type="button" className={button.cancel} onClick={() => setManaging(true)}>
+                <Tags size={16} aria-hidden />
+                Manage Groups
+              </button>
+            )}
+            {accounts.some((a) => a.bulk) && (
+              <button type="button" className={button.cancel} onClick={() => setDeletingBulk(true)}>
+                <Trash2 size={16} aria-hidden />
+                Delete Bulk Accounts
+              </button>
+            )}
+            <button type="button" className={button.cancel} onClick={() => setAddingBulk(true)}>
+              <Layers size={16} aria-hidden />
+              Create Bulk Accounts
             </button>
-          )}
-          <button type="button" className={button.cancel} onClick={() => setAddingBulk(true)}>
-            <Layers size={16} aria-hidden />
-            Create Bulk Accounts
-          </button>
-          <button type="button" className={button.save} onClick={() => setAdding(true)}>
-            <Plus size={16} aria-hidden />
-            Add Account
-          </button>
+            <button type="button" className={button.save} onClick={() => setAdding(true)}>
+              <Plus size={16} aria-hidden />
+              Add Account
+            </button>
+          </div>
         </div>
-      </div>
+      </HeadingRow>
 
       {error && <Alert tone="error">Couldn&apos;t load your accounts: {error.message}</Alert>}
       {exportProblem && <Alert tone="error">{exportProblem}</Alert>}

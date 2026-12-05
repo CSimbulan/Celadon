@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore } from "react";
 import { formatDueDate } from "@/lib/format-date";
 import { formatCoordinates, formatTimeInGym, gymKey } from "@/lib/gyms";
 import { DeleteGymMutation, AddGymMutation, GymsQuery } from "../operations";
+import { gymsHelp } from "../help/gyms";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
 import { useAccountsOnlySearch } from "./AccountSearch";
 import { useBulkFilter } from "./BulkToggle";
@@ -21,6 +22,7 @@ import {
   useGroupInfo,
   type GroupInfo,
 } from "./Groups";
+import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { NotesDialog } from "./Notes";
 import { ACCOUNT_CARD_REM } from "./PokemonTile";
@@ -223,12 +225,12 @@ export function GymsTracker({ scopeId }: { scopeId?: string } = {}) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
+      <HeadingRow help={gymsHelp}>
         <h1 className="text-2xl font-bold tracking-tight">Gyms</h1>
         <p className="text-muted mt-1 text-sm">
           Where each account has a Pokémon in a gym, and for how long (days:hours:minutes).
         </p>
-      </div>
+      </HeadingRow>
 
       {error && <Alert tone="error">Couldn&apos;t load the gyms: {error.message}</Alert>}
       {problem && <Alert tone="error">{problem}</Alert>}
