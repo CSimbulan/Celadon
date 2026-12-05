@@ -33,6 +33,7 @@ import {
 } from "@/lib/battle";
 import { BATTLE_FLAGS } from "@/lib/owned-pokemon";
 import { BattlePartiesQuery, SetBattlePartyMutation } from "../operations";
+import { Loading } from "./Loading";
 import { BattlePartyDialog, type PartyTarget } from "./BattlePartyDialog";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
 import { baseName, toInput, toView, type OwnedPokemonView } from "./OwnedPokemon";
@@ -210,9 +211,7 @@ export function BattleTypeView({ type, scopeId }: { type: PartyType; scopeId?: s
       {problem && <Alert tone="error">{problem}</Alert>}
 
       {loading && !me ? (
-        <div role="status" className="text-muted p-8 text-center text-sm">
-          Loading the parties…
-        </div>
+        <Loading label="Loading the parties" />
       ) : me && pageScope.missing ? null : me && accounts.length === 0 && !pageScope.scoped ? (
         <div className="border-border flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">Add an account first</p>

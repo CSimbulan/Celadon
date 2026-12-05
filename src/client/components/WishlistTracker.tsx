@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import type { WishlistQuery as WishlistData } from "@/gql/graphql";
 import { stillNeeded, WISHLIST_FLAGS, WISH_LABELS, WISH_STATES } from "@/lib/wishlist";
 import { WishlistQuery } from "../operations";
+import { Loading } from "./Loading";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
@@ -173,9 +174,7 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
       {problem && <Alert tone="error">{problem}</Alert>}
 
       {loading && !me ? (
-        <div role="status" className="text-muted p-8 text-center text-sm">
-          Loading the Wishlist…
-        </div>
+        <Loading label="Loading the Wishlist" />
       ) : me && pageScope.missing ? (
         pageScope.bar
       ) : me && me.accounts.length === 0 ? (

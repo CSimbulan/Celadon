@@ -20,6 +20,7 @@ import { levelRank, type Rank } from "@/lib/battle-rank";
 import { BATTLE_FLAGS } from "@/lib/owned-pokemon";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { BattlePartiesQuery } from "../operations";
+import { Loading } from "./Loading";
 import { BattlePartyDialog, partySummary, type PartyTarget } from "./BattlePartyDialog";
 import { NotesDialog } from "./Notes";
 import { RatingLetter } from "./RatingLetter";
@@ -401,9 +402,7 @@ export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
       {problem && <Alert tone="error">{problem}</Alert>}
 
       {loading && !me ? (
-        <div role="status" className="text-muted p-8 text-center text-sm">
-          Loading the parties…
-        </div>
+        <Loading label="Loading the parties" />
       ) : me && pageScope.missing ? (
         pageScope.bar
       ) : me && sorted.length === 0 && !pageScope.scoped ? (

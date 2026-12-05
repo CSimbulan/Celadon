@@ -35,6 +35,7 @@ import { useMediaQuery } from "../media";
 import { SideNavQuery } from "../operations";
 import { MainChip } from "./AccountMarks";
 import { FavoriteStar, groupBorderVar, useGroupInfo } from "./Groups";
+import { LoadingDots } from "./Loading";
 import { TeamEmblem } from "./TeamChip";
 import { CeladonGradient } from "./ui";
 
@@ -214,7 +215,7 @@ function SideNavContent() {
   const groups = useMemo(() => groupsInOrder(data?.me?.groups ?? [], all), [data, all]);
   const groupInfo = useGroupInfo(groups, all);
 
-  const status = loading && !data ? "Loading…" : error && !data ? "Couldn't load." : null;
+  const status = loading && !data ? <LoadingDots /> : error && !data ? "Couldn't load." : null;
 
   return (
     <div className="flex flex-col gap-1 py-2">

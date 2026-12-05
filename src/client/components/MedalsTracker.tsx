@@ -14,6 +14,7 @@ import {
   type MedalEntry,
 } from "@/lib/medals";
 import { MedalsQuery, SetMedalProgressMutation } from "../operations";
+import { Loading } from "./Loading";
 import { useAccountsOnlySearch, type SearchItem } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { MedalPicture, NextTierBar, TierBadge } from "./MedalBadges";
@@ -281,9 +282,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
       {problem && <Alert tone="error">{problem}</Alert>}
 
       {loading && !me ? (
-        <div role="status" className="text-muted p-8 text-center text-sm">
-          Loading the medals…
-        </div>
+        <Loading label="Loading the medals" />
       ) : me && pageScope.missing ? (
         pageScope.bar
       ) : me && sorted.length === 0 && !pageScope.scoped ? (

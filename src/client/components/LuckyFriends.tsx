@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { LuckyAccountQuery as LuckyAccountData } from "@/gql/graphql";
 import { stillNeeded, WISHLIST_FLAGS, WISH_LABELS, WISH_STATES } from "@/lib/wishlist";
 import { LuckyAccountQuery, SetLuckyMutation } from "../operations";
+import { Loading } from "./Loading";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
 import { GroupedAccountList, useGroupInfo } from "./Groups";
@@ -281,9 +282,7 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
       {problem && <Alert tone="error">{problem}</Alert>}
 
       {loading && !me ? (
-        <div role="status" className="text-muted p-8 text-center text-sm">
-          Loading the chart…
-        </div>
+        <Loading label="Loading the chart" />
       ) : me && (pageScope.missing || !account) ? (
         // A deleted account: the bar says so.
         pageScope.bar

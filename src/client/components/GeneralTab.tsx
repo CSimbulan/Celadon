@@ -4,6 +4,7 @@ import { useQuery } from "@apollo/client/react";
 import { Layers, Plus, Tags, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { DashboardQuery } from "../operations";
+import { Loading } from "./Loading";
 import { AccountsTable } from "./AccountsTable";
 import { useAccountsOnlySearch } from "./AccountSearch";
 import { AddAccountDialog } from "./AddAccountDialog";
@@ -92,9 +93,7 @@ export function GeneralTab({ scopeId }: { scopeId?: string } = {}) {
       {error && <Alert tone="error">Couldn&apos;t load your accounts: {error.message}</Alert>}
 
       {loading && !me ? (
-        <div role="status" className="text-muted p-8 text-center text-sm">
-          Loading your accounts…
-        </div>
+        <Loading label="Loading your accounts" />
       ) : me && pageScope.missing ? (
         pageScope.bar
       ) : me && accounts.length === 0 ? (

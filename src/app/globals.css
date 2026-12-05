@@ -267,6 +267,83 @@ html[data-side-nav-bulk="closed"] [data-side-nav-chevron="bulk"] {
   rotate: -90deg;
 }
 
+/* The loading screen (Loading.tsx) fills the open space: below the top bar and beside the side
+   nav when it's docked (lg and up, not closed), with the logo and text centered in it. It lets
+   clicks through to the page heading and buttons behind it. */
+.loading-area {
+  position: fixed;
+  inset: var(--app-header-height, 3.5rem) 0 0 0;
+  pointer-events: none;
+}
+@media (min-width: 64rem) {
+  html:not([data-side-nav-open="closed"]) .loading-area {
+    left: 15rem; /* the side nav's w-60 */
+  }
+}
+
+/* The loading logo rolls in place, as if on an invisible floor. The 96px mark is a rounded square
+   (24px corners), so its middle rises about 10px each time it balances on a corner. */
+@keyframes logo-roll {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  12.5% {
+    transform: translateY(-10px) rotate(45deg);
+  }
+  25% {
+    transform: translateY(0) rotate(90deg);
+  }
+  37.5% {
+    transform: translateY(-10px) rotate(135deg);
+  }
+  50% {
+    transform: translateY(0) rotate(180deg);
+  }
+  62.5% {
+    transform: translateY(-10px) rotate(225deg);
+  }
+  75% {
+    transform: translateY(0) rotate(270deg);
+  }
+  87.5% {
+    transform: translateY(-10px) rotate(315deg);
+  }
+  100% {
+    transform: translateY(0) rotate(360deg);
+  }
+}
+.logo-roll {
+  animation: logo-roll 1.2s linear infinite;
+}
+/* "Loading." gains a dot every 0.4s up to three, then starts again. */
+@keyframes loading-dot-2 {
+  0% {
+    opacity: 0;
+  }
+  33.333% {
+    opacity: 1;
+  }
+}
+@keyframes loading-dot-3 {
+  0% {
+    opacity: 0;
+  }
+  66.666% {
+    opacity: 1;
+  }
+}
+.loading-dot-2 {
+  animation: loading-dot-2 1.2s step-end infinite;
+}
+.loading-dot-3 {
+  animation: loading-dot-3 1.2s step-end infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-roll {
+    animation: none;
+  }
+}
+
 /* The tag color picker's bars (ColorPicker.tsx): the track is the bar's own gradient (set inline);
    the thumb is a white ring with a dark edge, visible on any color. */
 input[type="range"].color-bar {

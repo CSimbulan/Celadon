@@ -16,6 +16,7 @@ import {
   NoteTagsQuery,
   UpdateNoteTagMutation,
 } from "../operations";
+import { Loading } from "./Loading";
 import { ColorPicker } from "./ColorPicker";
 import { ConfirmDelete } from "./Dialog";
 import { TagChip, type NoteTag } from "./NoteTags";
@@ -101,7 +102,7 @@ export function TagsManager() {
   const full = tags.length >= NOTE_TAG_LIMIT;
 
   if (error) return <Alert tone="error">Couldn&apos;t load your tags: {error.message}</Alert>;
-  if (loading && !data) return <p className="text-muted text-sm">Loading…</p>;
+  if (loading && !data) return <Loading label="Loading your tags" />;
 
   return (
     <div className="flex flex-col gap-4">

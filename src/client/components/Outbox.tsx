@@ -14,6 +14,7 @@ import {
   DeleteTradeFodderMutation,
   TradeFodderQuery,
 } from "../operations";
+import { Loading } from "./Loading";
 import { AccountCardShell, headerButtonClass, HIGHLIGHT_BORDER } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
 import {
@@ -306,9 +307,7 @@ export function Outbox({
       {problem && <Alert tone="error">{problem}</Alert>}
 
       {loading && !me ? (
-        <div role="status" className="text-muted p-8 text-center text-sm">
-          Loading the Outbox…
-        </div>
+        <Loading label="Loading the Outbox" />
       ) : me && pageScope.missing ? (
         pageScope.bar
       ) : me && accounts.length === 0 && !pageScope.scoped ? (

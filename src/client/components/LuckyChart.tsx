@@ -5,6 +5,7 @@ import { Clover, StickyNote, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { LuckyChartQuery, SetLuckyMutation } from "../operations";
+import { Loading } from "./Loading";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
 import { AccountCardShell } from "./AccountCardShell";
@@ -317,9 +318,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
       {problem && <Alert tone="error">{problem}</Alert>}
 
       {loading && !me ? (
-        <div role="status" className="text-muted p-8 text-center text-sm">
-          Loading the chart…
-        </div>
+        <Loading label="Loading the chart" />
       ) : me && pageScope.missing ? (
         pageScope.bar
       ) : me && sorted.length < 2 ? (

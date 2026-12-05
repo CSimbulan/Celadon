@@ -16,6 +16,7 @@ import {
   type UnownView,
 } from "@/lib/unown";
 import { SetUnownMutation, UnownQuery } from "../operations";
+import { Loading } from "./Loading";
 import { Dialog } from "./Dialog";
 import { NotesDialog } from "./Notes";
 import { TeamEmblem } from "./TeamChip";
@@ -187,9 +188,7 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
       {problem && <Alert tone="error">{problem}</Alert>}
 
       {loading && !me ? (
-        <div role="status" className="text-muted p-8 text-center text-sm">
-          Loading the Unown…
-        </div>
+        <Loading label="Loading the Unown" />
       ) : me && pageScope.missing ? (
         pageScope.bar
       ) : me && sorted.length === 0 && !pageScope.scoped ? (
