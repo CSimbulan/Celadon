@@ -13,6 +13,11 @@ export type Email = {
   html: string;
   /** Where replies go instead of the sender (feedback: the person who sent it). */
   replyTo?: string;
+  /**
+   * Which sender it comes from: "account" emails (confirmations, password links) use EMAIL_FROM;
+   * "feedback" uses FEEDBACK_EMAIL_FROM, falling back to EMAIL_FROM.
+   */
+  sender?: "account" | "feedback";
 };
 
 /**
@@ -26,6 +31,12 @@ export const outbox: Email[] = ((globalThis as { __celadonOutbox?: Email[] }).__
 function parseSender(from: string): { name?: string; email: string } {
   const match = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
   return match ? { name: match[1] || undefined, email: match[2] } : { email: from.trim() };
+}
+
+/** The From address for an email (see Email.sender), or undefined if none is set. */
+export function senderFor(email: Pick<Email, "sender">): string | undefined {
+  const feedback = email.sender === "feedback" ? process.env.FEEDBACK_EMAIL_FROM?.trim() : "";
+  return feedback || process.env.EMAIL_FROM?.trim() || undefined;
 }
 
 export async function sendEmail(email: Email): Promise<void> {
@@ -45,7 +56,7 @@ export async function sendEmail(email: Email): Promise<void> {
     }
     return;
   }
-  const from = process.env.EMAIL_FROM;
+  const from = senderFor(email);
   if (!from) throw new Error("EMAIL_FROM must be set to send email");
   const res = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
@@ -69,6 +80,25 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 const MUTED = "font-size:13px;line-height:1.5;color:#2c3d36";
 
 /**
+ * The Celadon mark (src/app/icon.svg) at 48px, drawn with tables and rounded borders: most email
+ * apps (Gmail included) won't show SVG, and an image would need a public address. Outlook for
+ * Windows ignores rounded corners, so there the ring and dot are square.
+ */
+const LOGO_COLORS = { tile: "#2c6e5a", ring: "#ace1af", dot: "#d4af37" };
+const cell = (style: string, content = "") =>
+  `<td style="padding:0;font-size:0;line-height:0;${style}">${content}</td>`;
+const bar = `<div style="height:4px;background:${LOGO_COLORS.ring};font-size:0;line-height:0">&nbsp;</div>`;
+const LOGO = `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto 10px;border-collapse:collapse"><tr><td align="center" valign="middle" style="width:48px;height:48px;padding:0;background:${LOGO_COLORS.tile};border-radius:12px">
+<div style="width:24px;height:24px;margin:0 auto;border:4px solid ${LOGO_COLORS.ring};border-radius:50%">
+<table role="presentation" cellpadding="0" cellspacing="0" style="width:24px;height:24px;border-collapse:collapse">
+<tr>${cell("height:5px", "")}${cell("height:5px")}${cell("height:5px")}</tr>
+<tr>${cell("width:5px;vertical-align:middle", bar)}${cell("width:14px;height:14px", `<div style="width:8px;height:8px;border:3px solid ${LOGO_COLORS.ring};border-radius:50%;background:${LOGO_COLORS.dot}"></div>`)}${cell("width:5px;vertical-align:middle", bar)}</tr>
+<tr>${cell("height:5px")}${cell("height:5px")}${cell("height:5px")}</tr>
+</table>
+</div>
+</td></tr></table>`;
+
+/**
  * An email laid out like the sign-in page: a card with a brand strip and "Celadon" on top, then
  * `body` (HTML, already escaped). Tables and inline styles, as email clients expect.
  */
@@ -81,6 +111,7 @@ function card(body: string, maxWidth = 480): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:${maxWidth}px;background:#8cb88e;border-radius:8px;overflow:hidden;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#13201c">
 <tr><td style="height:6px;line-height:6px;font-size:0;background:${BRAND.primary}">&nbsp;</td></tr>
 <tr><td align="center" style="padding:28px 32px 8px">
+${LOGO}
 <div style="font-size:24px;font-weight:700;color:${BRAND.primaryText}">Celadon</div>
 </td></tr>
 <tr><td style="padding:16px 32px 28px;font-size:15px;line-height:1.5">
@@ -171,6 +202,7 @@ export function feedbackEmailMessage(f: FeedbackEmail): Email {
 
   return {
     to: f.to,
+    sender: "feedback",
     replyTo: f.replyTo ?? undefined,
     subject: `[Celadon ${f.type === "Other" ? "Feedback" : f.type}] ${f.subject}`,
     text: [

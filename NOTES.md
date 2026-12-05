@@ -263,6 +263,10 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   framework-free, tested) → `feedbackEmailMessage` + `sendEmail`. Validation and limits are in
   `src/lib/feedback.ts`. It goes to `contactEmail()` (`CONTACT_EMAIL`, contact@celadon.one live);
   without a Brevo key it lands in the outbox and `/api/dev/last-email?to=` like the auth emails.
+  It's sent from `FEEDBACK_EMAIL_FROM` (`EMAIL_FROM` if that's empty), so it doesn't share a
+  sender with the confirmation and password emails (`sender: "feedback"`, `senderFor`).
+- To send for real locally: put `BREVO_API_KEY`, `EMAIL_FROM`, `FEEDBACK_EMAIL_FROM` and
+  `CONTACT_EMAIL` in `.env.local` and run `npm run dev:memory:email`.
 - Limit: 5 per signed-in user per hour (`FORM_LIMITS.feedback`, keyed by user id, so it also
   applies locally). Nothing is stored apart from that count. `/privacy` describes what's sent.
 

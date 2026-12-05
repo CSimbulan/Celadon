@@ -10,7 +10,7 @@ import {
 } from "../src/lib/feedback";
 import { connectDb } from "../src/server/db/connect";
 import { UserModel } from "../src/server/db/models";
-import { outbox } from "../src/server/email";
+import { outbox, sendEmail } from "../src/server/email";
 import { appVersion, contactEmail } from "../src/server/env";
 import { sendFeedback } from "../src/server/feedback";
 
@@ -159,5 +159,45 @@ describe("sendFeedback", () => {
     expect(results).toEqual(["sent", "sent", "sent", "sent", "sent", "throttled"]);
     expect((await sendFeedback(other, BUG, {})).status).toBe("sent");
     expect(outbox).toHaveLength(6);
+  });
+});
+
+describe("sending through Brevo", () => {
+  const realFetch = globalThis.fetch;
+  let sent: { sender: { name?: string; email: string }; replyTo?: { email: string } }[] = [];
+  beforeEach(() => {
+    sent = [];
+    process.env.BREVO_API_KEY = "test-key";
+    process.env.EMAIL_FROM = "Celadon <no-reply@celadon.example>";
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(init.body as string));
+      return new Response("{}", { status: 201 });
+    }) as typeof fetch;
+  });
+  afterAll(() => {
+    delete process.env.BREVO_API_KEY;
+    delete process.env.EMAIL_FROM;
+    delete process.env.FEEDBACK_EMAIL_FROM;
+    globalThis.fetch = realFetch;
+  });
+
+  it("sends feedback from FEEDBACK_EMAIL_FROM and account emails from EMAIL_FROM", async () => {
+    process.env.FEEDBACK_EMAIL_FROM = "Celadon Feedback <feedback@celadon.example>";
+    const id = await makeUser();
+    await sendFeedback(id, BUG, {});
+    await sendEmail({ to: "ash@example.com", subject: "Confirm", text: "t", html: "h" });
+    expect(sent[0]).toMatchObject({
+      sender: { name: "Celadon Feedback", email: "feedback@celadon.example" },
+      replyTo: { email: "ash@example.com" },
+    });
+    expect(sent[1]!.sender).toEqual({ name: "Celadon", email: "no-reply@celadon.example" });
+    expect(sent[1]!.replyTo).toBeUndefined();
+  });
+
+  it("falls back to EMAIL_FROM for feedback when FEEDBACK_EMAIL_FROM is empty", async () => {
+    process.env.FEEDBACK_EMAIL_FROM = "";
+    const id = await makeUser();
+    await sendFeedback(id, BUG, {});
+    expect(sent[0]!.sender.email).toBe("no-reply@celadon.example");
   });
 });
