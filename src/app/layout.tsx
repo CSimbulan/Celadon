@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { InlineScript } from "@/client/components/InlineScript";
+import { RestoreDeviceSettings } from "@/client/components/RestoreDeviceSettings";
 import { SIDE_NAV_SCRIPT } from "@/lib/side-nav";
 import { DEFAULT_THEME, THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -36,7 +37,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* Hides a side nav or section closed on this device before the first paint. */}
         <InlineScript code={SIDE_NAV_SCRIPT} />
       </head>
-      <body className="flex min-h-full flex-col font-sans">{children}</body>
+      <body className="flex min-h-full flex-col font-sans">
+        <RestoreDeviceSettings />
+        {children}
+      </body>
     </html>
   );
 }

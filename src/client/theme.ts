@@ -7,6 +7,15 @@ function apply(theme: Theme) {
   document.documentElement.setAttribute("data-theme", theme);
 }
 
+/** Applies the theme saved on this device to <html>, as the root layout's inline script does. */
+export function applySavedTheme() {
+  try {
+    apply(parseTheme(localStorage.getItem(THEME_STORAGE_KEY)));
+  } catch {
+    // Blocked storage: whatever is on <html> stays.
+  }
+}
+
 /**
  * The theme chosen on this device. The root layout's inline script has already applied it before
  * the first paint; this reads it back and lets the account menu change it (in every open tab).
