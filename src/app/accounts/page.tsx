@@ -3,9 +3,9 @@ import { AppShell } from "@/client/components/AppShell";
 import { GeneralTab } from "@/client/components/GeneralTab";
 import { requireUser } from "@/server/auth/session";
 
-export const metadata: Metadata = { title: "General" };
+export const metadata: Metadata = { title: "Accounts" };
 
-/** The General tab: every account, editable in place, and the notes feed. */
+/** The Accounts tab: every account, editable in place, and the notes feed. */
 export default async function AccountsPage() {
   const user = await requireUser("/accounts");
   return (

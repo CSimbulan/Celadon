@@ -8,7 +8,7 @@ async function signIn(page: Page) {
     .getByLabel("Dev Email")
     .fill(`trainer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`);
   await page.getByRole("button", { name: "Sign In (Dev)" }).click();
-  await expect(page.getByRole("heading", { name: "General" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible();
 }
 
 async function addAccount(page: Page, name: string, fields: Record<string, string> = {}) {
@@ -173,7 +173,7 @@ test("notes on an account show in the feed, High first, done hidden", async ({ p
   await addAccount(page, "Brock");
 
   await page.getByRole("button", { name: "Notes for Brock" }).click();
-  const dialog = page.getByRole("dialog", { name: "Brock Notes · General" });
+  const dialog = page.getByRole("dialog", { name: "Brock Notes · Accounts" });
   await dialog.getByRole("button", { name: "Add Note" }).click();
   await expect(dialog.getByText("Write something first")).toBeVisible();
 

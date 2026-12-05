@@ -6,7 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Celadon: a dashboard for managing several Pokémon GO accounts (General, Lucky Chart, Battle
+Celadon: a dashboard for managing several Pokémon GO accounts (Home, where open notes are grouped
+by due date, priority and tag; Accounts (once General), Lucky Chart, Battle
 Party, Outbox (stored as Trade Fodder, with a Bulk page), Unown, Medal and Gyms tabs, with per-account notes
 that carry the owner's own tags and a due date, and a Send Feedback page that emails the owner).
 Next.js 16 (App Router),

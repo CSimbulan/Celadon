@@ -289,12 +289,29 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   `category`, for notes read earlier in the same request.
 - Deleting a tag `$pull`s it from every note; the mutation returns `me { noteTags notes { tags } }`
   so Apollo updates every list.
-- `NotesDialog` has a "Show notes from every tab" switch: on by default on General, off elsewhere,
+- `NotesDialog` has a "Show notes from every tab" switch: on by default on Accounts, off elsewhere,
   reset each open (inner `AccountNotes` keyed by account). Notes on one Pokémon never show there.
 - Unsaved notes: `useUnsavedNotesGuard(onClose)` gives a dialog `guard` (context wrapper),
   `requestClose` and a "Discard Changes?" `confirm`; note boxes call `useReportUnsaved(dirty)`
   (`AddNoteForm`: `draftUnsaved`; `NoteItem`: an edit with changes). Used by `NotesDialog`,
   `BattlePartyDialog` and `PokemonDetailsDialog`; boxes outside a guard report to nothing.
+
+## Home
+
+- `/home` (`HomeTab.tsx`) is where sign-in lands (`HOME_PATH`) and the first tab; `/` stays the
+  signed-out landing page. It follows the side nav filter (`/home/<id>`) like every tab. The
+  Accounts tab (`/accounts`, once called General) keeps its full notes feed; the note tab value is
+  still `GENERAL` and General's stored names (`generalPosition`, `celadon.accountSort`) stay.
+- Count tiles (Overdue, Due This Week, High Priority, Open Notes, Stale Counts) jump to their
+  section. Sections: Overdue and Due Soon (`DUE_SOON_DAYS` 7), High Priority (High notes not already
+  above), By Tag (a card per tag with open notes), Account Summary (count totals without bulk
+  accounts; accounts none of whose counts changed in `STALE_DAYS` 14). Grouping is pure, in
+  `src/lib/home.ts` (tested).
+- Customize Home saves `homeSettings` on the user as what's hidden (`hiddenSections`,
+  `hiddenTabs`, `hiddenTagIds`), so new tags and tabs show. `updateHomeSettings` replaces all three
+  and drops tag ids that aren't the owner's; `deleteNoteTag` pulls the id. The tab chips on the
+  page and "Show hidden tags" change only the current visit.
+- e2e: `home-tab.spec.ts` (`home.spec.ts` is the signed-out landing page).
 
 ## Battle parties
 

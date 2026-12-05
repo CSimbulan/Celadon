@@ -1,5 +1,5 @@
-/** Where people land after signing in when no other page was asked for: the dashboard. */
-export const HOME_PATH = "/accounts";
+/** Where people land after signing in when no other page was asked for: Home. */
+export const HOME_PATH = "/home";
 
 /**
  * Where to go after signing in: the page someone opened while signed out, carried as `?next=`.

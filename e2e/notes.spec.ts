@@ -9,7 +9,7 @@ async function signIn(page: Page) {
     .getByLabel("Dev Email")
     .fill(`trainer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`);
   await page.getByRole("button", { name: "Sign In (Dev)" }).click();
-  await expect(page.getByRole("heading", { name: "General" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible();
 }
 
 async function addAccount(page: Page, name: string) {
@@ -63,7 +63,7 @@ test("make a tag, put tags and a due date on a note, move it, filter and delete"
   // A note with two tags and a due date.
   await page.goto("/accounts");
   await page.getByRole("button", { name: "Notes for Ash" }).click();
-  const dialog = page.getByRole("dialog", { name: "Ash Notes · General" });
+  const dialog = page.getByRole("dialog", { name: "Ash Notes · Accounts" });
   await dialog.getByLabel("New Note").fill("Raid with the group");
   await dialog.getByLabel("Tags").click();
   // The open tag list (the feed's Filter by tag has the same names).
@@ -120,7 +120,7 @@ test("other tabs show only their own notes at first; an unsaved note asks before
 
   // A General note.
   await page.getByRole("button", { name: "Notes for Misty" }).click();
-  let dialog = page.getByRole("dialog", { name: "Misty Notes · General" });
+  let dialog = page.getByRole("dialog", { name: "Misty Notes · Accounts" });
   await dialog.getByLabel("New Note").fill("Walk the buddy");
   await dialog.getByRole("button", { name: "Add Note" }).click();
   await expect(dialog.getByRole("listitem")).toHaveCount(1);
@@ -137,14 +137,14 @@ test("other tabs show only their own notes at first; an unsaved note asks before
   await discard.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();
 
-  // The Gyms dialog starts with this tab only; the switch shows the General note too.
+  // The Gyms dialog starts with this tab only; the switch shows the Accounts note too.
   await page.goto("/gyms");
   await page.getByRole("button", { name: /^Gyms notes for Misty/ }).click();
   dialog = page.getByRole("dialog", { name: "Misty Notes · Gyms" });
   await expect(dialog.getByText("No notes on this tab yet.")).toBeVisible();
   await dialog.getByLabel("Show notes from every tab").check();
   await expect(dialog.getByRole("listitem").filter({ hasText: "Walk the buddy" })).toContainText(
-    "General",
+    "Accounts",
   );
 
   // An open edit with changes asks too; with nothing typed, Exit just closes.

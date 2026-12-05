@@ -5,7 +5,7 @@
 import { partyTypeFromSlug } from "./battle";
 import { DASHBOARD_TABS } from "./tabs";
 
-/** Off the tabs (Settings…), side nav items go to General. */
+/** Off the tabs (Settings…), side nav items go to Accounts. */
 export const SCOPE_FALLBACK_BASE = "/accounts";
 
 /** Whether `value` looks like an account or group id (a MongoDB ObjectId: 24 hex digits). */
@@ -39,7 +39,7 @@ export function splitScopedPath(pathname: string): { base: string | null; id: st
 /**
  * Where a side nav item goes from `pathname`: this page filtered to `id`, or the unfiltered page
  * when it's already filtered to `id` (clicking the picked item again clears it). Off the tabs,
- * General filtered to `id`.
+ * Accounts filtered to `id`.
  */
 export function scopedHref(pathname: string, id: string): string {
   const { base, id: current } = splitScopedPath(pathname);

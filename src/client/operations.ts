@@ -26,7 +26,7 @@ export const AccountFields = graphql(`
 `);
 
 /** What a page needs to sort and filter its accounts (bulk, Favorites Only, the main account),
- * including sorting the same way as General. */
+ * including sorting the same way as the Accounts tab. */
 export const SortFields = graphql(`
   fragment SortFields on GoAccount {
     name
@@ -80,7 +80,7 @@ export const NoteFields = graphql(`
   }
 `);
 
-/** The General tab: every account with its notes, and the notes feed. */
+/** The Accounts tab: every account with its notes, and the notes feed. */
 export const DashboardQuery = graphql(`
   query Dashboard {
     me {
@@ -102,7 +102,55 @@ export const DashboardQuery = graphql(`
   }
 `);
 
-/** The side nav on every signed-in page: groups, and accounts in General order. */
+export const HomeSettingsFields = graphql(`
+  fragment HomeSettingsFields on HomeSettings {
+    hiddenSections
+    hiddenTabs
+    hiddenTagIds
+  }
+`);
+
+/** Home: what needs doing (every note, grouped) and a summary of the accounts. */
+export const HomeQuery = graphql(`
+  query Home {
+    me {
+      id
+      homeSettings {
+        ...HomeSettingsFields
+      }
+      groups {
+        ...GroupFields
+      }
+      accounts {
+        ...AccountFields
+      }
+      notes {
+        ...NoteFields
+      }
+    }
+  }
+`);
+
+export const UpdateHomeSettingsMutation = graphql(`
+  mutation UpdateHomeSettings(
+    $hiddenSections: [HomeSection!]!
+    $hiddenTabs: [NoteTab!]!
+    $hiddenTagIds: [ID!]!
+  ) {
+    updateHomeSettings(
+      hiddenSections: $hiddenSections
+      hiddenTabs: $hiddenTabs
+      hiddenTagIds: $hiddenTagIds
+    ) {
+      id
+      homeSettings {
+        ...HomeSettingsFields
+      }
+    }
+  }
+`);
+
+/** The side nav on every signed-in page: groups, and accounts in Accounts order. */
 export const SideNavQuery = graphql(`
   query SideNav {
     me {
@@ -408,13 +456,16 @@ export const UpdateNoteTagMutation = graphql(`
   }
 `);
 
-/** Deleting a tag takes it off every note, so the notes' tags come back too. */
+/** Deleting a tag takes it off every note (and Home), so the notes' tags come back too. */
 export const DeleteNoteTagMutation = graphql(`
   mutation DeleteNoteTag($id: ID!) {
     deleteNoteTag(id: $id) {
       id
       noteTags {
         ...NoteTagFields
+      }
+      homeSettings {
+        ...HomeSettingsFields
       }
       notes {
         id

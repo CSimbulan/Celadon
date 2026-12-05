@@ -201,7 +201,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await page.getByRole("link", { name: "All Types" }).click();
   await expect(page).toHaveURL(/\/battle$/);
 
-  // A Battle note shows in the General tab's feed, linked back here.
+  // A Battle note shows in the Accounts tab's feed, linked back here.
   if (isMobile) await page.getByLabel("Account", { exact: true }).selectOption({ label: "Misty" });
   await page.getByRole("button", { name: "Battle notes for Misty" }).click();
   const notes = page.getByRole("dialog", { name: "Misty Notes · Battle Parties" });
@@ -210,7 +210,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 
-  await openTab(page, "General");
+  await openTab(page, "Accounts");
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Battle Parties.*Water team/]);
   await feed.getByRole("link", { name: "Battle Parties" }).click();

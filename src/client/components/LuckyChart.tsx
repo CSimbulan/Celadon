@@ -328,7 +328,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
             The Lucky Chart compares your accounts with each other.
           </p>
           <Link href="/accounts" className={button.save}>
-            Go to General
+            Go to Accounts
           </Link>
           {bulk.emptyHint}
         </div>

@@ -63,7 +63,7 @@ export type PageSortSettings<T> = {
   page: string;
   /** The page's own drag order ("Battle Order"), if it has one. */
   ownLabel?: string;
-  /** Whether the page's own order is the default (else Same as General). Default: true. */
+  /** Whether the page's own order is the default (else Same as Accounts). Default: true. */
   ownByDefault?: boolean;
   /** The page's own count ("Lucky Friends") and how to work it out. */
   extraLabel: string;
@@ -112,13 +112,13 @@ type SortByProps = {
 
 const describeGeneral = (general: AccountSort) =>
   general.key === "custom"
-    ? "General is in your own order."
-    : `General is sorted by ${SORT_LABELS[general.key]}, ${general.dir === "asc" ? "ascending" : "descending"}.`;
+    ? "Accounts is in your own order."
+    : `Accounts is sorted by ${SORT_LABELS[general.key]}, ${general.dir === "asc" ? "ascending" : "descending"}.`;
 
-/** The Sort By dropdown, a direction button for the column sorts, and what General is set to. */
+/** The Sort By dropdown, a direction button for the column sorts, and what Accounts is set to. */
 export function SortBy({ sort, onChange, general, ownLabel, extraLabel }: SortByProps) {
   const options: { key: PageSortKey; label: string }[] = [
-    { key: "general", label: "Same as General" },
+    { key: "general", label: "Same as Accounts" },
     ...(ownLabel ? [{ key: "own" as const, label: ownLabel }] : []),
     { key: "name", label: "Name" },
     { key: "team", label: "Team" },

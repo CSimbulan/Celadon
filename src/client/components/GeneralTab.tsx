@@ -20,7 +20,7 @@ import { usePageScope } from "./Scope";
 import { Alert, button } from "./ui";
 
 /**
- * The General tab: the accounts table, Add Account, and the notes feed. With `scopeId`
+ * The Accounts tab: the accounts table, Add Account, and the notes feed. With `scopeId`
  * (/accounts/<id>, from the side nav) the table and notes show only that account or group.
  */
 export function GeneralTab({ scopeId }: { scopeId?: string } = {}) {
@@ -64,7 +64,7 @@ export function GeneralTab({ scopeId }: { scopeId?: string } = {}) {
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">General</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Accounts</h1>
           <p className="text-muted mt-1 text-sm">
             Every account at a glance. Click any value to change it.
           </p>

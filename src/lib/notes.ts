@@ -1,4 +1,4 @@
-// Notes: one per account and dashboard tab, shown on that tab and in the General tab's feed. Each
+// Notes: one per account and dashboard tab, shown on that tab, on Home and in the Accounts tab's feed. Each
 // note can carry several of the owner's tags and a due date ("Finish by").
 
 import { z } from "zod";
@@ -18,7 +18,7 @@ export const NOTE_TABS = [
 export type NoteTab = (typeof NOTE_TABS)[number];
 
 export const NOTE_TAB_INFO: Record<NoteTab, { label: string; href: string }> = {
-  GENERAL: { label: "General", href: "/accounts" },
+  GENERAL: { label: "Accounts", href: "/accounts" },
   LUCKY: { label: "Lucky Chart", href: "/lucky" },
   BATTLE: { label: "Battle Parties", href: "/battle" },
   TRADE: { label: "Outbox", href: "/outbox" },

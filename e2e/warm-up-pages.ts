@@ -2,16 +2,25 @@
 // test files only needs theirs, which cuts most of the wait for a single-file re-run.
 // The dev sign-in (and with it /signin and /accounts) is always warmed: nearly every test uses it.
 
-/** Pages each test file opens, beyond the sign-in and General. Add new test files here. */
+/** Pages each test file opens, beyond the sign-in and Accounts. Add new test files here. */
 export const PAGES_BY_FILE: Record<string, string[]> = {
   accounts: [],
   bulk: ["/lucky"],
-  auth: ["/", "/signup", "/forgot-password", "/reset-password", "/verify-email", "/settings"],
+  auth: [
+    "/",
+    "/home",
+    "/signup",
+    "/forgot-password",
+    "/reset-password",
+    "/verify-email",
+    "/settings",
+  ],
   battle: ["/battle", "/battle/fire"],
   feedback: ["/lucky", "/feedback"],
   groups: ["/battle/fire"],
   gyms: ["/gyms"],
   home: ["/", "/privacy"],
+  "home-tab": ["/home", "/home/000000000000000000000000", "/accounts/000000000000000000000000"],
   lucky: ["/lucky"],
   "main-account": ["/outbox"],
   medals: ["/medals"],

@@ -219,7 +219,7 @@ export function BattleTypeView({ type, scopeId }: { type: PartyType; scopeId?: s
             Battle parties are kept per account, one for each type plus a Generic one.
           </p>
           <Link href="/accounts" className={button.save}>
-            Go to General
+            Go to Accounts
           </Link>
           {bulk.emptyHint}
         </div>

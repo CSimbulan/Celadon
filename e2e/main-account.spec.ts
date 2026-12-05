@@ -13,7 +13,7 @@ test("mark a main account and see its lucky friends highlighted on the Outbox", 
     // The project name too: desktop and phone can start in the same millisecond.
     .fill(`main-${testInfo.project.name}-${Date.now()}@example.test`);
   await page.getByRole("button", { name: "Sign In (Dev)" }).click();
-  await expect(page.getByRole("heading", { name: "General" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible();
 
   async function gql(query: string, variables: object) {
     const res = await page.request.post("/api/graphql", { data: { query, variables } });

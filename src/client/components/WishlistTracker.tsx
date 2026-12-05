@@ -182,7 +182,7 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">The Wishlist is kept per account.</p>
           <Link href="/accounts" className={button.save}>
-            Go to General
+            Go to Accounts
           </Link>
           {bulk.emptyHint}
         </div>

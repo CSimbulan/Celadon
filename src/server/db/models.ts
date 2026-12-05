@@ -8,6 +8,7 @@ import { TEAMS, type Team } from "../../lib/teams";
 import { UNOWN_VARIANTS, type UnownVariant } from "../../lib/unown";
 import { WISH_STATES, type WishState } from "../../lib/wishlist";
 import { MEDAL_TIERS, type MedalTargets, type MedalTier } from "../../lib/medals";
+import { HOME_SECTIONS, type HomeSection } from "../../lib/home";
 
 // Explicit interfaces: Mongoose's InferSchemaType is slow enough to exhaust tsc's memory.
 type Timestamps = { createdAt: Date; updatedAt: Date };
@@ -36,6 +37,12 @@ export interface UserDoc extends Timestamps {
   /** Whether they've been given the default note tags, and their notes' old categories turned
    * into tags (only ever once). */
   noteTagsSeeded?: boolean;
+  /** What Home leaves out by default (missing: everything shows). */
+  homeSettings?: {
+    hiddenSections: HomeSection[];
+    hiddenTabs: NoteTab[];
+    hiddenTagIds: Types.ObjectId[];
+  } | null;
 }
 
 /** Whether a user's email is confirmed: only an explicit null means it isn't. */
@@ -296,6 +303,17 @@ const userSchema = new Schema<UserDoc>(
     signInMethods: { type: [String], default: undefined },
     wishlistSeeded: { type: Boolean },
     noteTagsSeeded: { type: Boolean },
+    homeSettings: {
+      type: new Schema(
+        {
+          hiddenSections: { type: [String], enum: HOME_SECTIONS, default: [] },
+          hiddenTabs: { type: [String], enum: NOTE_TABS, default: [] },
+          hiddenTagIds: { type: [ObjectId], default: [] },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
   },
   { timestamps: true },
 );

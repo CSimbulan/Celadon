@@ -182,7 +182,7 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
     .click();
   await expect(cell("Shiny Hunter")).toHaveCount(0);
 
-  // A Medal note shows in the General tab's feed, linked back here.
+  // A Medal note shows in the Accounts tab's feed, linked back here.
   await page.getByRole("button", { name: "Medal notes for Ash" }).click();
   const notes = page.getByRole("dialog", { name: "Ash Notes · Medals" });
   await notes.getByLabel("New Note").fill("Walk 9 km for Jogger");
@@ -190,7 +190,7 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 
-  await openTab(page, "General");
+  await openTab(page, "Accounts");
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Ash.*Medals.*Walk 9 km/]);
   await feed.getByRole("link", { name: "Medals" }).click();

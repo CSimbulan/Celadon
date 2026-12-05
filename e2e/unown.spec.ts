@@ -80,7 +80,7 @@ test("mark letters per kind, see them in Any, and add an Unown note", async ({
   await view("XXL").click();
   await expect(status).toHaveText("Missing XXL: Ash 27, Misty 28");
 
-  // An Unown note shows in the General tab's feed, linked back here.
+  // An Unown note shows in the Accounts tab's feed, linked back here.
   if (isMobile)
     await page.getByLabel("Account", { exact: true }).selectOption({ label: "Misty (28 missing)" });
   await page.getByRole("button", { name: "Unown notes for Misty" }).click();
@@ -90,7 +90,7 @@ test("mark letters per kind, see them in Any, and add an Unown note", async ({
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 
-  await openTab(page, "General");
+  await openTab(page, "Accounts");
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Unown.*event this weekend/]);
   await feed.getByRole("link", { name: "Unown" }).click();

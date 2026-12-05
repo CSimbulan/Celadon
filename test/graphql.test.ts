@@ -982,6 +982,60 @@ describe("note tags", () => {
   });
 });
 
+describe("home settings", () => {
+  const SETTINGS = `{ me { homeSettings { hiddenSections hiddenTabs hiddenTagIds } } }`;
+  const SAVE = `mutation ($sections: [HomeSection!]!, $tabs: [NoteTab!]!, $tags: [ID!]!) {
+    updateHomeSettings(hiddenSections: $sections, hiddenTabs: $tabs, hiddenTagIds: $tags) {
+      homeSettings { hiddenSections hiddenTabs hiddenTagIds }
+    }
+  }`;
+
+  it("show everything until changed, and keep only the owner's tags", async () => {
+    expect((await run(ann, SETTINGS)).me.homeSettings).toEqual({
+      hiddenSections: [],
+      hiddenTabs: [],
+      hiddenTagIds: [],
+    });
+    const trade = await tagId(ann, "Trade");
+    const bobs = await tagId(bob, "Trade");
+    const saved = await run(ann, SAVE, {
+      sections: ["ACCOUNTS", "ACCOUNTS"],
+      tabs: ["GYMS"],
+      tags: [trade, bobs, "not-an-id"],
+    });
+    expect(saved.updateHomeSettings.homeSettings).toEqual({
+      hiddenSections: ["ACCOUNTS"],
+      hiddenTabs: ["GYMS"],
+      hiddenTagIds: [trade],
+    });
+    expect((await run(ann, SETTINGS)).me.homeSettings.hiddenTabs).toEqual(["GYMS"]);
+    // Bob's are his own.
+    expect((await run(bob, SETTINGS)).me.homeSettings.hiddenTabs).toEqual([]);
+  });
+
+  it("forget a deleted tag", async () => {
+    const trade = await tagId(ann, "Trade");
+    const medal = await tagId(ann, "Medal");
+    await run(ann, SAVE, { sections: [], tabs: [], tags: [trade, medal] });
+    const deleted = await run(
+      ann,
+      `mutation ($id: ID!) { deleteNoteTag(id: $id) { homeSettings { hiddenTagIds } } }`,
+      { id: trade },
+    );
+    expect(deleted.deleteNoteTag.homeSettings.hiddenTagIds).toEqual([medal]);
+    // Deleting a tag before any settings were saved works too.
+    await run(bob, `mutation ($id: ID!) { deleteNoteTag(id: $id) { id } }`, {
+      id: await tagId(bob, "Trade"),
+    });
+  });
+
+  it("need signing in", async () => {
+    expect(await errorCode(null, SAVE, { sections: [], tabs: [], tags: [] })).toBe(
+      "UNAUTHENTICATED",
+    );
+  });
+});
+
 describe("lucky friends", () => {
   const SET = `mutation ($a: ID!, $b: ID!, $lucky: Boolean!) {
     setLucky(accountId: $a, otherAccountId: $b, lucky: $lucky) { luckyPairs { accountIds } }

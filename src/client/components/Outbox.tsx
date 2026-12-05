@@ -315,7 +315,7 @@ export function Outbox({
           <p className="font-medium">Add an account first</p>
           <p className="text-muted max-w-sm text-sm">The Outbox is kept per account.</p>
           <Link href="/accounts" className={button.save}>
-            Go to General
+            Go to Accounts
           </Link>
           {bulk.emptyHint}
         </div>

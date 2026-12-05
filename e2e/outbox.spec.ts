@@ -159,7 +159,7 @@ test("add, combine, change, filter and delete Outbox Pokémon, and add an Outbox
   await expect(misty).toContainText("0 Pokémon");
   await expect(page.getByText("3 Pokémon to send")).toBeVisible();
 
-  // An Outbox note shows in the General tab's feed, linked back here.
+  // An Outbox note shows in the Accounts tab's feed, linked back here.
   await misty.getByRole("button", { name: "Outbox notes for Misty" }).click();
   const notes = page.getByRole("dialog", { name: "Misty Notes · Outbox" });
   await notes.getByLabel("New Note").fill("Find more lucky Eevees");
@@ -167,7 +167,7 @@ test("add, combine, change, filter and delete Outbox Pokémon, and add an Outbox
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 
-  await openTab(page, "General");
+  await openTab(page, "Accounts");
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Outbox.*lucky Eevees/]);
   await feed.getByRole("link", { name: "Outbox" }).click();

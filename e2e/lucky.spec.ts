@@ -66,7 +66,7 @@ test("mark pairs lucky, see them from both sides, and add a Lucky note", async (
     await expect(page.getByLabel("Account", { exact: true }).locator("option")).toHaveCount(3);
   else await expect(page.getByRole("button", { name: "Brock and Ash", exact: true })).toBeVisible();
 
-  // A Lucky note shows in the General tab's feed, linked back here.
+  // A Lucky note shows in the Accounts tab's feed, linked back here.
   await page.getByRole("button", { name: "Lucky notes for Misty" }).click();
   const dialog = page.getByRole("dialog", { name: "Misty Notes · Lucky Chart" });
   await dialog.getByLabel("New Note").fill("Trade the shiny once lucky again");
@@ -74,7 +74,7 @@ test("mark pairs lucky, see them from both sides, and add a Lucky note", async (
   await expect(dialog.getByRole("listitem")).toHaveCount(1);
   await dialog.getByRole("button", { name: "Exit" }).click();
 
-  await openTab(page, "General");
+  await openTab(page, "Accounts");
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Lucky Chart.*Trade the shiny/]);
   await feed.getByRole("link", { name: "Lucky Chart" }).click();

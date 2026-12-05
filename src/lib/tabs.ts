@@ -1,7 +1,8 @@
 // The dashboard's tabs, in order. `ready` turns a tab on in the navigation once its page exists.
 
 export const DASHBOARD_TABS = [
-  { href: "/accounts", label: "General", ready: true },
+  { href: "/home", label: "Home", ready: true },
+  { href: "/accounts", label: "Accounts", ready: true },
   { href: "/lucky", label: "Lucky", ready: true },
   { href: "/battle", label: "Battle Parties", ready: true },
   { href: "/outbox", label: "Outbox", ready: true },

@@ -1,4 +1,4 @@
-// "Updated 3 days ago (Dec 1, 2026, 4:12 PM)": the hover text on General's count cells.
+// "Updated 3 days ago (Dec 1, 2026, 4:12 PM)": the hover text on the Accounts tab's count cells.
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const dateTime = new Intl.DateTimeFormat("en-US", {

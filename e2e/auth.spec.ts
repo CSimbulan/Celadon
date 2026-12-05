@@ -18,8 +18,8 @@ test("sign up, confirm the email, sign out and sign in with the password", async
   await page.getByRole("button", { name: "Create Account" }).click();
 
   // Signed in straight away on the dashboard, with the banner asking to confirm.
-  await expect(page).toHaveURL(/\/accounts$/);
-  await expect(page.getByRole("heading", { name: "General" })).toBeVisible();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
   await expect(page.getByText(`Confirm your email: we sent a link to ${email}.`)).toBeVisible();
 
   const res = await request.get(`/api/dev/last-email?to=${encodeURIComponent(email)}`);
@@ -31,7 +31,7 @@ test("sign up, confirm the email, sign out and sign in with the password", async
   await page.goto(link!);
   await expect(page.getByRole("heading", { name: "Email Confirmed" })).toBeVisible();
   await page.getByRole("link", { name: "Go to Celadon" }).click();
-  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByText("Confirm your email")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Account Menu" }).click();
@@ -47,7 +47,7 @@ test("sign up, confirm the email, sign out and sign in with the password", async
   await expect(page.getByLabel("Email", { exact: true })).toHaveValue(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign In", exact: true }).click();
-  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 test("a signed-out visit to a dashboard page signs in and comes back", async ({ page }) => {
@@ -60,5 +60,5 @@ test("a signed-out visit to a dashboard page signs in and comes back", async ({ 
 
   // Signed in, the landing page goes straight to the dashboard.
   await page.goto("/");
-  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(page).toHaveURL(/\/home$/);
 });

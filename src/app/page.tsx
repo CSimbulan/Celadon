@@ -9,8 +9,9 @@ import { TeamEmblem } from "@/client/components/TeamChip";
 // The landing page for signed-out visitors; signed-in people go straight to the dashboard.
 
 const FEATURES = [
+  { title: "Home", text: "What needs doing: overdue, due soon and high priority notes, by tag." },
   {
-    title: "General",
+    title: "Accounts",
     text: "Every account at a glance: team, level, raid passes, Max Particles, coins.",
   },
   { title: "Lucky Chart", text: "Which of your accounts are lucky friends with each other." },

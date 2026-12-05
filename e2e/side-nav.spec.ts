@@ -11,7 +11,7 @@ async function signIn(page: Page, project: string) {
       `sidenav-${project}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`,
     );
   await page.getByRole("button", { name: "Sign In (Dev)" }).click();
-  await expect(page.getByRole("heading", { name: "General" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Accounts", level: 1 })).toBeVisible();
 }
 
 async function addAccount(page: Page, name: string, group?: string) {

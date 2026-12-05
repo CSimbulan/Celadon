@@ -196,6 +196,23 @@ input GymInput {
   name: String
 }
 
+"""
+A section of Home: DUE (overdue and due soon), HIGH, TAGS, ACCOUNTS (summary).
+"""
+enum HomeSection {
+  ACCOUNTS
+  DUE
+  HIGH
+  TAGS
+}
+
+"""What Home leaves out by default (everything else shows)."""
+type HomeSettings {
+  hiddenSections: [HomeSection!]!
+  hiddenTabs: [NoteTab!]!
+  hiddenTagIds: [ID!]!
+}
+
 """After Import Accounts: the owner, and what was added."""
 type ImportAccountsPayload {
   me: User!
@@ -386,7 +403,9 @@ type Mutation {
   deleteMedal(key: ID!): User!
   deleteNote(id: ID!): NoteChangePayload!
 
-  """Delete a note tag and take it off every note. Returns the owner."""
+  """
+  Delete a note tag and take it off every note (and Home). Returns the owner.
+  """
   deleteNoteTag(id: ID!): User!
   deleteTradeFodder(id: ID!): User!
 
@@ -470,6 +489,11 @@ type Mutation {
 
   """Change a gym's coordinates, name or time added. Returns the owner."""
   updateGym(id: ID!, input: GymInput!): User!
+
+  """
+  Save what Home leaves out by default (each list replaces the saved one). Tag ids that aren't the owner's are dropped. Returns the owner, with `homeSettings`.
+  """
+  updateHomeSettings(hiddenSections: [HomeSection!]!, hiddenTabs: [NoteTab!]!, hiddenTagIds: [ID!]!): User!
 
   """
   Change a note's text, priority, tags, due date, tab or done state (leave out what stays; send dueAt null to clear it). A note on one Pokémon stays on its tab.
@@ -779,6 +803,9 @@ type User {
 
   """Every account's gyms, longest in first."""
   gyms: [Gym!]!
+
+  """What Home leaves out by default."""
+  homeSettings: HomeSettings!
   id: ID!
 
   """Pairs of their accounts that are lucky friends."""

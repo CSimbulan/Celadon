@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { SignedInUser } from "@/server/auth/session";
+import { HOME_PATH } from "@/lib/return-path";
 import { ConfirmEmailBanner } from "./AuthForms";
 import { LogoMark } from "./Logo";
 import { Providers } from "./Providers";
@@ -21,7 +22,7 @@ export function AppShell({ user, children }: { user: SignedInUser; children: Rea
           <header data-app-header className="border-border bg-surface sticky top-0 z-10 border-b">
             <div className="flex h-14 w-full items-center gap-3 px-4 sm:px-6">
               <SideNavButton />
-              <Link href="/accounts" className="flex shrink-0 items-center gap-2 font-semibold">
+              <Link href={HOME_PATH} className="flex shrink-0 items-center gap-2 font-semibold">
                 <LogoMark size={28} />
                 <span className="hidden sm:inline">Celadon</span>
               </Link>

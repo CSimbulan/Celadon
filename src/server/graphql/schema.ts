@@ -27,6 +27,7 @@ import {
   type NotePriority,
   type NoteTab,
 } from "../../lib/notes";
+import { HOME_SECTIONS, homeSettingsSchema } from "../../lib/home";
 import {
   NO_DETAILS,
   OWNED_POKEMON_FLAGS,
@@ -510,6 +511,11 @@ function buildSchema() {
     values: NOTE_TABS,
   });
   const NotePriorityEnum = builder.enumType("NotePriority", { values: NOTE_PRIORITIES });
+  const HomeSectionEnum = builder.enumType("HomeSection", {
+    description: "A section of Home: DUE (overdue and due soon), HIGH, TAGS, ACCOUNTS (summary).",
+    values: HOME_SECTIONS,
+  });
+  const HomeSettingsRef = builder.objectRef<NonNullable<UserDoc["homeSettings"]>>("HomeSettings");
 
   const UserRef = builder.objectRef<UserDoc>("User");
   const AccountRef = builder.objectRef<GoAccountDoc>("GoAccount");
@@ -782,9 +788,27 @@ function buildSchema() {
     }),
   });
 
+  HomeSettingsRef.implement({
+    description: "What Home leaves out by default (everything else shows).",
+    fields: (t) => ({
+      hiddenSections: t.field({ type: [HomeSectionEnum], resolve: (s) => s.hiddenSections }),
+      hiddenTabs: t.field({ type: [NoteTabEnum], resolve: (s) => s.hiddenTabs }),
+      hiddenTagIds: t.idList({ resolve: (s) => s.hiddenTagIds.map((id) => id.toString()) }),
+    }),
+  });
+
   UserRef.implement({
     description: "The signed-in person.",
     fields: (t) => ({
+      homeSettings: t.field({
+        type: HomeSettingsRef,
+        description: "What Home leaves out by default.",
+        resolve: (u) => ({
+          hiddenSections: u.homeSettings?.hiddenSections ?? [],
+          hiddenTabs: u.homeSettings?.hiddenTabs ?? [],
+          hiddenTagIds: u.homeSettings?.hiddenTagIds ?? [],
+        }),
+      }),
       id: t.id({ resolve: (u) => u._id.toString() }),
       name: t.string({ nullable: true, resolve: (u) => u.name }),
       email: t.string({ resolve: (u) => u.email }),
@@ -2238,9 +2262,35 @@ function buildSchema() {
         },
       }),
 
+      updateHomeSettings: t.field({
+        type: UserRef,
+        description:
+          "Save what Home leaves out by default (each list replaces the saved one). Tag ids " +
+          "that aren't the owner's are dropped. Returns the owner, with `homeSettings`.",
+        args: {
+          hiddenSections: t.arg({ type: [HomeSectionEnum], required: true }),
+          hiddenTabs: t.arg({ type: [NoteTabEnum], required: true }),
+          hiddenTagIds: t.arg.idList({ required: true }),
+        },
+        resolve: async (_root, args, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const settings = parse(homeSettingsSchema, args);
+          const tags = await ctx.loaders.noteTagsByOwner.load(ownerId.toString());
+          const owned = new Set(tags.map((t) => t._id.toString()));
+          const hiddenTagIds = settings.hiddenTagIds
+            .filter((id) => owned.has(id))
+            .map((id) => new Types.ObjectId(id));
+          await UserModel.updateOne(
+            { _id: ownerId },
+            { $set: { homeSettings: { ...settings, hiddenTagIds } } },
+          );
+          return me(ctx);
+        },
+      }),
+
       deleteNoteTag: t.field({
         type: UserRef,
-        description: "Delete a note tag and take it off every note. Returns the owner.",
+        description: "Delete a note tag and take it off every note (and Home). Returns the owner.",
         args: { id: t.arg.id({ required: true }) },
         resolve: async (_root, { id }, ctx) => {
           const tag = await ownedTag(ctx, id);
@@ -2248,6 +2298,10 @@ function buildSchema() {
           await NoteModel.updateMany(
             { ownerId: tag.ownerId, tagIds: tag._id },
             { $pull: { tagIds: tag._id } },
+          );
+          await UserModel.updateOne(
+            { _id: tag.ownerId, "homeSettings.hiddenTagIds": tag._id },
+            { $pull: { "homeSettings.hiddenTagIds": tag._id } },
           );
           ctx.loaders.noteTagsByOwner.clear(tag.ownerId.toString());
           return me(ctx);
