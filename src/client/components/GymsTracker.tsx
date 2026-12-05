@@ -27,7 +27,7 @@ import { ACCOUNT_CARD_REM } from "./PokemonTile";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { Alert, button } from "./ui";
-import { UndoBar } from "./UndoBar";
+import { UndoBar, useUndoAfterRemove } from "./UndoBar";
 
 const NONE: never[] = [];
 
@@ -80,6 +80,7 @@ export function GymsTracker({ scopeId }: { scopeId?: string } = {}) {
   const [dialog, setDialog] = useState<GymDialogMode | null>(null);
   // The last gym removed, while its Undo bar shows.
   const [removed, setRemoved] = useState<{ gym: Gym; accountName: string } | null>(null);
+  const removal = useUndoAfterRemove();
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [groupFilter, setGroupFilter] = useState(NO_GROUP_FILTER);
@@ -163,7 +164,7 @@ export function GymsTracker({ scopeId }: { scopeId?: string } = {}) {
     if (!me) return;
     setProblem(null);
     setRemoved({ gym, accountName: nameOf(gym.accountId) });
-    deleteGym({
+    const deleted = deleteGym({
       variables: { id: gym.id },
       optimisticResponse: {
         deleteGym: {
@@ -172,27 +173,34 @@ export function GymsTracker({ scopeId }: { scopeId?: string } = {}) {
           gyms: me.gyms.filter((g) => g.id !== gym.id),
         },
       },
-    }).catch((err: Error) => {
-      setRemoved(null);
-      setProblem(`Couldn't remove the gym: ${err.message}`);
-    });
+    }).then(
+      () => true,
+      (err: Error) => {
+        setRemoved(null);
+        setProblem(`Couldn't remove the gym: ${err.message}`);
+        return false;
+      },
+    );
+    removal.removing(deleted);
   }
 
   function undo() {
     if (!removed) return;
     const { gym } = removed;
     setRemoved(null);
-    addGym({
-      variables: {
-        accountIds: [gym.accountId],
-        input: {
-          latitude: gym.latitude,
-          longitude: gym.longitude,
-          name: gym.name,
-          addedAt: gym.addedAt,
+    removal.afterRemoved(() =>
+      addGym({
+        variables: {
+          accountIds: [gym.accountId],
+          input: {
+            latitude: gym.latitude,
+            longitude: gym.longitude,
+            name: gym.name,
+            addedAt: gym.addedAt,
+          },
         },
-      },
-    }).catch((err: Error) => setProblem(`Couldn't put the gym back: ${err.message}`));
+      }).catch((err: Error) => setProblem(`Couldn't put the gym back: ${err.message}`)),
+    );
   }
 
   const groupAdd = ({ group }: GroupInfo) => {

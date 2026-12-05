@@ -366,6 +366,10 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 - X (and Delete in Edit) removes the entry at once and shows an Undo bar for 8 seconds. Undo calls
   `addTradeFodder` with the saved Pokémon, quantity and note; the Pokémon keeps its own `id`, so
   notes on it (which deleting doesn't remove) show again.
+- Undo waits for the delete's answer before adding back (`useUndoAfterRemove` in `UndoBar.tsx`,
+  also used by Gyms): otherwise a late delete answer (the list without the item) replaced the
+  list after Undo and the item vanished again. It was a flaky e2e failure; the Outbox and Gyms
+  tests now delay that answer on purpose (`e2e/slow-operation.ts`) so they always cover it.
 - Bulk page, `/outbox/bulk` (and `/outbox/bulk/<id>` from the side nav, `splitScopedPath`): the
   same `Outbox` component with `bulk`, for bulk Pokémon that show nowhere else. They're
   `TradeFodder` entries with `bulk: true` and a key starting `bulk|` (`fodderKey`), so the same

@@ -35,7 +35,7 @@ import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
-import { UndoBar } from "./UndoBar";
+import { UndoBar, useUndoAfterRemove } from "./UndoBar";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 
 /** Dex order, then name, so an account's list reads like the Pokédex. */
@@ -102,6 +102,7 @@ export function Outbox({
   const [dialog, setDialog] = useState<OutboxDialogMode | null>(null);
   // The last Pokémon removed, while its Undo bar shows.
   const [removed, setRemoved] = useState<{ entry: OutboxEntry; accountName: string } | null>(null);
+  const removal = useUndoAfterRemove();
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [groupFilter, setGroupFilter] = useState(NO_GROUP_FILTER);
@@ -202,7 +203,7 @@ export function Outbox({
     const accountName = accounts.find((a) => a.id === entry.accountId)?.name ?? "";
     setProblem(null);
     setRemoved({ entry, accountName });
-    deleteEntry({
+    const deleted = deleteEntry({
       variables: { id: entry.id },
       optimisticResponse: {
         deleteTradeFodder: {
@@ -211,25 +212,32 @@ export function Outbox({
           tradeFodder: me.tradeFodder.filter((e) => e.id !== entry.id),
         },
       },
-    }).catch((err: Error) => {
-      setRemoved(null);
-      setProblem(`Couldn't remove ${ownedName(entry.pokemon, TRADE_FLAGS)}: ${err.message}`);
-    });
+    }).then(
+      () => true,
+      (err: Error) => {
+        setRemoved(null);
+        setProblem(`Couldn't remove ${ownedName(entry.pokemon, TRADE_FLAGS)}: ${err.message}`);
+        return false;
+      },
+    );
+    removal.removing(deleted);
   }
 
   function undo() {
     if (!removed) return;
     const { entry } = removed;
     setRemoved(null);
-    addEntry({
-      variables: {
-        accountId: entry.accountId,
-        pokemon: toInput(entry.pokemon),
-        quantity: entry.quantity,
-        note: entry.note,
-      },
-    }).catch((err: Error) =>
-      setProblem(`Couldn't put back ${ownedName(entry.pokemon, TRADE_FLAGS)}: ${err.message}`),
+    removal.afterRemoved(() =>
+      addEntry({
+        variables: {
+          accountId: entry.accountId,
+          pokemon: toInput(entry.pokemon),
+          quantity: entry.quantity,
+          note: entry.note,
+        },
+      }).catch((err: Error) =>
+        setProblem(`Couldn't put back ${ownedName(entry.pokemon, TRADE_FLAGS)}: ${err.message}`),
+      ),
     );
   }
 

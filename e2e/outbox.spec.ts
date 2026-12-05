@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { slowNextOperation } from "./slow-operation";
 import { openTab } from "./tabs";
 
 // The Outbox (stored as Trade Fodder): a list grouped by account, or account cards; the same on
@@ -133,11 +134,13 @@ test("add, combine, change, filter and delete Outbox Pokémon, and add an Outbox
   await expect(page.getByText("2 matching Pokémon")).toBeVisible();
   await page.getByRole("button", { name: "Clear Search" }).click();
 
-  // X removes a Pokémon; Undo puts it back.
+  // X removes a Pokémon; Undo puts it back, even pressed before the removal's answer comes back.
+  const removalAnswered = await slowNextOperation(page, "DeleteTradeFodder");
   await misty.getByRole("button", { name: "Remove Lucky Eevee from Misty" }).click();
   await expect(misty.getByRole("button", { name: /^Edit Lucky Eevee/ })).toHaveCount(0);
   await expect(page.getByText("Removed Lucky Eevee ×2 from Misty.")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
+  await removalAnswered();
   await expect(misty.getByRole("button", { name: "Edit Lucky Eevee (2)" })).toBeVisible();
   await page.reload();
   await expect(misty.getByRole("button", { name: "Edit Lucky Eevee (2)" })).toBeVisible();

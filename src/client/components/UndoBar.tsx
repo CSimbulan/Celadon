@@ -1,7 +1,29 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { button } from "./ui";
+
+/**
+ * Keeps Undo from racing the removal it undoes. Pressing Undo while the delete is still on its
+ * way to the server used to put the item back before the delete's answer arrived; that answer
+ * (the list without the item) then replaced the list and the item vanished again. Pass the
+ * delete to `removing` (resolving true once deleted, false if it failed); Undo calls
+ * `afterRemoved` to put the item back only once the delete is done, and not at all if it failed
+ * (the item is still there).
+ */
+export function useUndoAfterRemove() {
+  const pending = useRef<Promise<boolean>>(Promise.resolve(true));
+  return {
+    removing(deleted: Promise<boolean>) {
+      pending.current = deleted;
+    },
+    afterRemoved(putBack: () => void) {
+      void pending.current.then((deleted) => {
+        if (deleted) putBack();
+      });
+    },
+  };
+}
 
 /** How long the Undo bar stays after removing something. */
 export const UNDO_MS = 8000;

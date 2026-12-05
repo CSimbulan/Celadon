@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { slowNextOperation } from "./slow-operation";
 
 // The Gyms page: add a gym from a Maps link (short links explained), copy its coordinates, add it
 // to a whole group from Copy From, edit one, and remove one with Undo.
@@ -96,11 +97,13 @@ test("add, copy, add to a group, edit and remove gyms", async ({ page, context }
     "40.7128, -74.006",
   );
 
-  // Remove with Undo.
+  // Remove with Undo, pressed before the removal's answer comes back.
+  const removalAnswered = await slowNextOperation(page, "DeleteGym");
   await mistyGyms.getByRole("button", { name: "Remove CN Tower" }).click();
   await expect(mistyGyms.getByRole("listitem", { name: "CN Tower" })).toBeHidden();
   const undoBar = page.getByRole("status").filter({ hasText: "Removed CN Tower from Misty." });
   await undoBar.getByRole("button", { name: "Undo" }).click();
+  await removalAnswered();
   await expect(mistyGyms.getByRole("listitem", { name: "CN Tower" })).toBeVisible();
   await expect(count).toHaveText("3 gyms");
 
