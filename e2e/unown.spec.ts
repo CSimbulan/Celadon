@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openTab } from "./tabs";
 
 // The Unown tracker: a grid on desktop, one account's letters on phones. Both name each letter's
 // button the same way ("Unown A for Ash"), so this test runs unchanged on both projects.
@@ -89,7 +90,7 @@ test("mark letters per kind, see them in Any, and add an Unown note", async ({
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 
-  await page.getByRole("link", { name: "General" }).click();
+  await openTab(page, "General");
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Unown.*event this weekend/]);
   await feed.getByRole("link", { name: "Unown" }).click();

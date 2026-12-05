@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openTab } from "./tabs";
 
 // The Lucky Chart's Table view: a grid on desktop, one account's list on phones. Both use the same
 // toggle buttons ("Ash and Misty"), so these tests run unchanged on both projects. The Cards view
@@ -73,7 +74,7 @@ test("mark pairs lucky, see them from both sides, and add a Lucky note", async (
   await expect(dialog.getByRole("listitem")).toHaveCount(1);
   await dialog.getByRole("button", { name: "Exit" }).click();
 
-  await page.getByRole("link", { name: "General" }).click();
+  await openTab(page, "General");
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Lucky Chart.*Trade the shiny/]);
   await feed.getByRole("link", { name: "Lucky Chart" }).click();

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openTab } from "./tabs";
 
 // The side nav on dev:memory: groups and accounts beside every signed-in page (a drawer on phones).
 
@@ -117,10 +118,7 @@ test("side nav items filter the page to an account or group, across tabs", async
   await expect(page.getByRole("combobox", { name: "Search" })).toBeVisible();
 
   // The top tabs keep the filter.
-  await page
-    .getByRole("navigation", { name: "Dashboard" })
-    .getByRole("link", { name: "Lucky", exact: true })
-    .click();
+  await openTab(page, "Lucky");
   await expect(page).toHaveURL(new RegExp(`/lucky/${ashId}$`));
 
   // A group: its accounts, with Sort By.

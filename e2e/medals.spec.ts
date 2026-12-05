@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openTab } from "./tabs";
 
 // The Medal tracker: accounts against medals, the same table on desktop and phones. A cell opens
 // the account's progress on that medal; a medal's name opens the medal's editor.
@@ -189,7 +190,7 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 
-  await page.getByRole("link", { name: "General" }).click();
+  await openTab(page, "General");
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Ash.*Medals.*Walk 9 km/]);
   await feed.getByRole("link", { name: "Medals" }).click();

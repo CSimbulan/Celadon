@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openTab } from "./tabs";
 
 // Battle Parties: a heatmap on desktop, one account's list on phones. Both name each party's
 // button the same way ("Fire party for Ash"), so this test runs unchanged on both projects.
@@ -209,7 +210,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 
-  await page.getByRole("link", { name: "General" }).click();
+  await openTab(page, "General");
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Battle Parties.*Water team/]);
   await feed.getByRole("link", { name: "Battle Parties" }).click();

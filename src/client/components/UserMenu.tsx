@@ -9,7 +9,7 @@ import {
   MenuSection,
   MenuSeparator,
 } from "@headlessui/react";
-import { Check, LogOut, Monitor, Moon, Settings, Sun, Tags } from "lucide-react";
+import { Check, ChevronDown, LogOut, Monitor, Moon, Settings, Sun, Tags } from "lucide-react";
 import Link from "next/link";
 import { signOutAction } from "@/app/auth-actions";
 import { useTheme } from "@/client/theme";
@@ -37,11 +37,18 @@ export function UserMenu({ name, email }: { name: string | null; email: string }
     "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm data-focus:bg-highlight";
   return (
     <Menu>
+      {/* One button: the avatar, then (on desktop widths) the name and an arrow. */}
       <MenuButton
         aria-label="Account Menu"
-        className="bg-brand ring-gold focus-visible:outline-brand-text text-on-brand grid size-9 place-items-center rounded-full text-sm font-semibold ring-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="hover:bg-highlight/60 data-focus:bg-highlight/60 data-open:bg-highlight/60 flex items-center gap-2 rounded-full p-0.5 outline-none transition-colors lg:pr-3"
       >
-        {initials(name, email)}
+        <span className="bg-brand ring-gold text-on-brand grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold ring-2">
+          {initials(name, email)}
+        </span>
+        <span className="hidden max-w-48 truncate text-sm font-medium lg:inline">
+          {name ?? email}
+        </span>
+        <ChevronDown size={16} aria-hidden className="text-muted hidden shrink-0 lg:block" />
       </MenuButton>
       <MenuItems
         anchor="bottom end"

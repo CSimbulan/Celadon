@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openTab } from "./tabs";
 
 // The Outbox (stored as Trade Fodder): a list grouped by account, or account cards; the same on
 // desktop and phones.
@@ -163,7 +164,7 @@ test("add, combine, change, filter and delete Outbox Pokémon, and add an Outbox
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 
-  await page.getByRole("link", { name: "General" }).click();
+  await openTab(page, "General");
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Outbox.*lucky Eevees/]);
   await feed.getByRole("link", { name: "Outbox" }).click();
