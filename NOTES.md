@@ -37,6 +37,15 @@ signing in at once on a dev server that is still compiling can take longer than 
 
 ## Theme
 
+- Nine choices on the Settings page (`ThemePicker.tsx`), saved per device: System, Celadon
+  (`light`), Forest (`dark`), Frost, Seafoam, Sky, Midnight, Charcoal, Royal. Each theme's colors
+  are `THEME_PALETTES` in `src/brand.ts` and a `:root[data-theme="<id>"]` block in `globals.css`;
+  `src/brand.test.ts` checks the two match, every text color's contrast, and that the dark variant
+  lists exactly the `scheme: "dark"` themes. To add a theme: its id in `THEMES` / `THEME_LABELS`
+  (`src/lib/theme.ts`), a palette, a CSS block (same values), and its id in `@custom-variant dark`
+  if dark. Save buttons (`bg-celadon-blue`, `text-on-blue`) follow the theme's `--save`; gold and
+  the rank colors are the same in every theme. The ids `light` / `dark` predate the names.
+- The Celadon and Forest themes, described below, were the original light and dark modes.
 - `src/brand.ts` and the tokens in `src/app/globals.css` hold the theme. Light mode: the page is
   celadon green #ACE1AF and everything on it (top bar, tables, cards, dialogs, menus, native
   dropdown lists) is sage green #8CB88E (`bg-surface`); text boxes are white (`bg-field`). Main buttons are
@@ -51,11 +60,14 @@ signing in at once on a dev server that is still compiling can take longer than 
 - Tailwind runs through PostCSS (`postcss.config.mjs`, `@tailwindcss/postcss`), as Next's CSS
   guide sets it up. The `@tailwindcss/turbopack` loader it replaced served every `globals.css`
   change one save late in `next dev`, so CSS edits seemed to need a restart.
-- Light / Dark / System is chosen per device in the account menu (`src/lib/theme.ts`,
-  `src/client/theme.ts`, localStorage `celadon.theme`); **light is the default**, whatever the
-  system setting. An inline script in the root layout sets `data-theme` on `<html>` before the
-  first paint (Next's "preventing flash" guide); `globals.css` keys the dark tokens and Tailwind's
-  `dark:` variant on it, so use `dark:` as usual.
+- The theme is chosen per device on the Settings page (`src/lib/theme.ts`,
+  `src/client/theme.ts`, localStorage `celadon.theme`); **Celadon is the default**, whatever the
+  system setting, and System switches between Celadon and Forest. An inline script in the root
+  layout sets `data-theme` on `<html>` before the first paint (Next's "preventing flash" guide);
+  `globals.css` keys the tokens and Tailwind's `dark:` variant (every dark theme) on it, so use
+  `dark:` as usual.
+- The browser's address-bar color (`viewport.themeColor` in `layout.tsx`) follows only the
+  system's light / dark setting, not the chosen theme.
 - `next.config.ts` has `cacheComponents` off on purpose (matches Maple Flow).
 
 ## Sign-in (`src/server/auth/`, `src/app/auth-actions.ts`)

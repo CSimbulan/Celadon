@@ -51,10 +51,11 @@ sorting / groups, battle parties, and Pokémon data. Read the section before cha
 
 - `src/server/` is server-only; `src/server/graphql/` (coming) stays framework-free (no `next/*`).
 - `src/lib/` is shared by client and server (constants such as `teams.ts`, pure helpers).
-- `src/brand.ts` and the tokens in `src/app/globals.css` hold the theme (light is the default;
-  use `dark:` as usual). Contrast is tested in `src/brand.test.ts`; keep the two files in step.
-  Use the theme text colors (`brand-text`, `muted`, `danger-text`…), never Tailwind's
-  `text-red-700` and the like.
+- `src/brand.ts` and the tokens in `src/app/globals.css` hold the nine themes (Celadon is the
+  default; picked on Settings; `dark:` covers every dark theme). `src/brand.test.ts` tests
+  contrast and that the two files match. Use the theme colors (`brand-text`, `muted`,
+  `danger-text`, `bg-surface`…), never Tailwind's `text-red-700`, `bg-white` and the like, so
+  every theme follows.
 
 ## Rules
 

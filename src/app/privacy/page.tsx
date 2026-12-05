@@ -47,8 +47,8 @@ export default function PrivacyPage() {
       <p>
         <strong>Feedback you send.</strong> When you use Send Feedback, what you write is emailed to
         us with your name, email address and account ID, the page you came from, and technical
-        details: your browser and device, window size, light or dark mode, and which version of
-        Celadon you were using. It&apos;s kept in our inbox, not in Celadon&apos;s database.
+        details: your browser and device, window size, color theme, and which version of Celadon you
+        were using. It&apos;s kept in our inbox, not in Celadon&apos;s database.
       </p>
       <p>
         <strong>Security records.</strong> To keep accounts safe we briefly keep:
@@ -82,7 +82,7 @@ export default function PrivacyPage() {
         third-party tracking cookies.
       </p>
       <p>
-        Your browser also remembers two display choices on each device: light or dark mode, and how
+        Your browser also remembers two display choices on each device: your color theme, and how
         the accounts table is sorted. They stay in your browser&apos;s storage and are never sent to
         us.
       </p>

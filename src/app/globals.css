@@ -1,9 +1,19 @@
 @import "tailwindcss";
 
-/* Tailwind's dark: follows the theme chosen in the account menu (src/lib/theme.ts), not only the
-   system setting. Light is the default. */
+/* Tailwind's dark: follows the theme chosen on the Settings page (src/lib/theme.ts): the dark
+   themes (scheme "dark" in src/brand.ts), or System while the system is dark. Celadon is the
+   default. src/brand.test.ts checks this list. */
 @custom-variant dark {
-  &:where([data-theme="dark"], [data-theme="dark"] *) {
+  &:where(
+    [data-theme="dark"],
+    [data-theme="dark"] *,
+    [data-theme="midnight"],
+    [data-theme="midnight"] *,
+    [data-theme="charcoal"],
+    [data-theme="charcoal"] *,
+    [data-theme="royal"],
+    [data-theme="royal"] *
+  ) {
     @slot;
   }
   @media (prefers-color-scheme: dark) {
@@ -13,14 +23,10 @@
   }
 }
 
-/* Theme tokens: keep in step with src/brand.ts (contrast is tested in src/brand.test.ts). */
+/* Colors that are the same in every theme. The rest are per theme, below. */
 @theme {
   /* The celadon green itself, as a fill (badges). */
   --color-brand-tint: #ace1af;
-  /* Celadon blue (#A3D5E4): dialog save buttons; dark on-blue text on it, never white. */
-  --color-celadon-blue: #a3d5e4;
-  --color-celadon-blue-hover: #8ccbdf;
-  --color-on-blue: #0f2a36;
   /* Gold: accents only (active tab, lucky friends); dark text on it, never white. */
   --color-gold: #d4af37;
   --color-on-gold: #2a1f00;
@@ -34,40 +40,41 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-:root {
-  /* Light mode (the default). The page is celadon green; everything on it (top bar, tables,
-     cards, dialogs, menus, dropdowns) is a deeper sage green; text boxes are white. */
+/* Theme tokens: one block per theme, exactly as in THEME_PALETTES in src/brand.ts (a unit test
+   compares them). --save is the dialog save buttons' fill (bg-celadon-blue). */
+
+/* Celadon (the default): a celadon page; everything on it (top bar, tables, cards, dialogs, menus,
+   dropdowns) a deeper sage green; white text boxes. */
+:root,
+:root[data-theme="light"] {
   --background: #ace1af;
   --foreground: #13201c;
   --surface: #8cb88e;
   --field: #ffffff;
   --muted: #2c3d36;
   --border: #5d8a60;
-  /* Main buttons: deep celadon green, so they stand out from the page. */
   --brand: #2c6e5a;
   --brand-hover: #245c4b;
   --on-brand: #ffffff;
-  /* Colored text and focus outlines, each ≥4.5:1 on both the page and the surface. */
   --brand-text: #123d30;
   --blue-text: #0f3b50;
   --gold-text: #463504;
   --danger-text: #701a1a;
-  /* The highlighted item in menus and open dropdown lists. */
   --highlight: #a3d5e4;
+  --save: #a3d5e4;
+  --save-hover: #8ccbdf;
+  --on-save: #0f2a36;
   color-scheme: light;
 }
 
-/* Dark mode: chosen in the account menu (data-theme="dark"), or "System" while the system is dark.
-   Keep the two blocks the same. */
+/* Forest: a dark celadon page; the surfaces a step darker. */
 :root[data-theme="dark"] {
-  /* A dark celadon page; the top bar, tables, cards and dialogs a step darker. */
   --background: #173229;
   --foreground: #e5efeb;
   --surface: #10211c;
   --field: #10211c;
   --muted: #a8bcb4;
   --border: #2a4a40;
-  /* On dark pages the pale celadon green itself makes the main buttons. */
   --brand: #ace1af;
   --brand-hover: #94d398;
   --on-brand: #14301f;
@@ -76,19 +83,153 @@
   --gold-text: #e3c46a;
   --danger-text: #fca5a5;
   --highlight: rgb(163 213 228 / 0.2);
+  --save: #a3d5e4;
+  --save-hover: #8ccbdf;
+  --on-save: #0f2a36;
   color-scheme: dark;
 }
 
+/* Frost: a white page with celadon surfaces. */
+:root[data-theme="frost"] {
+  --background: #ffffff;
+  --foreground: #13201c;
+  --surface: #ace1af;
+  --field: #ffffff;
+  --muted: #2c3d36;
+  --border: #7cb57f;
+  --brand: #2c6e5a;
+  --brand-hover: #245c4b;
+  --on-brand: #ffffff;
+  --brand-text: #123d30;
+  --blue-text: #0f3b50;
+  --gold-text: #463504;
+  --danger-text: #701a1a;
+  --highlight: #a3d5e4;
+  --save: #a3d5e4;
+  --save-hover: #8ccbdf;
+  --on-save: #0f2a36;
+  color-scheme: light;
+}
+
+/* Seafoam: a light blue page with celadon surfaces. */
+:root[data-theme="seafoam"] {
+  --background: #cde8f0;
+  --foreground: #13201c;
+  --surface: #ace1af;
+  --field: #ffffff;
+  --muted: #2c3d36;
+  --border: #7cb57f;
+  --brand: #2c6e5a;
+  --brand-hover: #245c4b;
+  --on-brand: #ffffff;
+  --brand-text: #123d30;
+  --blue-text: #0f3b50;
+  --gold-text: #463504;
+  --danger-text: #701a1a;
+  --highlight: #cde8f0;
+  --save: #7cc0d8;
+  --save-hover: #66b4cf;
+  --on-save: #0f2a36;
+  color-scheme: light;
+}
+
+/* Sky: a white page with light blue surfaces and deep blue buttons. */
+:root[data-theme="sky"] {
+  --background: #ffffff;
+  --foreground: #10202b;
+  --surface: #cfe8f3;
+  --field: #ffffff;
+  --muted: #34495a;
+  --border: #9cc4d6;
+  --brand: #1f5f86;
+  --brand-hover: #194f70;
+  --on-brand: #ffffff;
+  --brand-text: #164a6b;
+  --blue-text: #0f3b50;
+  --gold-text: #463504;
+  --danger-text: #701a1a;
+  --highlight: #ffffff;
+  --save: #7cc0d8;
+  --save-hover: #66b4cf;
+  --on-save: #0f2a36;
+  color-scheme: light;
+}
+
+/* Midnight: dark blue. */
+:root[data-theme="midnight"] {
+  --background: #0f1e33;
+  --foreground: #e3ecf7;
+  --surface: #0a1628;
+  --field: #0a1628;
+  --muted: #a3b4c9;
+  --border: #22385a;
+  --brand: #8ec5ff;
+  --brand-hover: #74b6ff;
+  --on-brand: #0a1d33;
+  --brand-text: #8ec5ff;
+  --blue-text: #a3d5e4;
+  --gold-text: #e3c46a;
+  --danger-text: #fca5a5;
+  --highlight: rgb(142 197 255 / 0.18);
+  --save: #a3d5e4;
+  --save-hover: #8ccbdf;
+  --on-save: #0f2a36;
+  color-scheme: dark;
+}
+
+/* Charcoal: a gray page with near-black surfaces. */
+:root[data-theme="charcoal"] {
+  --background: #262626;
+  --foreground: #ededed;
+  --surface: #121212;
+  --field: #121212;
+  --muted: #a3a3a3;
+  --border: #3a3a3a;
+  --brand: #e5e5e5;
+  --brand-hover: #d4d4d4;
+  --on-brand: #171717;
+  --brand-text: #e5e5e5;
+  --blue-text: #a3d5e4;
+  --gold-text: #e3c46a;
+  --danger-text: #fca5a5;
+  --highlight: rgb(255 255 255 / 0.1);
+  --save: #9db4c0;
+  --save-hover: #8aa5b3;
+  --on-save: #111a1f;
+  color-scheme: dark;
+}
+
+/* Royal: navy with gold main buttons. */
+:root[data-theme="royal"] {
+  --background: #12224a;
+  --foreground: #eef2fb;
+  --surface: #0c1836;
+  --field: #0c1836;
+  --muted: #aab6d3;
+  --border: #2a3d6e;
+  --brand: #d4af37;
+  --brand-hover: #c39f2c;
+  --on-brand: #1d1600;
+  --brand-text: #e3c46a;
+  --blue-text: #a8c8f5;
+  --gold-text: #e3c46a;
+  --danger-text: #fca5a5;
+  --highlight: rgb(212 175 55 / 0.2);
+  --save: #a8c8f5;
+  --save-hover: #8fb7ef;
+  --on-save: #0c1836;
+  color-scheme: dark;
+}
+
+/* System while the system is dark: the same as Forest. */
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
-    /* A dark celadon page; the top bar, tables, cards and dialogs a step darker. */
     --background: #173229;
     --foreground: #e5efeb;
     --surface: #10211c;
     --field: #10211c;
     --muted: #a8bcb4;
     --border: #2a4a40;
-    /* On dark pages the pale celadon green itself makes the main buttons. */
     --brand: #ace1af;
     --brand-hover: #94d398;
     --on-brand: #14301f;
@@ -97,6 +238,9 @@
     --gold-text: #e3c46a;
     --danger-text: #fca5a5;
     --highlight: rgb(163 213 228 / 0.2);
+    --save: #a3d5e4;
+    --save-hover: #8ccbdf;
+    --on-save: #0f2a36;
     color-scheme: dark;
   }
 }
@@ -116,6 +260,9 @@
   --color-gold-text: var(--gold-text);
   --color-danger-text: var(--danger-text);
   --color-highlight: var(--highlight);
+  --color-celadon-blue: var(--save);
+  --color-celadon-blue-hover: var(--save-hover);
+  --color-on-blue: var(--on-save);
 }
 
 :root {

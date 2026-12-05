@@ -34,7 +34,7 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   "outbox-bulk": ["/outbox", "/outbox/bulk"],
   pokemon: ["/dev/pokemon"],
   "side-nav": ["/outbox", "/outbox/000000000000000000000000", "/lucky/000000000000000000000000"],
-  theme: [],
+  theme: ["/settings"],
   transfer: [],
   unown: ["/unown"],
   wishlist: ["/wishlist"],

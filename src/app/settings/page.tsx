@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppShell, PageTitle } from "@/client/components/AppShell";
 import { NameForm, SavePasswordForm } from "@/client/components/AuthForms";
+import { ThemePicker } from "@/client/components/ThemePicker";
 import { Alert } from "@/client/components/ui";
 import { requireUser } from "@/server/auth/session";
 import { connectDb } from "@/server/db/connect";
@@ -20,7 +21,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** /settings: your name, how you sign in, and your password. */
+/** /settings: your name, the theme (this device), how you sign in, and your password. */
 export default async function SettingsPage({
   searchParams,
 }: {
@@ -47,6 +48,10 @@ export default async function SettingsPage({
             {verified ? "" : " (not confirmed yet)"}
           </p>
           <NameForm name={user.name ?? ""} />
+        </Section>
+
+        <Section title="Theme">
+          <ThemePicker />
         </Section>
 
         <Section title="Sign-In Methods">

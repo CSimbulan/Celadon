@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_THEME, parseTheme, THEME_SCRIPT, THEME_STORAGE_KEY } from "./theme";
+import {
+  DEFAULT_THEME,
+  parseTheme,
+  THEME_LABELS,
+  THEME_SCRIPT,
+  THEME_STORAGE_KEY,
+  THEMES,
+} from "./theme";
 
 describe("theme", () => {
   it("defaults to light", () => {
@@ -9,8 +16,21 @@ describe("theme", () => {
   });
 
   it("keeps a saved theme", () => {
-    expect(parseTheme("dark")).toBe("dark");
-    expect(parseTheme("system")).toBe("system");
+    for (const theme of THEMES) expect(parseTheme(theme)).toBe(theme);
+  });
+
+  it("names every theme", () => {
+    expect(THEMES.map((theme) => THEME_LABELS[theme])).toEqual([
+      "System",
+      "Celadon",
+      "Forest",
+      "Frost",
+      "Seafoam",
+      "Sky",
+      "Midnight",
+      "Charcoal",
+      "Royal",
+    ]);
   });
 
   describe("inline script", () => {
@@ -37,6 +57,7 @@ describe("theme", () => {
     it("applies a saved theme", () => {
       expect(run("dark")).toBe("dark");
       expect(run("system")).toBe("system");
+      expect(run("royal")).toBe("royal");
     });
 
     it("leaves the light default for anything else, or when storage is blocked", () => {

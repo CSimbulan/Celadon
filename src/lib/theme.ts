@@ -1,17 +1,38 @@
-// Light / dark / system theme, chosen per device in the account menu and kept in localStorage.
-// The root layout's inline script applies it (as data-theme on <html>) before the first paint.
+// The color theme, chosen per device on the Settings page and kept in localStorage. The root
+// layout's inline script applies it (as data-theme on <html>) before the first paint. Colors live
+// in src/brand.ts and src/app/globals.css.
 
-export const THEMES = ["light", "dark", "system"] as const;
+/** In the order the Settings page shows them. "light" and "dark" are Celadon and Forest (their
+ * ids predate the other themes, and devices have them saved). */
+export const THEMES = [
+  "system",
+  "light",
+  "dark",
+  "frost",
+  "seafoam",
+  "sky",
+  "midnight",
+  "charcoal",
+  "royal",
+] as const;
 export type Theme = (typeof THEMES)[number];
+/** Every theme but System, which borrows Celadon's or Forest's colors. */
+export type PaletteTheme = Exclude<Theme, "system">;
 
-/** New visitors get light mode, whatever their system setting. */
+/** New visitors get Celadon, whatever their system setting. */
 export const DEFAULT_THEME: Theme = "light";
 export const THEME_STORAGE_KEY = "celadon.theme";
 
 export const THEME_LABELS: Record<Theme, string> = {
-  light: "Light",
-  dark: "Dark",
   system: "System",
+  light: "Celadon",
+  dark: "Forest",
+  frost: "Frost",
+  seafoam: "Seafoam",
+  sky: "Sky",
+  midnight: "Midnight",
+  charcoal: "Charcoal",
+  royal: "Royal",
 };
 
 /** A saved theme, or the default for anything missing or unknown. */

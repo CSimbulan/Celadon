@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BRAND, SURFACES } from "./brand";
+import { BRAND, THEME_PALETTES, themeVariables } from "./brand";
 import { contrastRatio } from "./lib/contrast";
+import { THEMES } from "./lib/theme";
+
+const PALETTES = Object.entries(THEME_PALETTES);
 
 describe("brand colors", () => {
   it.each([
@@ -14,15 +19,65 @@ describe("brand colors", () => {
   });
 
   it("brand text in emails is readable on the light surface", () => {
-    expect(contrastRatio(BRAND.primaryText, SURFACES.light.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(BRAND.primaryText, THEME_PALETTES.light.surface)).toBeGreaterThanOrEqual(
+      4.5,
+    );
   });
 
-  it.each(Object.entries(SURFACES))("text is readable in %s mode", (_scheme, s) => {
-    for (const text of [s.foreground, s.muted, s.brandText, s.blueText, s.goldText, s.dangerText]) {
-      for (const behind of [s.background, s.surface, s.field])
+  it("has colors for every theme but System", () => {
+    expect(Object.keys(THEME_PALETTES).sort()).toEqual(THEMES.filter((t) => t !== "system").sort());
+  });
+
+  it.each(PALETTES)("text is readable in the %s theme", (_theme, p) => {
+    for (const text of [p.foreground, p.muted, p.brandText, p.blueText, p.goldText, p.dangerText]) {
+      for (const behind of [p.background, p.surface, p.field])
         expect(contrastRatio(text, behind)).toBeGreaterThanOrEqual(4.5);
     }
-    expect(contrastRatio(s.button.fill, s.button.text)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(s.button.hover, s.button.text)).toBeGreaterThanOrEqual(4.5);
+    for (const button of [p.button, p.save]) {
+      expect(contrastRatio(button.fill, button.text)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(button.hover, button.text)).toBeGreaterThanOrEqual(4.5);
+    }
+    // A solid highlight (light themes) sits behind menu text; dark themes use a faint wash.
+    if (p.highlight.startsWith("#"))
+      expect(contrastRatio(p.highlight, p.foreground)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("globals.css", () => {
+  // Comments dropped, so their commas and braces don't count as selectors.
+  const css = readFileSync(join(__dirname, "app", "globals.css"), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+
+  /** The declarations of the block whose selector list includes `selector`. */
+  function block(selector: string): Record<string, string> {
+    const blocks = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const found = blocks.find(([, selectors]) =>
+      selectors!.split(",").some((s) => s.trim() === selector),
+    );
+    if (!found) throw new Error(`No block for ${selector}`);
+    return Object.fromEntries(
+      [...found[2]!.matchAll(/([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]),
+    );
+  }
+
+  it.each(PALETTES)("has the %s theme's colors", (theme, p) => {
+    expect(block(`:root[data-theme="${theme}"]`)).toEqual(themeVariables(p));
+  });
+
+  it("uses Celadon by default and Forest for System on a dark device", () => {
+    expect(block(":root")).toEqual(themeVariables(THEME_PALETTES.light));
+    const system = /@media \(prefers-color-scheme: dark\) \{\s*:root\[data-theme="system"\]/;
+    expect(css).toMatch(system);
+    expect(block(`:root[data-theme="system"]`)).toEqual(themeVariables(THEME_PALETTES.dark));
+  });
+
+  it("turns on dark: classes for exactly the dark themes", () => {
+    const variant = /@custom-variant dark \{\s*&:where\(([^)]*)\)/.exec(css)![1]!;
+    const listed = [...variant.matchAll(/\[data-theme="(\w+)"\],?\s*(?!\*)/g)].map((m) => m[1]);
+    const dark = PALETTES.filter(([, p]) => p.scheme === "dark").map(([theme]) => theme);
+    expect([...new Set(listed)].sort()).toEqual(dark.sort());
+    for (const theme of dark) expect(variant).toContain(`[data-theme="${theme}"] *`);
   });
 });
