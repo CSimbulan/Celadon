@@ -224,7 +224,7 @@ export const editPartyHelp: HelpTopic = {
       <p>
         One account&apos;s party for one type: up to 6 Pokémon, their tags and details, and the
         party&apos;s rank. The party saves when you press <Ui>Save</Ui>; <Ui>Cancel</Ui>, Escape or
-        clicking outside leaves it as it was.
+        clicking outside leaves it as it was, after asking if you&apos;ve changed something.
       </p>
 
       <HelpSection title="Rating">

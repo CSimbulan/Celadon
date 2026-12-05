@@ -17,8 +17,15 @@ import { FlagToggles, ownedName, type OwnedPokemonView } from "./OwnedPokemon";
 import { PokemonAvatar } from "./PokemonBadges";
 import { PokemonPicker, type PickedPokemon } from "./PokemonPicker";
 import { Alert, button } from "./ui";
+import { slotsFor, type WishAccount } from "./WishBoxes";
 
 export type WishlistColumn = { id: string; count: number; pokemon: OwnedPokemonView };
+
+/** "Ash", "Ash and Misty", "Ash, Misty and Brock", "Ash, Misty, Brock and 2 more". */
+function listNames(names: string[]) {
+  const shown = names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} more`] : names;
+  return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+}
 
 export const columnName = (c: WishlistColumn) => ownedName(c.pokemon, WISHLIST_FLAGS);
 
@@ -28,14 +35,17 @@ const iconButton =
 /**
  * Edit Columns: each column's box count, its place (Move Left / Move Right) and Delete (asks
  * first: it clears every account's boxes for it), and Add Column. Saves as you go, so only Exit.
+ * Lowering a count asks first when an account has the last box marked (`accounts`).
  */
 export function WishlistColumnsDialog({
   open,
   columns,
+  accounts,
   onClose,
 }: {
   open: boolean;
   columns: WishlistColumn[];
+  accounts: readonly WishAccount[];
   onClose: () => void;
 }) {
   const [update] = useMutation(UpdateWishlistColumnMutation);
@@ -43,6 +53,10 @@ export function WishlistColumnsDialog({
   const [remove, removing] = useMutation(DeleteWishlistColumnMutation);
   const [problem, setProblem] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<WishlistColumn | null>(null);
+  // Lowering a count that would delete marks: the column and the accounts that lose one.
+  const [lowering, setLowering] = useState<{ column: WishlistColumn; names: string[] } | null>(
+    null,
+  );
 
   const fail = (what: string) => (err: Error) => setProblem(`Couldn't ${what}: ${err.message}`);
 
@@ -51,6 +65,14 @@ export function WishlistColumnsDialog({
     update({ variables: { id: column.id, count } }).catch(
       fail(`change ${columnName(column)}'s count`),
     );
+  }
+
+  /** −: at once, unless an account has the last box marked (Has, Replace or Not Needed). */
+  function lower(column: WishlistColumn) {
+    const last = column.count - 1;
+    const names = accounts.filter((a) => slotsFor(a, column)[last] !== "NEED").map((a) => a.name);
+    if (names.length === 0) setCount(column, last);
+    else setLowering({ column, names });
   }
 
   function shift(index: number, by: -1 | 1) {
@@ -82,7 +104,7 @@ export function WishlistColumnsDialog({
   return (
     <>
       <Dialog
-        open={open && !deleting}
+        open={open && !deleting && !lowering}
         onClose={onClose}
         title="Edit Columns"
         help={wishlistColumnsHelp}
@@ -131,7 +153,7 @@ export function WishlistColumnsDialog({
                         aria-label={`Fewer ${name}`}
                         title="Fewer"
                         disabled={column.count <= 1}
-                        onClick={() => setCount(column, column.count - 1)}
+                        onClick={() => lower(column)}
                       >
                         <Minus size={14} aria-hidden />
                       </button>
@@ -189,6 +211,25 @@ export function WishlistColumnsDialog({
           {columns.length < COLUMN_LIMIT && <AddColumn columns={columns} />}
         </div>
       </Dialog>
+      <ConfirmDelete
+        open={open && !!lowering}
+        title={
+          lowering ? `Delete ${columnName(lowering.column)} Box ${lowering.column.count}?` : ""
+        }
+        onCancel={() => setLowering(null)}
+        onDelete={() => {
+          if (lowering) setCount(lowering.column, lowering.column.count - 1);
+          setLowering(null);
+        }}
+      >
+        {lowering && (
+          <>
+            {listNames(lowering.names)} {lowering.names.length === 1 ? "has" : "have"} box{" "}
+            {lowering.column.count} marked. Lowering the count to {lowering.column.count - 1}{" "}
+            deletes {lowering.names.length === 1 ? "that mark" : "those marks"}.
+          </>
+        )}
+      </ConfirmDelete>
       <ConfirmDelete
         open={!!deleting}
         title={deleting ? `Delete ${columnName(deleting)}?` : ""}

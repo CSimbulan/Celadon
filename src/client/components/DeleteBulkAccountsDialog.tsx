@@ -125,7 +125,7 @@ export function DeleteBulkAccountsDialog({
         <p className="text-muted text-sm">
           {count === 1 ? `${selected[0]!.name} and everything` : "These accounts and everything"}{" "}
           tracked for {count === 1 ? "it" : "them"} (notes, lucky friends, battle parties, Outbox,
-          Wishlist, Unown and medals) will be deleted. This can&apos;t be undone.
+          Wishlist, Unown, medals and gyms) will be deleted. This can&apos;t be undone.
         </p>
       ) : (
         <div className="flex flex-col gap-3">

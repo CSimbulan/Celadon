@@ -82,9 +82,10 @@ export default function PrivacyPage() {
         third-party tracking cookies.
       </p>
       <p>
-        Your browser also remembers two display choices on each device: your color theme, and how
-        the accounts table is sorted. They stay in your browser&apos;s storage and are never sent to
-        us.
+        Your browser also remembers display choices on each device: your color theme, how each page
+        is sorted and viewed (for example List or Cards), whether bulk accounts are shown, and what
+        the side menu has open or hidden. They stay in your browser&apos;s storage and are never
+        sent to us.
       </p>
 
       <LegalHeading>How we use it</LegalHeading>

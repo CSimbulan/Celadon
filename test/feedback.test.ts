@@ -88,6 +88,8 @@ describe("feedback schema", () => {
   });
 
   it("finds the area for a page", () => {
+    expect(areaForPath("/home")).toBe("Home");
+    expect(areaForPath("/home/abc")).toBe("Home");
     expect(areaForPath("/lucky")).toBe("Lucky Chart");
     expect(areaForPath("/lucky/abc?x=1")).toBe("Lucky Chart");
     expect(areaForPath("/outbox/bulk")).toBe("Outbox");

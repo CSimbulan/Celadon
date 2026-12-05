@@ -60,7 +60,14 @@ import {
 } from "../../lib/medals";
 import { sortLetters, unownLetterSchema, UNOWN_VARIANTS } from "../../lib/unown";
 import { gymInputSchema, gymKey, GYMS_MAX } from "../../lib/gyms";
-import { isTradeFlag, QUANTITY_MAX, quantitySchema, tradeNoteSchema } from "../../lib/trade";
+import {
+  isTradeFlag,
+  joinTradeNotes,
+  QUANTITY_MAX,
+  quantitySchema,
+  TRADE_NOTE_MAX,
+  tradeNoteSchema,
+} from "../../lib/trade";
 import {
   COLUMN_LIMIT,
   columnCountSchema,
@@ -1819,7 +1826,7 @@ function buildSchema() {
         type: UserRef,
         description:
           "Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to " +
-          "that entry's quantity (its note is kept). `bulk` adds it to the Bulk page instead, " +
+          "that entry's quantity (and adds its note on a new line). `bulk` adds it to the Bulk page instead, " +
           "kept apart from the regular entries. Returns the owner.",
         args: {
           accountId: t.arg.id({ required: true }),
@@ -1845,7 +1852,35 @@ function buildSchema() {
                   $set: {
                     ownerId: { $ifNull: ["$ownerId", account.ownerId] },
                     pokemon: { $ifNull: ["$pokemon", { $literal: pokemon }] },
-                    note: { $ifNull: ["$note", note] },
+                    // joinTradeNotes in the database: one note, or both on separate lines.
+                    note: {
+                      $let: {
+                        vars: { kept: { $ifNull: ["$note", ""] } },
+                        in: {
+                          $switch: {
+                            branches: [
+                              { case: { $eq: ["$$kept", ""] }, then: { $literal: note } },
+                              {
+                                case: { $in: [{ $literal: note }, ["", "$$kept"]] },
+                                then: "$$kept",
+                              },
+                            ],
+                            default: {
+                              $trim: {
+                                input: {
+                                  $substrCP: [
+                                    { $concat: ["$$kept", "\n", { $literal: note }] },
+                                    0,
+                                    TRADE_NOTE_MAX,
+                                  ],
+                                },
+                                chars: " \n",
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
                     bulk: { $literal: bulk },
                     quantity: {
                       $min: [{ $add: [{ $ifNull: ["$quantity", 0] }, quantity] }, QUANTITY_MAX],
@@ -1903,7 +1938,7 @@ function buildSchema() {
               other.quantity + ($set.quantity ?? entry.quantity),
               QUANTITY_MAX,
             );
-            const note = other.note || ($set.note ?? entry.note);
+            const note = joinTradeNotes(other.note ?? "", $set.note ?? entry.note ?? "");
             await TradeFodderModel.updateOne({ _id: other._id }, { $set: { quantity, note } });
             await TradeFodderModel.deleteOne({ _id: entry._id });
           } else {

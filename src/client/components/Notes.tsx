@@ -8,8 +8,8 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useId,
+  useLayoutEffect,
   useState,
   type FormEvent,
   type ReactNode,
@@ -61,7 +61,8 @@ const UnsavedNotesContext = createContext<UnsavedRegistry | null>(null);
 export function useReportUnsaved(unsaved: boolean) {
   const registry = useContext(UnsavedNotesContext);
   const id = useId();
-  useEffect(() => {
+  // A layout effect, so a change made with flushSync is reported before the next line runs.
+  useLayoutEffect(() => {
     if (!registry) return;
     registry.report(id, unsaved);
     return () => registry.forget(id);
@@ -70,10 +71,14 @@ export function useReportUnsaved(unsaved: boolean) {
 
 /**
  * Keeps a dialog from throwing away a note that isn't saved yet (a new note typed but not added,
- * or an open edit with changes). Wrap the dialog's content in `guard`, close through
- * `requestClose`, and put `confirm` inside the dialog: it asks "Discard Changes?" first.
+ * or an open edit with changes), or anything else that reports itself with `useReportUnsaved`.
+ * Wrap the dialog's content in `guard`, close through `requestClose`, and put `confirm` inside the
+ * dialog: it asks "Discard Changes?" first, saying `message`.
  */
-export function useUnsavedNotesGuard(onClose: () => void) {
+export function useUnsavedNotesGuard(
+  onClose: () => void,
+  message = "A note you were writing hasn't been saved. It will be lost if you leave.",
+) {
   const [registry] = useState(newUnsavedRegistry);
   const [confirming, setConfirming] = useState(false);
   const requestClose = useCallback(() => {
@@ -106,9 +111,7 @@ export function useUnsavedNotesGuard(onClose: () => void) {
         </>
       }
     >
-      <p className="text-muted text-sm">
-        A note you were writing hasn&apos;t been saved. It will be lost if you leave.
-      </p>
+      <p className="text-muted text-sm">{message}</p>
     </Dialog>
   );
   return { guard, requestClose, confirm };

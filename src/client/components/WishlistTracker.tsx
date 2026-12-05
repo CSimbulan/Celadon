@@ -368,7 +368,12 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
         </>
       ) : null}
 
-      <WishlistColumnsDialog open={editing} columns={columns} onClose={() => setEditing(false)} />
+      <WishlistColumnsDialog
+        open={editing}
+        columns={columns}
+        accounts={me?.accounts ?? NONE}
+        onClose={() => setEditing(false)}
+      />
       <NotesDialog account={notesAccount} tab="WISHLIST" onClose={() => setNotesFor(null)} />
     </div>
   );

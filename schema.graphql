@@ -332,7 +332,7 @@ type Mutation {
   addGym(accountIds: [ID!]!, input: GymInput!): User!
 
   """
-  Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to that entry's quantity (its note is kept). `bulk` adds it to the Bulk page instead, kept apart from the regular entries. Returns the owner.
+  Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to that entry's quantity (and adds its note on a new line). `bulk` adds it to the Bulk page instead, kept apart from the regular entries. Returns the owner.
   """
   addTradeFodder(accountId: ID!, bulk: Boolean = false, note: String, pokemon: OwnedPokemonInput!, quantity: Int = 1): User!
 

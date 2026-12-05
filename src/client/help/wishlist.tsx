@@ -96,7 +96,7 @@ export const wishlistColumnsHelp: HelpTopic = {
           <li>
             <InlineIcon icon={Minus} />
             <InlineIcon icon={Plus} /> set how many boxes each account gets, from 1 to 10. Lowering
-            it clears every account&apos;s boxes past the new number.
+            it deletes the last box; if any account has it marked, you&apos;re asked first.
           </li>
           <li>
             <InlineIcon icon={ChevronLeft} />

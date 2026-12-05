@@ -17,8 +17,10 @@ const FEATURES = [
   { title: "Lucky Chart", text: "Which of your accounts are lucky friends with each other." },
   { title: "Battle Parties", text: "A party per type, so you know which account needs work." },
   { title: "Outbox", text: "The Pokémon each alt account will send to your main." },
+  { title: "Wishlist", text: "The Pokémon every account should have, and who still needs them." },
   { title: "Unown Tracker", text: "Which Unown letters each account still needs." },
   { title: "Medals", text: "Medal tiers and progress for every account." },
+  { title: "Gyms", text: "Which gyms each account holds, and for how long." },
 ];
 
 export default async function Home() {
@@ -35,8 +37,8 @@ export default async function Home() {
           All your Pokémon GO accounts in one dashboard
         </h1>
         <p className="text-muted max-w-xl text-lg">
-          Track teams, levels, friend codes, lucky friends, battle parties, trades, Unown and medals
-          across every account you play, with notes that keep your priorities in view.
+          Track teams, levels, friend codes, lucky friends, battle parties, trades, wishlists, Unown,
+          medals and gyms across every account you play, with notes that keep your priorities in view.
         </p>
         <div className="flex flex-wrap gap-3">
           <Link href="/signup" className={button.brand}>

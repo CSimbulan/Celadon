@@ -159,8 +159,9 @@ export function outboxPokemonHelp(bulk: boolean): HelpTopic {
         <HelpSection title="Same Pokémon Twice">
           <p>
             If the account already has this Pokémon with the same tags and details, the dialog says
-            so. Adding adds to that count and keeps the note it already has. Editing a Pokémon to
-            match another combines the two.
+            so. Adding adds to that count; if both have a note, yours goes under the one it has, on
+            a new line (cut to 500 characters). Editing a Pokémon to match another combines the two
+            the same way.
           </p>
         </HelpSection>
       </>

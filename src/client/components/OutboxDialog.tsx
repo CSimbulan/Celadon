@@ -364,8 +364,19 @@ function TradeForm({
           {accountName} already has {match.quantity}{" "}
           {ownedName({ ...chosen, pokemon: match.pokemon.pokemon }, TRADE_FLAGS)}.{" "}
           {editing ? "Saving combines the two." : "Adding adds to those."}
+          {noteJoin(match.note, note)}
         </p>
       )}
     </form>
   );
+}
+
+/** What happens to the notes when an entry is added to (or combined with) one that has a note. */
+function noteJoin(kept: string, added: string) {
+  const [a, b] = [kept.trim(), added.trim()];
+  if (!a || !b || a === b) return null;
+  const cut = `${a}\n${b}`.length > TRADE_NOTE_MAX;
+  return cut
+    ? ` Your note goes under its note, cut to ${TRADE_NOTE_MAX} characters.`
+    : " Your note goes under its note.";
 }

@@ -3,6 +3,7 @@
 import { useMutation } from "@apollo/client/react";
 import { ArrowDown, ArrowUp, ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import type { NoteFieldsFragment } from "@/gql/graphql";
 import {
   BATTLE_RATINGS,
@@ -16,7 +17,7 @@ import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
 import { SetBattlePartyMutation } from "../operations";
 import { editPartyHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
-import { AddNoteForm, NoteItem, useUnsavedNotesGuard } from "./Notes";
+import { AddNoteForm, NoteItem, useReportUnsaved, useUnsavedNotesGuard } from "./Notes";
 import {
   baseName,
   FlagToggles,
@@ -41,7 +42,8 @@ export type PartyTarget = {
 
 /**
  * Edit one account's party for one type: add attackers (the picker offers that type unless "Show
- * all types" is ticked), tag them, reorder or remove them, and rate the party. Saves on Save.
+ * all types" is ticked), tag them, reorder or remove them, and rate the party. Saves on Save;
+ * leaving with changes (or an unsaved note) asks "Discard Changes?" first.
  */
 export function BattlePartyDialog({
   target,
@@ -52,7 +54,10 @@ export function BattlePartyDialog({
 }) {
   // The editor puts its save function here, for the Save button in the dialog's action row.
   const saveRef = useRef<() => void>(null);
-  const { guard, requestClose, confirm } = useUnsavedNotesGuard(onClose);
+  const { guard, requestClose, confirm } = useUnsavedNotesGuard(
+    onClose,
+    "Your changes to this party, or a note you were writing, haven't been saved. They will be lost if you leave.",
+  );
   return (
     <Dialog
       open={!!target}
@@ -120,6 +125,12 @@ function PartyEditor({
   const [allTypes, setAllTypes] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [save, { loading }] = useMutation(SetBattlePartyMutation);
+  // Changed since it opened (and not saved yet): leaving asks first.
+  const [saved, setSaved] = useState(false);
+  const changed =
+    rating !== target.rating ||
+    JSON.stringify(members.map(toInput)) !== JSON.stringify(target.members.map(toInput));
+  useReportUnsaved(changed && !saved);
   const full = members.length >= PARTY_MAX;
   const typeLabel = partyTypeLabel(target.type);
   const searchType = allTypes ? undefined : pickerType(target.type);
@@ -155,6 +166,8 @@ function PartyEditor({
           rating,
         },
       });
+      // Saved: report it before closing, so only an unsaved note still asks.
+      flushSync(() => setSaved(true));
       onClose();
     } catch (err) {
       setProblem(`Couldn't save the party: ${(err as Error).message}`);

@@ -389,6 +389,10 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   scene behind it) and name; shiny/purified icons top-left, X top-right, ×quantity bottom-right,
   a note icon bottom-left. Other tags show in the tooltip and Edit. Clicking it opens Edit
   (quantity is changed there).
+- Adding a Pokémon an entry already has (same tags and details) adds to its quantity and joins
+  the notes (`joinTradeNotes` in `src/lib/trade.ts`, and the same rule in the `addTradeFodder`
+  pipeline): the one that has a note, or both on separate lines, cut to 500. Editing an entry to
+  match another combines them the same way.
 - Accounts that are lucky friends with the main account get a gold border (`HIGHLIGHT_BORDER` in
   `AccountCardShell.tsx`: a ring, so cards keep their size) and a "Lucky friends with <main>"
   tooltip, in both views. The "Lucky with Main:" menu (shown only when there's a main account;
@@ -430,7 +434,7 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   `NEED`, `HAS`, `REPLACE` or `SKIP` (Not Needed); a click moves it on in that order.
 - Boxes are stored per account and column (`WishlistMark.slots`) without the trailing `NEED`s,
   and the doc is deleted when nothing is left, so a missing doc or slot means Needs. Lowering a
-  count trims the marks; deleting a column or an account deletes its marks. The client ignores
+  count trims the marks (Edit Columns asks first when an account has the last box marked); deleting a column or an account deletes its marks. The client ignores
   marks for columns it doesn't have and pads with `slotsOf`.
 - Defaults (Zacian, Zamazenta, Necrozma, Kyurem, Rayquaza, Kyogre, Groudon; base forms, one box
   each) are added the first time `me.wishlistColumns` is read, with upserts so two first loads

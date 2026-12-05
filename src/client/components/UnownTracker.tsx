@@ -182,7 +182,7 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
         <p className="text-muted mt-1 text-sm">
           {view === "any"
             ? "A letter is lit if the account has it in any form. Tap one to mark each kind."
-            : `Tap a letter to mark whether the account has a ${viewLabel} one.`}
+            : `Tap a letter to mark whether the account has ${/^X/.test(viewLabel) ? "an" : "a"} ${viewLabel} one.`}
         </p>
       </HeadingRow>
 

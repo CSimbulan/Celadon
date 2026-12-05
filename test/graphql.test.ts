@@ -1349,9 +1349,33 @@ describe("trade fodder", () => {
       [misty.id, "MEWTWO", true, 1],
       [misty.id, "EEVEE", false, 2],
     ]);
-    // The first note is kept; the Pokémon's details come along.
-    expect(entries[0]).toMatchObject({ note: "Hundo", pokemon: { pokemon: { name: "Mewtwo" } } });
+    // The second note goes under the first; the Pokémon's details come along.
+    expect(entries[0]).toMatchObject({
+      note: "Hundo\nx",
+      pokemon: { pokemon: { name: "Mewtwo" } },
+    });
     expect(entries[3].pokemon.lucky).toBe(true);
+  });
+
+  it("joins the notes when the same Pokémon is added again", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const add = (pokemonId: string, note?: string) =>
+      run(ann, ADD, { a: ash.id, p: { pokemonId }, note });
+    const noteOf = async (pokemonId: string) =>
+      (await list(ann)).find((e: Data) => e.pokemon.pokemonId === pokemonId).note;
+
+    // No note yet: the new one is used.
+    await add("EEVEE");
+    await add("EEVEE", "For Misty");
+    expect(await noteOf("EEVEE")).toBe("For Misty");
+    // No new note, or the same one: unchanged.
+    await add("EEVEE");
+    await add("EEVEE", "For Misty");
+    expect(await noteOf("EEVEE")).toBe("For Misty");
+    // Too long together: cut to the maximum.
+    await add("MEWTWO", "a".repeat(400));
+    await add("MEWTWO", "b".repeat(200));
+    expect(await noteOf("MEWTWO")).toBe(`${"a".repeat(400)}\n${"b".repeat(99)}`);
   });
 
   it("refuses shadow and mega, bad quantities and long notes", async () => {

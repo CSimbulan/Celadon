@@ -15,6 +15,7 @@ export const FEEDBACK_TYPE_LABELS: Record<FeedbackType, string> = {
 
 /** Where in Celadon it's about: the dashboard tabs, then the pages outside them. */
 export const FEEDBACK_AREAS = [
+  "Home",
   ...NOTE_TABS.map((tab) => NOTE_TAB_INFO[tab].label),
   "Notes & Tags",
   "Account & Sign-In",
@@ -88,6 +89,7 @@ export type Diagnostics = z.output<typeof diagnosticsSchema>;
 
 /** Paths outside the dashboard tabs, mapped to their area. */
 const OTHER_AREAS: [prefix: string, area: string][] = [
+  ["/home", "Home"],
   ["/tags", "Notes & Tags"],
   ["/settings", "Account & Sign-In"],
   ["/signin", "Account & Sign-In"],

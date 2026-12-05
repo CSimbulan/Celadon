@@ -312,7 +312,9 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
       <HeadingRow help={luckyChartHelp}>
         <h1 className="text-2xl font-bold tracking-tight">Lucky Chart</h1>
         <p className="text-muted mt-1 text-sm">
-          Tap a pair to mark them lucky friends. Tap again once you&apos;ve made the lucky trade.
+          {view === "cards"
+            ? "Each account's lucky friends. × removes a pair; switch to Table to add one."
+            : "Tap a pair to mark them lucky friends. Tap again once you've made the lucky trade."}
         </p>
       </HeadingRow>
 
