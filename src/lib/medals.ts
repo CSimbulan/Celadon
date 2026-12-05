@@ -183,6 +183,8 @@ export function nextTier(
 }
 
 export const PROGRESS_MAX = 1_000_000_000;
+/** The most medals of their own one person can add. */
+export const CUSTOM_MEDAL_LIMIT = 100;
 export const MEDAL_NAME_MAX = 40;
 export const MEDAL_DESCRIPTION_MAX = 80;
 

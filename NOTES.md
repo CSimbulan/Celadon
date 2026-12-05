@@ -235,6 +235,23 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   does this: medal and text chips pick medals (name, description, category), account chips pick
   accounts, like the Wishlist (`matchesAccount` + `matchesItem`). It replaced the medal-name box.
 
+## Export and import
+
+- General → Export Accounts downloads `<display name or email before @>_account_data_<local
+  date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then saves
+  (`importAccounts`). File format, checks and limits: `src/lib/account-transfer.ts` (version 1);
+  server work: `src/server/graphql/account-transfer.ts`.
+- The file holds every account with all its tab data, plus groups, note tags, Wishlist columns and
+  medal definitions. Links go by name (accounts, lucky friends, groups, tags, own medals), by
+  Pokémon-with-tags (Wishlist columns) or by key (built-in medals), so a file fits any login.
+- Import adds only names the owner doesn't have (ignoring case) and brings along only the groups,
+  tags, columns and medals those accounts use; built-in medal targets only where unchanged. Kept
+  Pokémon get new ids (their notes follow). One main at most. If a write fails, what was added is
+  removed. After importing, the dialog resets Apollo's cache (the "aborted" error that reset gives
+  in-flight requests is ignored).
+- **New per-account data must be added to both `buildExport` and `importAccounts`** (and to
+  `deleteAccountsAndData`), or exports silently leave it out.
+
 ## Notes and tags
 
 - A note belongs to one account and one tab (changeable in Edit, except a note on one Pokémon,
@@ -254,6 +271,12 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   `category`, for notes read earlier in the same request.
 - Deleting a tag `$pull`s it from every note; the mutation returns `me { noteTags notes { tags } }`
   so Apollo updates every list.
+- `NotesDialog` has a "Show notes from every tab" switch: on by default on General, off elsewhere,
+  reset each open (inner `AccountNotes` keyed by account). Notes on one Pokémon never show there.
+- Unsaved notes: `useUnsavedNotesGuard(onClose)` gives a dialog `guard` (context wrapper),
+  `requestClose` and a "Discard Changes?" `confirm`; note boxes call `useReportUnsaved(dirty)`
+  (`AddNoteForm`: `draftUnsaved`; `NoteItem`: an edit with changes). Used by `NotesDialog`,
+  `BattlePartyDialog` and `PokemonDetailsDialog`; boxes outside a guard report to nothing.
 
 ## Battle parties
 

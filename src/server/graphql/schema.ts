@@ -49,6 +49,7 @@ import { TEAMS } from "../../lib/teams";
 import {
   BUILT_IN_KEYS,
   BUILT_IN_MEDALS,
+  CUSTOM_MEDAL_LIMIT,
   customMedalSchema,
   MEDAL_CATEGORIES,
   MEDAL_TIERS,
@@ -100,7 +101,9 @@ import {
 } from "../db/models";
 import { pokemonIndex, PokemonDataUnavailable } from "../pokemon";
 import type { Context } from "./context";
-import { tagsOfNote } from "./note-tags";
+import { noteTagsOf, tagsOfNote } from "./note-tags";
+import { buildExport, importAccounts, type ImportSummary } from "./account-transfer";
+import { IMPORT_BYTES_MAX, readAccountExport } from "../../lib/account-transfer";
 import { badInput, notFound, objectId, parse, pokemonUnavailable, unauthenticated } from "./errors";
 
 // The whole GraphQL API. Everything belongs to one user: every resolver starts from the caller's
@@ -213,6 +216,31 @@ function rethrowDuplicate(err: unknown): never {
   throw err;
 }
 
+/**
+ * Checks an export file's text and previews (or, with `apply`, saves) its import for the caller.
+ */
+async function runImport(ctx: Context, data: string, apply: boolean): Promise<ImportSummary> {
+  const ownerId = requireUserId(ctx);
+  if (data.length > IMPORT_BYTES_MAX) throw badInput("That file is too big to import");
+  const read = readAccountExport(data);
+  if (!read.ok) throw badInput(read.problems.join("\n"));
+  const user = await me(ctx);
+  // Default tags and Wishlist columns first, so the import matches them rather than adding twice.
+  const existingTags = await noteTagsOf(ownerId);
+  await wishlistColumnsOf(ctx, user);
+  const existing = await accountsOf(ownerId);
+  const last = existing.at(-1);
+  return importAccounts({
+    ownerId,
+    file: read.file,
+    existing,
+    existingTags,
+    lastPosition: last ? positionOn(last, "GENERAL") : null,
+    apply,
+    removeAccounts: (ids) => deleteAccountsAndData(ctx, ids),
+  });
+}
+
 /** At most this many accounts from one deleteAccounts. */
 const DELETE_MANY_MAX = 1000;
 
@@ -307,9 +335,6 @@ function forget(ctx: Context, accountId: Types.ObjectId) {
 
 /** A medal as the owner sees it: built-in (maybe with their targets) or their own. */
 type OwnerMedal = Medal & { builtIn: boolean; defaultTargets: number[] | null };
-
-/** The most medals of their own one person can add. */
-const CUSTOM_MEDAL_LIMIT = 100;
 
 /** Every medal for this owner: the built-in ones with their changes, then their own, oldest first. */
 async function medalsOf(ownerId: Types.ObjectId): Promise<OwnerMedal[]> {
@@ -504,6 +529,10 @@ function buildSchema() {
     created: number;
     skipped: string[];
   }>("BulkAccountsPayload");
+  const ImportSummaryRef = builder.objectRef<ImportSummary>("ImportSummary");
+  const ImportAccountsPayloadRef = builder.objectRef<{ me: UserDoc; summary: ImportSummary }>(
+    "ImportAccountsPayload",
+  );
 
   const PokemonTypeEnum = builder.enumType("PokemonType", { values: POKEMON_TYPES });
   const BattlePartyTypeEnum = builder.enumType("BattlePartyType", {
@@ -984,6 +1013,43 @@ function buildSchema() {
     }),
   });
 
+  ImportSummaryRef.implement({
+    description: "What Import Accounts adds (or, previewed, would add).",
+    fields: (t) => ({
+      accounts: t.stringList({
+        description: "Names of the accounts added, in the file's order.",
+        resolve: (s) => s.accounts,
+      }),
+      skipped: t.stringList({
+        description: "Names left out: the owner already has them (ignoring case), or repeats.",
+        resolve: (s) => s.skipped,
+      }),
+      newGroups: t.stringList({ resolve: (s) => s.newGroups }),
+      newTags: t.stringList({ resolve: (s) => s.newTags }),
+      newWishlistColumns: t.int({ resolve: (s) => s.newWishlistColumns }),
+      newMedals: t.int({
+        description: "Medals of the owner's own added.",
+        resolve: (s) => s.newMedals,
+      }),
+      changedMedals: t.int({
+        description: "Built-in medals given the file's targets.",
+        resolve: (s) => s.changedMedals,
+      }),
+      warnings: t.stringList({
+        description: "Things in the file that were left out, and why.",
+        resolve: (s) => s.warnings,
+      }),
+    }),
+  });
+
+  ImportAccountsPayloadRef.implement({
+    description: "After Import Accounts: the owner, and what was added.",
+    fields: (t) => ({
+      me: t.field({ type: UserRef, resolve: (p) => p.me }),
+      summary: t.field({ type: ImportSummaryRef, resolve: (p) => p.summary }),
+    }),
+  });
+
   NoteTagRef.implement({
     description: "One of the owner's note tags.",
     fields: (t) => ({
@@ -1104,6 +1170,28 @@ function buildSchema() {
         args: { id: t.arg.id({ required: true }) },
         resolve: (_root, { id }, ctx) => ownedAccount(ctx, id),
       }),
+      accountExport: t.string({
+        description:
+          "Every account and everything tracked for it, as the JSON text of an export file " +
+          "(src/lib/account-transfer.ts).",
+        resolve: async (_root, _args, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const file = await buildExport(
+            ownerId,
+            await accountsOf(ownerId),
+            await noteTagsOf(ownerId),
+          );
+          return JSON.stringify(file, null, 2);
+        },
+      }),
+      importPreview: t.field({
+        type: ImportSummaryRef,
+        description:
+          "What importing this export file's text would add, without saving anything. " +
+          "BAD_USER_INPUT (listing the problems) when it isn't a valid export.",
+        args: { data: t.arg.string({ required: true }) },
+        resolve: (_root, { data }, ctx) => runImport(ctx, data, false),
+      }),
       pokemonSearch: t.field({
         type: [PokemonRef],
         description:
@@ -1190,6 +1278,19 @@ function buildSchema() {
             });
           }
           return me(ctx);
+        },
+      }),
+
+      importAccounts: t.field({
+        type: ImportAccountsPayloadRef,
+        description:
+          "Add the accounts in an export file's text whose names the owner doesn't have yet, " +
+          "with everything tracked for them and the groups, tags, Wishlist columns and medals " +
+          "they use. All or nothing. Returns the owner and what was added.",
+        args: { data: t.arg.string({ required: true }) },
+        resolve: async (_root, { data }, ctx) => {
+          const summary = await runImport(ctx, data, true);
+          return { me: await me(ctx), summary };
         },
       }),
 

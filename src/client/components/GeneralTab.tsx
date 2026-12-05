@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery } from "@apollo/client/react";
-import { Layers, Plus, Tags, Trash2 } from "lucide-react";
+import { Layers, Plus, Tags, Trash2, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { DashboardQuery } from "../operations";
 import { Loading } from "./Loading";
 import { AccountsTable } from "./AccountsTable";
+import { ExportAccountsButton, ImportAccountsDialog } from "./AccountTransfer";
 import { useAccountsOnlySearch } from "./AccountSearch";
 import { AddAccountDialog } from "./AddAccountDialog";
 import { BulkAccountsDialog } from "./BulkAccountsDialog";
@@ -29,6 +30,8 @@ export function GeneralTab({ scopeId }: { scopeId?: string } = {}) {
   const [deletingBulk, setDeletingBulk] = useState(false);
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [managing, setManaging] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [exportProblem, setExportProblem] = useState<string | null>(null);
 
   const me = data?.me;
   const accounts = me?.accounts ?? [];
@@ -67,6 +70,11 @@ export function GeneralTab({ scopeId }: { scopeId?: string } = {}) {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button type="button" className={button.cancel} onClick={() => setImporting(true)}>
+            <Upload size={16} aria-hidden />
+            Import Accounts
+          </button>
+          {accounts.length > 0 && <ExportAccountsButton onProblem={setExportProblem} />}
           {accounts.length > 0 && (
             <button type="button" className={button.cancel} onClick={() => setManaging(true)}>
               <Tags size={16} aria-hidden />
@@ -91,6 +99,7 @@ export function GeneralTab({ scopeId }: { scopeId?: string } = {}) {
       </div>
 
       {error && <Alert tone="error">Couldn&apos;t load your accounts: {error.message}</Alert>}
+      {exportProblem && <Alert tone="error">{exportProblem}</Alert>}
 
       {loading && !me ? (
         <Loading label="Loading your accounts" />
@@ -127,6 +136,7 @@ export function GeneralTab({ scopeId }: { scopeId?: string } = {}) {
         <NotesFeed notes={notes} accounts={accounts} filterAccounts={pageScope.shown} />
       )}
 
+      <ImportAccountsDialog open={importing} onClose={() => setImporting(false)} />
       <AddAccountDialog open={adding} groups={me?.groups ?? []} onClose={() => setAdding(false)} />
       <BulkAccountsDialog
         open={addingBulk}

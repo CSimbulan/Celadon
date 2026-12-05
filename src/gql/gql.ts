@@ -78,6 +78,10 @@ type Documents = {
     "\n  mutation AddGym($accountIds: [ID!]!, $input: GymInput!) {\n    addGym(accountIds: $accountIds, input: $input) {\n      id\n      gyms {\n        ...GymFields\n      }\n    }\n  }\n": typeof types.AddGymDocument,
     "\n  mutation UpdateGym($id: ID!, $input: GymInput!) {\n    updateGym(id: $id, input: $input) {\n      id\n      gyms {\n        ...GymFields\n      }\n    }\n  }\n": typeof types.UpdateGymDocument,
     "\n  mutation DeleteGym($id: ID!) {\n    deleteGym(id: $id) {\n      id\n      gyms {\n        ...GymFields\n      }\n    }\n  }\n": typeof types.DeleteGymDocument,
+    "\n  query AccountExport {\n    me {\n      id\n      name\n      email\n    }\n    accountExport\n  }\n": typeof types.AccountExportDocument,
+    "\n  fragment ImportSummaryFields on ImportSummary {\n    accounts\n    skipped\n    newGroups\n    newTags\n    newWishlistColumns\n    newMedals\n    changedMedals\n    warnings\n  }\n": typeof types.ImportSummaryFieldsFragmentDoc,
+    "\n  query ImportPreview($data: String!) {\n    importPreview(data: $data) {\n      ...ImportSummaryFields\n    }\n  }\n": typeof types.ImportPreviewDocument,
+    "\n  mutation ImportAccounts($data: String!) {\n    importAccounts(data: $data) {\n      me {\n        id\n      }\n      summary {\n        ...ImportSummaryFields\n      }\n    }\n  }\n": typeof types.ImportAccountsDocument,
 };
 const documents: Documents = {
     "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    raidPassesUpdatedAt\n    remoteRaidPassesUpdatedAt\n    maxParticlesUpdatedAt\n    coinsUpdatedAt\n    groupId\n    bulk\n    favorite\n    main\n  }\n": types.AccountFieldsFragmentDoc,
@@ -144,6 +148,10 @@ const documents: Documents = {
     "\n  mutation AddGym($accountIds: [ID!]!, $input: GymInput!) {\n    addGym(accountIds: $accountIds, input: $input) {\n      id\n      gyms {\n        ...GymFields\n      }\n    }\n  }\n": types.AddGymDocument,
     "\n  mutation UpdateGym($id: ID!, $input: GymInput!) {\n    updateGym(id: $id, input: $input) {\n      id\n      gyms {\n        ...GymFields\n      }\n    }\n  }\n": types.UpdateGymDocument,
     "\n  mutation DeleteGym($id: ID!) {\n    deleteGym(id: $id) {\n      id\n      gyms {\n        ...GymFields\n      }\n    }\n  }\n": types.DeleteGymDocument,
+    "\n  query AccountExport {\n    me {\n      id\n      name\n      email\n    }\n    accountExport\n  }\n": types.AccountExportDocument,
+    "\n  fragment ImportSummaryFields on ImportSummary {\n    accounts\n    skipped\n    newGroups\n    newTags\n    newWishlistColumns\n    newMedals\n    changedMedals\n    warnings\n  }\n": types.ImportSummaryFieldsFragmentDoc,
+    "\n  query ImportPreview($data: String!) {\n    importPreview(data: $data) {\n      ...ImportSummaryFields\n    }\n  }\n": types.ImportPreviewDocument,
+    "\n  mutation ImportAccounts($data: String!) {\n    importAccounts(data: $data) {\n      me {\n        id\n      }\n      summary {\n        ...ImportSummaryFields\n      }\n    }\n  }\n": types.ImportAccountsDocument,
 };
 
 /**
@@ -416,6 +424,22 @@ export function graphql(source: "\n  mutation UpdateGym($id: ID!, $input: GymInp
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation DeleteGym($id: ID!) {\n    deleteGym(id: $id) {\n      id\n      gyms {\n        ...GymFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteGym($id: ID!) {\n    deleteGym(id: $id) {\n      id\n      gyms {\n        ...GymFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query AccountExport {\n    me {\n      id\n      name\n      email\n    }\n    accountExport\n  }\n"): (typeof documents)["\n  query AccountExport {\n    me {\n      id\n      name\n      email\n    }\n    accountExport\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment ImportSummaryFields on ImportSummary {\n    accounts\n    skipped\n    newGroups\n    newTags\n    newWishlistColumns\n    newMedals\n    changedMedals\n    warnings\n  }\n"): (typeof documents)["\n  fragment ImportSummaryFields on ImportSummary {\n    accounts\n    skipped\n    newGroups\n    newTags\n    newWishlistColumns\n    newMedals\n    changedMedals\n    warnings\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query ImportPreview($data: String!) {\n    importPreview(data: $data) {\n      ...ImportSummaryFields\n    }\n  }\n"): (typeof documents)["\n  query ImportPreview($data: String!) {\n    importPreview(data: $data) {\n      ...ImportSummaryFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation ImportAccounts($data: String!) {\n    importAccounts(data: $data) {\n      me {\n        id\n      }\n      summary {\n        ...ImportSummaryFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation ImportAccounts($data: String!) {\n    importAccounts(data: $data) {\n      me {\n        id\n      }\n      summary {\n        ...ImportSummaryFields\n      }\n    }\n  }\n"];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

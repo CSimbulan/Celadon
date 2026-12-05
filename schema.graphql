@@ -196,6 +196,35 @@ input GymInput {
   name: String
 }
 
+"""After Import Accounts: the owner, and what was added."""
+type ImportAccountsPayload {
+  me: User!
+  summary: ImportSummary!
+}
+
+"""What Import Accounts adds (or, previewed, would add)."""
+type ImportSummary {
+  """Names of the accounts added, in the file's order."""
+  accounts: [String!]!
+
+  """Built-in medals given the file's targets."""
+  changedMedals: Int!
+  newGroups: [String!]!
+
+  """Medals of the owner's own added."""
+  newMedals: Int!
+  newTags: [String!]!
+  newWishlistColumns: Int!
+
+  """
+  Names left out: the owner already has them (ignoring case), or repeats.
+  """
+  skipped: [String!]!
+
+  """Things in the file that were left out, and why."""
+  warnings: [String!]!
+}
+
 """Two of the owner's accounts that are lucky friends."""
 type LuckyPair {
   """The two accounts, in a fixed order."""
@@ -365,6 +394,11 @@ type Mutation {
   Remove a Wishlist column and every account's boxes in it. Returns the owner.
   """
   deleteWishlistColumn(id: ID!): User!
+
+  """
+  Add the accounts in an export file's text whose names the owner doesn't have yet, with everything tracked for them and the groups, tags, Wishlist columns and medals they use. All or nothing. Returns the owner and what was added.
+  """
+  importAccounts(data: String!): ImportAccountsPayload!
 
   """
   Put an account between two others in its order on one dashboard tab (GENERAL by default): `beforeId` is the one directly above it, `afterId` the one directly below (neither: the end). Only that tab's order changes. Returns the owner.
@@ -664,6 +698,16 @@ enum PokemonType {
 
 type Query {
   account(id: ID!): GoAccount!
+
+  """
+  Every account and everything tracked for it, as the JSON text of an export file (src/lib/account-transfer.ts).
+  """
+  accountExport: String!
+
+  """
+  What importing this export file's text would add, without saving anything. BAD_USER_INPUT (listing the problems) when it isn't a valid export.
+  """
+  importPreview(data: String!): ImportSummary!
 
   """The signed-in person (UNAUTHENTICATED when signed out)."""
   me: User!

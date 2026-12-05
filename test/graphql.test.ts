@@ -1887,3 +1887,255 @@ describe("privacy", () => {
     expect((await GoAccountModel.findById(ash.id).lean())?.raidPasses).toBe(0);
   });
 });
+
+describe("account export and import", () => {
+  const PREVIEW = `query ($data: String!) { importPreview(data: $data) {
+    accounts skipped newGroups newTags newWishlistColumns newMedals changedMedals warnings } }`;
+  const IMPORT = `mutation ($data: String!) { importAccounts(data: $data) {
+    me { id accounts { id name } }
+    summary { accounts skipped newGroups newTags newWishlistColumns newMedals changedMedals warnings } } }`;
+  const exportOf = async (userId: string) =>
+    (await run(userId, `{ accountExport }`)).accountExport as string;
+
+  /** Ann: Ash (main, in Raid Team) and Brock, lucky friends, with something on every tab. */
+  async function annWithEverything() {
+    const owner = new mongoose.Types.ObjectId(ann);
+    const ash = await addAccount(ann, { name: "Ash", team: "MYSTIC", level: 40, raidPasses: 3 });
+    const brock = await addAccount(ann, { name: "Brock" });
+    const [ashId, brockId] = [ash.id, brock.id].map((id) => new mongoose.Types.ObjectId(id));
+    const group = await AccountGroupModel.create({
+      ownerId: owner,
+      name: "Raid Team",
+      nameKey: "raid team",
+      tags: ["raids"],
+      color: "PINK",
+    });
+    await GoAccountModel.updateOne(
+      { _id: ashId },
+      { groupId: group._id, main: true, favorite: true },
+    );
+    const pair = [ashId, brockId].sort((x, y) => x.toString().localeCompare(y.toString()));
+    await LuckyPairModel.create({ ownerId: owner, accountIds: pair, pairKey: pair.join(":") });
+    const trade = await tagId(ann, "Trade");
+    const own = await NoteTagModel.create({
+      ownerId: owner,
+      name: "Mine",
+      nameKey: "mine",
+      color: "#123456",
+    });
+    const member = { pokemonId: "CHARIZARD", id: "member-1", shiny: true };
+    await NoteModel.create([
+      {
+        ownerId: owner,
+        accountId: ashId,
+        tab: "GENERAL",
+        text: "Walk the buddy",
+        priority: "HIGH",
+        tagIds: [new mongoose.Types.ObjectId(trade), own._id],
+        dueAt: new Date("2030-08-08T19:00:00Z"),
+        done: false,
+        ownedPokemonId: null,
+        createdAt: new Date("2025-01-02T03:04:05Z"),
+      },
+      {
+        ownerId: owner,
+        accountId: ashId,
+        tab: "BATTLE",
+        text: "Needs an Elite TM",
+        priority: "NORMAL",
+        done: false,
+        ownedPokemonId: "member-1",
+      },
+    ]);
+    await BattlePartyModel.create({
+      ownerId: owner,
+      accountId: ashId,
+      type: "FIRE",
+      members: [member],
+      rating: "A",
+    });
+    await TradeFodderModel.create({
+      ownerId: owner,
+      accountId: ashId,
+      pokemon: { pokemonId: "PIKACHU", lucky: true },
+      key: "PIKACHU|lucky",
+      quantity: 3,
+      note: "For Misty",
+    });
+    await GymModel.create({
+      ownerId: owner,
+      accountId: brockId,
+      latitude: 43.6532,
+      longitude: -79.3832,
+      key: "43.6532,-79.3832",
+      name: "City Hall",
+      addedAt: new Date("2026-01-01T12:00:00Z"),
+    });
+    await UnownModel.create({ ownerId: owner, accountId: ashId, normal: ["A", "B"], shiny: ["!"] });
+    await MedalDefinitionModel.create([
+      { ownerId: owner, key: "JOGGER", custom: false, targets: [5, 50, 500, 5000] },
+      {
+        ownerId: owner,
+        key: "MY_abc",
+        custom: true,
+        name: "Raid Boss",
+        description: "Raids won",
+        targets: [1, 2, 3, 4],
+      },
+    ]);
+    await MedalProgressModel.create([
+      { ownerId: owner, accountId: ashId, medalKey: "JOGGER", progress: 120 },
+      { ownerId: owner, accountId: ashId, medalKey: "MY_abc", progress: null, tier: "GOLD" },
+    ]);
+    const column = await WishlistColumnModel.create({
+      ownerId: owner,
+      pokemon: { pokemonId: "PIKACHU", shiny: true },
+      key: "PIKACHU|shiny",
+      count: 2,
+      position: "a0",
+    });
+    await WishlistMarkModel.create({
+      ownerId: owner,
+      accountId: brockId,
+      columnId: column._id,
+      slots: ["HAS", "REPLACE"],
+    });
+  }
+
+  it("moves every account and what's tracked for it to another login", async () => {
+    await annWithEverything();
+    const data = await exportOf(ann);
+    const file = JSON.parse(data);
+    expect(file).toMatchObject({ format: "celadon-accounts", version: 1 });
+    expect(file.accounts.map((a: { name: string }) => a.name)).toEqual(["Ash", "Brock"]);
+
+    // The preview says what will come, and saves nothing.
+    const { importPreview } = await run(bob, PREVIEW, { data });
+    expect(importPreview).toMatchObject({
+      accounts: ["Ash", "Brock"],
+      skipped: [],
+      newGroups: ["Raid Team"],
+      newTags: ["Mine"],
+      newWishlistColumns: 1,
+      newMedals: 1,
+      changedMedals: 1,
+      warnings: [],
+    });
+    expect(await GoAccountModel.countDocuments({ ownerId: bob })).toBe(0);
+
+    const { importAccounts } = await run(bob, IMPORT, { data });
+    expect(importAccounts.summary.accounts).toEqual(["Ash", "Brock"]);
+    const accounts = await GoAccountModel.find({ ownerId: bob }).lean();
+    const ash = accounts.find((a) => a.name === "Ash")!;
+    const brock = accounts.find((a) => a.name === "Brock")!;
+    expect(ash).toMatchObject({
+      team: "MYSTIC",
+      level: 40,
+      raidPasses: 3,
+      main: true,
+      favorite: true,
+    });
+    expect(ash.raidPassesUpdatedAt).toBeInstanceOf(Date);
+    const group = await AccountGroupModel.findOne({ ownerId: bob }).lean();
+    expect(group).toMatchObject({ name: "Raid Team", tags: ["raids"], color: "PINK" });
+    expect(ash.groupId?.equals(group!._id)).toBe(true);
+
+    // Notes keep their tags (made by name), dates, and the Pokémon they're on (with its new id).
+    const party = await BattlePartyModel.findOne({ ownerId: bob }).lean();
+    expect(party).toMatchObject({ type: "FIRE", rating: "A" });
+    expect(party!.members[0]).toMatchObject({ pokemonId: "CHARIZARD", shiny: true });
+    expect(party!.members[0]!.id).not.toBe("member-1");
+    const notes = await NoteModel.find({ ownerId: bob }).sort({ createdAt: 1 }).lean();
+    expect(notes).toHaveLength(2);
+    const general = notes.find((n) => n.tab === "GENERAL")!;
+    expect(general.createdAt.toISOString()).toBe("2025-01-02T03:04:05.000Z");
+    expect(general.dueAt?.toISOString()).toBe("2030-08-08T19:00:00.000Z");
+    const bobTags = await NoteTagModel.find({ ownerId: bob }).lean();
+    const names = new Map(bobTags.map((t) => [t._id.toString(), t.name]));
+    expect(general.tagIds!.map((id) => names.get(id.toString())).sort()).toEqual(["Mine", "Trade"]);
+    expect(notes.find((n) => n.tab === "BATTLE")!.ownedPokemonId).toBe(party!.members[0]!.id);
+
+    // Every tab's data.
+    expect(await TradeFodderModel.findOne({ ownerId: bob }).lean()).toMatchObject({
+      quantity: 3,
+      note: "For Misty",
+      key: "PIKACHU|lucky",
+    });
+    expect(await GymModel.findOne({ ownerId: bob }).lean()).toMatchObject({
+      name: "City Hall",
+      latitude: 43.6532,
+    });
+    expect(await UnownModel.findOne({ ownerId: bob }).lean()).toMatchObject({
+      normal: ["A", "B"],
+      shiny: ["!"],
+    });
+    const defs = await MedalDefinitionModel.find({ ownerId: bob }).lean();
+    const raidBoss = defs.find((d) => d.custom)!;
+    expect(raidBoss).toMatchObject({ name: "Raid Boss", targets: [1, 2, 3, 4] });
+    expect(raidBoss.key).toMatch(/^MY_/);
+    expect(raidBoss.key).not.toBe("MY_abc");
+    expect(defs.find((d) => !d.custom)).toMatchObject({
+      key: "JOGGER",
+      targets: [5, 50, 500, 5000],
+    });
+    const progress = await MedalProgressModel.find({ ownerId: bob }).lean();
+    expect(progress.map((p) => [p.medalKey, p.progress, p.tier]).sort()).toEqual(
+      [
+        ["JOGGER", 120, null],
+        [raidBoss.key, null, "GOLD"],
+      ].sort(),
+    );
+    const mark = await WishlistMarkModel.findOne({ ownerId: bob }).lean();
+    expect(mark).toMatchObject({ slots: ["HAS", "REPLACE"] });
+    expect(mark!.accountId.equals(brock._id)).toBe(true);
+    const pair = await LuckyPairModel.findOne({ ownerId: bob }).lean();
+    expect(pair!.accountIds.map(String).sort()).toEqual([ash._id, brock._id].map(String).sort());
+
+    // Ann's data is untouched.
+    expect(await GoAccountModel.countDocuments({ ownerId: ann })).toBe(2);
+  });
+
+  it("skips names the owner already has, and then brings nothing else along", async () => {
+    await annWithEverything();
+    const data = await exportOf(ann);
+    const before = await AccountGroupModel.countDocuments({ ownerId: ann });
+    const { importAccounts } = await run(ann, IMPORT, { data });
+    expect(importAccounts.summary).toMatchObject({
+      accounts: [],
+      skipped: ["Ash", "Brock"],
+      newGroups: [],
+      newTags: [],
+    });
+    expect(await GoAccountModel.countDocuments({ ownerId: ann })).toBe(2);
+    expect(await AccountGroupModel.countDocuments({ ownerId: ann })).toBe(before);
+
+    // Only the new one comes in; it keeps its lucky friend who was already there.
+    const file = JSON.parse(data);
+    file.accounts[0].name = "ash"; // still Ash, ignoring case
+    file.accounts.push({ name: "Misty", luckyFriends: ["Brock"], main: true });
+    const { importAccounts: second } = await run(ann, IMPORT, { data: JSON.stringify(file) });
+    expect(second.summary.accounts).toEqual(["Misty"]);
+    expect(second.summary.skipped).toEqual(["ash", "Brock"]);
+    const misty = await GoAccountModel.findOne({ ownerId: ann, name: "Misty" }).lean();
+    expect(misty!.main).toBe(false); // Ash is still the main
+    expect(await LuckyPairModel.countDocuments({ ownerId: ann, accountIds: misty!._id })).toBe(1);
+  });
+
+  it("refuses a file that isn't a valid export, saying where", async () => {
+    const bad = async (data: string) => {
+      const result = await exec(bob, PREVIEW, { data });
+      expect(result.errors?.[0]?.extensions?.code).toBe("BAD_USER_INPUT");
+      return result.errors![0]!.message;
+    };
+    expect(await bad("not json")).toBe("This file isn't valid JSON");
+    expect(await bad(JSON.stringify({ accounts: [] }))).toBe("This isn't a Celadon account export");
+    const file = { format: "celadon-accounts", version: 1, accounts: [{ name: "Ash", level: 99 }] };
+    expect(await bad(JSON.stringify(file))).toBe("Account 1 (Ash), level: Level must be 1 to 80");
+    expect(await GoAccountModel.countDocuments({ ownerId: bob })).toBe(0);
+  });
+
+  it("needs sign-in", async () => {
+    expect(await errorCode(null, `{ accountExport }`)).toBe("UNAUTHENTICATED");
+    expect(await errorCode(null, PREVIEW, { data: "{}" })).toBe("UNAUTHENTICATED");
+  });
+});

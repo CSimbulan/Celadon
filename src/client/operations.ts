@@ -1119,3 +1119,50 @@ export const DeleteGymMutation = graphql(`
     }
   }
 `);
+
+export const AccountExportQuery = graphql(`
+  query AccountExport {
+    me {
+      id
+      name
+      email
+    }
+    accountExport
+  }
+`);
+
+export const ImportSummaryFields = graphql(`
+  fragment ImportSummaryFields on ImportSummary {
+    accounts
+    skipped
+    newGroups
+    newTags
+    newWishlistColumns
+    newMedals
+    changedMedals
+    warnings
+  }
+`);
+
+export const ImportPreviewQuery = graphql(`
+  query ImportPreview($data: String!) {
+    importPreview(data: $data) {
+      ...ImportSummaryFields
+    }
+  }
+`);
+
+// Touches nearly every list, so the dialog resets Apollo's cache afterwards (refetching the
+// page) rather than asking for all of them here.
+export const ImportAccountsMutation = graphql(`
+  mutation ImportAccounts($data: String!) {
+    importAccounts(data: $data) {
+      me {
+        id
+      }
+      summary {
+        ...ImportSummaryFields
+      }
+    }
+  }
+`);

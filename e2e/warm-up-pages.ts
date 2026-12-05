@@ -20,6 +20,7 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   pokemon: ["/dev/pokemon"],
   "side-nav": ["/outbox", "/outbox/000000000000000000000000", "/lucky/000000000000000000000000"],
   theme: [],
+  transfer: [],
   unown: ["/unown"],
   wishlist: ["/wishlist"],
 };
