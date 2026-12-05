@@ -13,9 +13,11 @@ import {
   type GoAccountDoc,
   type MedalProgressDoc,
   type NoteDoc,
+  type NoteTagDoc,
   type UnownDoc,
   type WishlistMarkDoc,
 } from "../db/models";
+import { noteTagsOf } from "./note-tags";
 
 export type Loaders = ReturnType<typeof createLoaders>;
 
@@ -35,13 +37,17 @@ export function createLoaders() {
       const map = new Map(docs.map((d) => [d._id.toString(), d]));
       return keys.map((k) => map.get(k) ?? null);
     }),
-    /** Each account's notes, open before done, High first, newest first. */
+    /** Each account's notes, open before done, High first, soonest due, newest first. */
     notesByAccount: new DataLoader<string, NoteDoc[]>(async (keys) => {
       const docs = await NoteModel.find({ accountId: { $in: ids(keys) } }).lean<NoteDoc[]>();
       const map = new Map<string, NoteDoc[]>(keys.map((k) => [k, []]));
       for (const d of docs) map.get(d.accountId.toString())?.push(d);
       return keys.map((k) => (map.get(k) ?? []).sort(compareNotes));
     }),
+    /** Each owner's note tags (only ever the caller), oldest first; adds the defaults once. */
+    noteTagsByOwner: new DataLoader<string, NoteTagDoc[]>((keys) =>
+      Promise.all(keys.map((k) => noteTagsOf(new Types.ObjectId(k)))),
+    ),
     /** Each account's medal progress (only medals above 0). */
     medalProgressByAccount: new DataLoader<string, MedalProgressDoc[]>(async (keys) => {
       const docs = await MedalProgressModel.find({ accountId: { $in: ids(keys) } }).lean<

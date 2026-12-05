@@ -13,6 +13,7 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   lucky: ["/lucky"],
   "main-account": ["/outbox"],
   medals: ["/medals"],
+  notes: ["/tags"],
   outbox: ["/outbox"],
   "outbox-bulk": ["/outbox", "/outbox/bulk"],
   pokemon: ["/dev/pokemon"],

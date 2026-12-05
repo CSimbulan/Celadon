@@ -48,6 +48,15 @@ export const GroupFields = graphql(`
   }
 `);
 
+export const NoteTagFields = graphql(`
+  fragment NoteTagFields on NoteTag {
+    id
+    name
+    color
+    textColor
+  }
+`);
+
 export const NoteFields = graphql(`
   fragment NoteFields on Note {
     id
@@ -55,7 +64,10 @@ export const NoteFields = graphql(`
     tab
     text
     priority
-    category
+    tags {
+      ...NoteTagFields
+    }
+    dueAt
     ownedPokemonId
     done
     createdAt
@@ -311,7 +323,8 @@ export const CreateNoteMutation = graphql(`
     $tab: NoteTab!
     $text: String!
     $priority: NotePriority
-    $category: NoteCategory
+    $tagIds: [ID!]
+    $dueAt: String
     $ownedPokemonId: String
   ) {
     createNote(
@@ -319,7 +332,8 @@ export const CreateNoteMutation = graphql(`
       tab: $tab
       text: $text
       priority: $priority
-      category: $category
+      tagIds: $tagIds
+      dueAt: $dueAt
       ownedPokemonId: $ownedPokemonId
     ) {
       ...NoteChangeFields
@@ -332,11 +346,70 @@ export const UpdateNoteMutation = graphql(`
     $id: ID!
     $text: String
     $priority: NotePriority
-    $category: NoteCategory
+    $tagIds: [ID!]
+    $dueAt: String
+    $tab: NoteTab
     $done: Boolean
   ) {
-    updateNote(id: $id, text: $text, priority: $priority, category: $category, done: $done) {
+    updateNote(
+      id: $id
+      text: $text
+      priority: $priority
+      tagIds: $tagIds
+      dueAt: $dueAt
+      tab: $tab
+      done: $done
+    ) {
       ...NoteChangeFields
+    }
+  }
+`);
+
+/** The owner's note tags, for the tag pickers, the feed's filter and the Tags page. */
+export const NoteTagsQuery = graphql(`
+  query NoteTags {
+    me {
+      id
+      noteTags {
+        ...NoteTagFields
+      }
+    }
+  }
+`);
+
+export const CreateNoteTagMutation = graphql(`
+  mutation CreateNoteTag($name: String!, $color: String!) {
+    createNoteTag(name: $name, color: $color) {
+      id
+      noteTags {
+        ...NoteTagFields
+      }
+    }
+  }
+`);
+
+export const UpdateNoteTagMutation = graphql(`
+  mutation UpdateNoteTag($id: ID!, $name: String, $color: String) {
+    updateNoteTag(id: $id, name: $name, color: $color) {
+      ...NoteTagFields
+    }
+  }
+`);
+
+/** Deleting a tag takes it off every note, so the notes' tags come back too. */
+export const DeleteNoteTagMutation = graphql(`
+  mutation DeleteNoteTag($id: ID!) {
+    deleteNoteTag(id: $id) {
+      id
+      noteTags {
+        ...NoteTagFields
+      }
+      notes {
+        id
+        tags {
+          ...NoteTagFields
+        }
+      }
     }
   }
 `);

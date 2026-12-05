@@ -11,6 +11,7 @@ import {
   MedalDefinitionModel,
   MedalProgressModel,
   NoteModel,
+  NoteTagModel,
   TradeFodderModel,
   UnownModel,
   UserModel,
@@ -80,6 +81,12 @@ async function addAccount(userId: string, input: object) {
   return data.createAccount.accounts.at(-1) as { id: string; name: string };
 }
 
+/** The id of the owner's tag with this name (the default tags are added on first load). */
+async function tagId(userId: string, name: string): Promise<string> {
+  const { me } = await run(userId, `{ me { noteTags { id name } } }`);
+  return me.noteTags.find((t: { name: string }) => t.name === name).id;
+}
+
 const names = async (userId: string) =>
   (await run(userId, `{ me { accounts { name } } }`)).me.accounts.map(
     (a: { name: string }) => a.name,
@@ -127,7 +134,7 @@ describe("accounts", () => {
     const CREATE = `mutation ($input: AccountInput!, $groupId: ID, $newGroupName: String, $note: NewAccountNoteInput) {
       createAccount(input: $input, groupId: $groupId, newGroupName: $newGroupName, note: $note) {
         groups { id name }
-        accounts { name groupId notes { tab text priority category } }
+        accounts { name groupId notes { tab text priority dueAt tags { name } } }
         notes { text }
       }
     }`;
@@ -144,15 +151,27 @@ describe("accounts", () => {
 
     it("join an existing group and get a General note", async () => {
       const raids = await groupId(ann, "Raids");
+      const trade = await tagId(ann, "Trade");
       const data = await run(ann, CREATE, {
         input: { name: "Ash" },
         groupId: raids,
-        note: { text: " Trade the Shinies ", priority: "HIGH", category: "TRADE" },
+        note: {
+          text: " Trade the Shinies ",
+          priority: "HIGH",
+          tagIds: [trade],
+          dueAt: "2026-08-08T19:00:00.000Z",
+        },
       });
       const ash = data.createAccount.accounts[0];
       expect(ash.groupId).toBe(raids);
       expect(ash.notes).toEqual([
-        { tab: "GENERAL", text: "Trade the Shinies", priority: "HIGH", category: "TRADE" },
+        {
+          tab: "GENERAL",
+          text: "Trade the Shinies",
+          priority: "HIGH",
+          dueAt: "2026-08-08T19:00:00.000Z",
+          tags: [{ name: "Trade" }],
+        },
       ]);
       expect(data.createAccount.notes).toEqual([{ text: "Trade the Shinies" }]);
     });
@@ -660,35 +679,96 @@ describe("notes", () => {
     expect(done.updateNote.me.notes.at(-1)).toEqual({ text: "Work on Fire types", done: true });
   });
 
-  it("default to no category, and can be re-tagged", async () => {
+  it("have no tags by default, and can carry several", async () => {
     const ash = await addAccount(ann, { name: "Ash" });
-    const withCategory = `mutation ($id: ID!, $tab: NoteTab!, $text: String!, $category: NoteCategory) {
-      createNote(accountId: $id, tab: $tab, text: $text, category: $category) {
-        account { notes { id category } }
+    const withTags = `mutation ($id: ID!, $tab: NoteTab!, $text: String!, $tagIds: [ID!]) {
+      createNote(accountId: $id, tab: $tab, text: $text, tagIds: $tagIds) {
+        account { notes { id text tags { name } } }
       }
     }`;
-    await run(ann, withCategory, { id: ash.id, tab: "TRADE", text: "Untagged" });
-    const tagged = await run(ann, withCategory, {
+    const [medal, trade] = [await tagId(ann, "Medal"), await tagId(ann, "Trade")];
+    await run(ann, withTags, { id: ash.id, tab: "TRADE", text: "Untagged" });
+    const tagged = await run(ann, withTags, {
       id: ash.id,
       tab: "TRADE",
+      // In the owner's tag order whatever order they're sent in, and only once each.
       text: "Send to Alt",
-      category: "TRADE_TO_ALT",
+      tagIds: [medal, trade, medal],
     });
     const notes = tagged.createNote.account.notes;
-    expect(notes[0]).toMatchObject({ category: "TRADE_TO_ALT" });
-    expect(notes[1]).toMatchObject({ category: "NONE" });
+    expect(notes[0]).toMatchObject({ tags: [{ name: "Trade" }, { name: "Medal" }] });
+    expect(notes[1]).toMatchObject({ tags: [] });
 
-    const retagged = await run(
-      ann,
-      `mutation ($id: ID!, $category: NoteCategory) {
-        updateNote(id: $id, category: $category) { account { notes { id category } } }
-      }`,
-      { id: notes[0].id, category: "MEDAL" },
-    );
+    const retag = `mutation ($id: ID!, $tagIds: [ID!]) {
+      updateNote(id: $id, tagIds: $tagIds) { account { notes { id tags { name } } } }
+    }`;
+    const retagged = await run(ann, retag, { id: notes[0].id, tagIds: [medal] });
     expect(retagged.updateNote.account.notes).toContainEqual({
       id: notes[0].id,
-      category: "MEDAL",
+      tags: [{ name: "Medal" }],
     });
+
+    // Someone else's tag, or a made-up id, isn't found.
+    const bobsTag = await tagId(bob, "Medal");
+    expect(await errorCode(ann, retag, { id: notes[0].id, tagIds: [bobsTag] })).toBe("NOT_FOUND");
+    expect(await errorCode(ann, retag, { id: notes[0].id, tagIds: ["nope"] })).toBe("NOT_FOUND");
+  });
+
+  it("take a due date, which sorts them soonest first and can be cleared", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const create = `mutation ($id: ID!, $text: String!, $dueAt: String) {
+      createNote(accountId: $id, tab: GENERAL, text: $text, dueAt: $dueAt) {
+        me { notes { id text dueAt } }
+      }
+    }`;
+    await run(ann, create, { id: ash.id, text: "No date" });
+    await run(ann, create, { id: ash.id, text: "Later", dueAt: "2026-09-01T10:00:00-04:00" });
+    const data = await run(ann, create, {
+      id: ash.id,
+      text: "Sooner",
+      dueAt: "2026-08-08T19:00:00.000Z",
+    });
+    const notes = data.createNote.me.notes;
+    expect(notes.map((n: { text: string }) => n.text)).toEqual(["Sooner", "Later", "No date"]);
+    expect(notes[1].dueAt).toBe("2026-09-01T14:00:00.000Z");
+    expect(await errorCode(ann, create, { id: ash.id, text: "x", dueAt: "soon" })).toBe(
+      "BAD_USER_INPUT",
+    );
+
+    const update = `mutation ($id: ID!, $dueAt: String) {
+      updateNote(id: $id, dueAt: $dueAt) { me { notes { text dueAt } } }
+    }`;
+    // Leaving dueAt out keeps it; null clears it.
+    const kept = await run(
+      ann,
+      `mutation ($id: ID!) { updateNote(id: $id, text: "Sooner!") { me { notes { dueAt } } } }`,
+      { id: notes[0].id },
+    );
+    expect(kept.updateNote.me.notes[0].dueAt).toBe("2026-08-08T19:00:00.000Z");
+    const cleared = await run(ann, update, { id: notes[0].id, dueAt: null });
+    expect(cleared.updateNote.me.notes).toContainEqual({ text: "Sooner!", dueAt: null });
+  });
+
+  it("can move to another tab, unless tied to one Pokémon", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const create = `mutation ($id: ID!, $pokemonId: String) {
+      createNote(accountId: $id, tab: BATTLE, text: "x", ownedPokemonId: $pokemonId) {
+        account { notes { id ownedPokemonId } }
+      }
+    }`;
+    await run(ann, create, { id: ash.id });
+    const notes = (await run(ann, create, { id: ash.id, pokemonId: "slot-1" })).createNote.account
+      .notes;
+    const onTab = notes.find((n: { ownedPokemonId: string | null }) => !n.ownedPokemonId).id;
+    const onPokemon = notes.find((n: { ownedPokemonId: string | null }) => n.ownedPokemonId).id;
+    const move = `mutation ($id: ID!, $tab: NoteTab) {
+      updateNote(id: $id, tab: $tab) { account { notes { id tab } } }
+    }`;
+    const moved = await run(ann, move, { id: onTab, tab: "MEDALS" });
+    expect(moved.updateNote.account.notes).toContainEqual({ id: onTab, tab: "MEDALS" });
+    expect(await errorCode(ann, move, { id: onPokemon, tab: "TRADE" })).toBe("BAD_USER_INPUT");
+    // Its own tab again is fine.
+    await run(ann, move, { id: onPokemon, tab: "BATTLE" });
   });
 
   it("can be tied to one Pokémon, leaving the rest untouched", async () => {
@@ -732,6 +812,117 @@ describe("notes", () => {
       { id },
     );
     expect(deleted.deleteNote).toEqual({ account: { notes: [] }, me: { notes: [] } });
+  });
+});
+
+describe("note tags", () => {
+  const TAGS = `{ me { noteTags { id name color textColor } } }`;
+  const CREATE_TAG = `mutation ($name: String!, $color: String!) {
+    createNoteTag(name: $name, color: $color) { noteTags { name color textColor } }
+  }`;
+
+  it("start as the default ones, added only once", async () => {
+    const [first, second] = await Promise.all([run(ann, TAGS), run(ann, TAGS)]);
+    expect(first.me.noteTags.map((t: { name: string }) => t.name)).toEqual([
+      "Trade",
+      "Power Up",
+      "Medal",
+      "Trade to Main",
+      "Trade to Alt",
+      "Special Research",
+      "Needs TM",
+      "Needs Elite TM",
+      "Evolve Community Day",
+      "Other",
+    ]);
+    expect(second.me.noteTags).toHaveLength(10);
+    expect(first.me.noteTags[0]).toMatchObject({ color: "#2563eb", textColor: "#ffffff" });
+    expect(await NoteTagModel.countDocuments({ ownerId: ann })).toBe(10);
+
+    // Deleting them all leaves none.
+    for (const tag of first.me.noteTags) {
+      await run(ann, `mutation ($id: ID!) { deleteNoteTag(id: $id) { id } }`, { id: tag.id });
+    }
+    expect((await run(ann, TAGS)).me.noteTags).toEqual([]);
+  });
+
+  it("are made from notes' old categories", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const raw = (category: string) =>
+      NoteModel.collection.insertOne({
+        ownerId: new mongoose.Types.ObjectId(ann),
+        accountId: new mongoose.Types.ObjectId(ash.id),
+        tab: "GENERAL",
+        text: category,
+        priority: "NORMAL",
+        category,
+        done: false,
+        ownedPokemonId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    await raw("TRADE_TO_ALT");
+    await raw("NONE");
+    const { me } = await run(ann, `{ me { notes { text tags { name } } } }`);
+    expect(me.notes).toContainEqual({ text: "TRADE_TO_ALT", tags: [{ name: "Trade to Alt" }] });
+    expect(me.notes).toContainEqual({ text: "NONE", tags: [] });
+    expect(await NoteModel.countDocuments({ category: { $exists: true } })).toBe(0);
+  });
+
+  it("can be created, renamed, recolored and deleted, coming off every note", async () => {
+    const created = await run(ann, CREATE_TAG, { name: " Raid ", color: "#FDE047" });
+    expect(created.createNoteTag.noteTags.at(-1)).toEqual({
+      name: "Raid",
+      color: "#fde047",
+      textColor: "#000000",
+    });
+    expect(await errorCode(ann, CREATE_TAG, { name: "raid", color: "#000000" })).toBe(
+      "BAD_USER_INPUT",
+    );
+    expect(await errorCode(ann, CREATE_TAG, { name: "Pink", color: "pink" })).toBe(
+      "BAD_USER_INPUT",
+    );
+    const raid = await tagId(ann, "Raid");
+
+    const update = `mutation ($id: ID!, $name: String, $color: String) {
+      updateNoteTag(id: $id, name: $name, color: $color) { id name color }
+    }`;
+    expect((await run(ann, update, { id: raid, name: "Raids" })).updateNoteTag).toEqual({
+      id: raid,
+      name: "Raids",
+      color: "#fde047",
+    });
+    expect((await run(ann, update, { id: raid, color: "#123456" })).updateNoteTag.color).toBe(
+      "#123456",
+    );
+    expect(await errorCode(ann, update, { id: raid, name: "trade" })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(bob, update, { id: raid, name: "Mine" })).toBe("NOT_FOUND");
+
+    const ash = await addAccount(ann, { name: "Ash" });
+    const trade = await tagId(ann, "Trade");
+    await run(
+      ann,
+      `mutation ($id: ID!, $tagIds: [ID!]) {
+        createNote(accountId: $id, tab: GENERAL, text: "x", tagIds: $tagIds) { me { id } }
+      }`,
+      { id: ash.id, tagIds: [raid, trade] },
+    );
+    const del = `mutation ($id: ID!) {
+      deleteNoteTag(id: $id) { noteTags { name } notes { tags { name } } }
+    }`;
+    expect(await errorCode(bob, del, { id: raid })).toBe("NOT_FOUND");
+    const deleted = await run(ann, del, { id: raid });
+    expect(deleted.deleteNoteTag.notes).toEqual([{ tags: [{ name: "Trade" }] }]);
+    expect(deleted.deleteNoteTag.noteTags).not.toContainEqual({ name: "Raids" });
+  });
+
+  it("stop at the limit", async () => {
+    for (let i = 0; i < 40; i++) {
+      await run(ann, CREATE_TAG, { name: `Tag ${i}`, color: "#000000" });
+    }
+    expect(await errorCode(ann, CREATE_TAG, { name: "One more", color: "#000000" })).toBe(
+      "BAD_USER_INPUT",
+    );
   });
 });
 

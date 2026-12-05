@@ -9,7 +9,7 @@ import {
   MenuSection,
   MenuSeparator,
 } from "@headlessui/react";
-import { Check, LogOut, Monitor, Moon, Settings, Sun } from "lucide-react";
+import { Check, LogOut, Monitor, Moon, Settings, Sun, Tags } from "lucide-react";
 import Link from "next/link";
 import { signOutAction } from "@/app/auth-actions";
 import { useTheme } from "@/client/theme";
@@ -27,7 +27,10 @@ export function initials(name: string | null, email: string): string {
     .join("");
 }
 
-/** The avatar button at the right of the top bar: Settings, the theme (per device) and Sign Out. */
+/**
+ * The avatar button at the right of the top bar: Settings, Tags (for notes), the theme (per
+ * device) and Sign Out.
+ */
 export function UserMenu({ name, email }: { name: string | null; email: string }) {
   const [theme, setTheme] = useTheme();
   const item =
@@ -52,6 +55,12 @@ export function UserMenu({ name, email }: { name: string | null; email: string }
           <Link href="/settings" className={item}>
             <Settings size={16} aria-hidden />
             Settings
+          </Link>
+        </MenuItem>
+        <MenuItem>
+          <Link href="/tags" className={item}>
+            <Tags size={16} aria-hidden />
+            Tags
           </Link>
         </MenuItem>
         <MenuSeparator className="bg-border my-1 h-px" />

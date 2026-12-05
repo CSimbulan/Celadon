@@ -13,12 +13,14 @@ import {
 } from "../../lib/accounts";
 import {
   compareNotes,
-  DEFAULT_NOTE_CATEGORY,
-  NOTE_CATEGORIES,
+  dueAtSchema,
+  hexColorSchema,
   NOTE_PRIORITIES,
   NOTE_TABS,
+  NOTE_TAG_LIMIT,
+  noteTagNameSchema,
   noteTextSchema,
-  type NoteCategory,
+  tagTextColor,
   type NotePriority,
   type NoteTab,
 } from "../../lib/notes";
@@ -70,6 +72,7 @@ import {
   MedalDefinitionModel,
   MedalProgressModel,
   NoteModel,
+  NoteTagModel,
   TradeFodderModel,
   UnownModel,
   UserModel,
@@ -82,6 +85,7 @@ import {
   type MedalDefinitionDoc,
   type MedalProgressDoc,
   type NoteDoc,
+  type NoteTagDoc,
   type TradeFodderDoc,
   type UnownDoc,
   type UserDoc,
@@ -90,6 +94,7 @@ import {
 } from "../db/models";
 import { pokemonIndex, PokemonDataUnavailable } from "../pokemon";
 import type { Context } from "./context";
+import { tagsOfNote } from "./note-tags";
 import { badInput, notFound, objectId, parse, pokemonUnavailable, unauthenticated } from "./errors";
 
 // The whole GraphQL API. Everything belongs to one user: every resolver starts from the caller's
@@ -118,6 +123,35 @@ async function ownedNote(ctx: Context, id: string): Promise<NoteDoc> {
   const note = await NoteModel.findOne({ _id: objectId(id, "Note"), ownerId }).lean<NoteDoc>();
   if (!note) throw notFound("Note");
   return note;
+}
+
+/** The caller's tag with this id, or NOT_FOUND. */
+async function ownedTag(ctx: Context, id: string): Promise<NoteTagDoc> {
+  const ownerId = requireUserId(ctx);
+  const tag = await NoteTagModel.findOne({ _id: objectId(id, "Tag"), ownerId }).lean<NoteTagDoc>();
+  if (!tag) throw notFound("Tag");
+  return tag;
+}
+
+/** Tag ids sent for a note, checked as the caller's (any other is NOT_FOUND), without repeats. */
+async function ownedTagIds(ctx: Context, ids: readonly string[]): Promise<Types.ObjectId[]> {
+  const ownerId = requireUserId(ctx);
+  const mine = new Set(
+    (await ctx.loaders.noteTagsByOwner.load(ownerId.toString())).map((t) => t._id.toString()),
+  );
+  const unique = [...new Set(ids.map((id) => objectId(id, "Tag").toString()))];
+  if (unique.some((id) => !mine.has(id))) throw notFound("Tag");
+  return unique.map((id) => new Types.ObjectId(id));
+}
+
+const duplicateTagName = (name: string) => badInput(`You already have a tag called "${name}"`);
+
+/** Turns Mongo's duplicate-key error (the unique tag name index) into a friendly one. */
+function rethrowDuplicateTag(name: string) {
+  return (err: unknown): never => {
+    if ((err as { code?: number }).code === 11000) throw duplicateTagName(name);
+    throw err;
+  };
 }
 
 async function me(ctx: Context): Promise<UserDoc> {
@@ -437,14 +471,11 @@ function buildSchema() {
     values: NOTE_TABS,
   });
   const NotePriorityEnum = builder.enumType("NotePriority", { values: NOTE_PRIORITIES });
-  const NoteCategoryEnum = builder.enumType("NoteCategory", {
-    description: "What kind of action a note is about, for grouping on the dashboard.",
-    values: NOTE_CATEGORIES,
-  });
 
   const UserRef = builder.objectRef<UserDoc>("User");
   const AccountRef = builder.objectRef<GoAccountDoc>("GoAccount");
   const NoteRef = builder.objectRef<NoteDoc>("Note");
+  const NoteTagRef = builder.objectRef<NoteTagDoc>("NoteTag");
   const LuckyPairRef = builder.objectRef<LuckyPairDoc>("LuckyPair");
   const NotePayloadRef = builder.objectRef<{ account: GoAccountDoc; me: UserDoc }>(
     "NoteChangePayload",
@@ -705,9 +736,15 @@ function buildSchema() {
         description: "Their Pokémon GO accounts, in their own order.",
         resolve: (u) => accountsOf(u._id),
       }),
+      noteTags: t.field({
+        type: [NoteTagRef],
+        description: "Their note tags, oldest first (the default ones are added the first time).",
+        resolve: (u, _args, ctx) => ctx.loaders.noteTagsByOwner.load(u._id.toString()),
+      }),
       notes: t.field({
         type: [NoteRef],
-        description: "Every note on every account: open first, High first, newest first.",
+        description:
+          "Every note on every account: open first, High first, soonest due, newest first.",
         resolve: async (u) =>
           (await NoteModel.find({ ownerId: u._id }).lean<NoteDoc[]>()).sort(compareNotes),
       }),
@@ -860,7 +897,17 @@ function buildSchema() {
       tab: t.field({ type: NoteTabEnum, resolve: (n) => n.tab }),
       text: t.exposeString("text"),
       priority: t.field({ type: NotePriorityEnum, resolve: (n) => n.priority }),
-      category: t.field({ type: NoteCategoryEnum, resolve: (n) => n.category ?? "OTHER" }),
+      tags: t.field({
+        type: [NoteTagRef],
+        description: "Its tags, in the owner's tag order.",
+        resolve: async (n, _args, ctx) =>
+          tagsOfNote(n, await ctx.loaders.noteTagsByOwner.load(n.ownerId.toString())),
+      }),
+      dueAt: t.string({
+        nullable: true,
+        description: "When it should be finished by (ISO time), or null.",
+        resolve: (n) => (n.dueAt ? iso(n.dueAt) : null),
+      }),
       ownedPokemonId: t.string({
         nullable: true,
         description: "The one Pokémon this note is about, or null for a note on the whole tab.",
@@ -885,6 +932,19 @@ function buildSchema() {
       skipped: t.stringList({
         description: "Names left out because the owner already has an account by that name.",
         resolve: (p) => p.skipped,
+      }),
+    }),
+  });
+
+  NoteTagRef.implement({
+    description: "One of the owner's note tags.",
+    fields: (t) => ({
+      id: t.id({ resolve: (tag) => tag._id.toString() }),
+      name: t.exposeString("name"),
+      color: t.string({ description: "The chip's #rrggbb color.", resolve: (tag) => tag.color }),
+      textColor: t.string({
+        description: "White or black, whichever reads better on `color`.",
+        resolve: (tag) => tagTextColor(tag.color),
       }),
     }),
   });
@@ -935,7 +995,8 @@ function buildSchema() {
     fields: (t) => ({
       text: t.string({ required: true }),
       priority: t.field({ type: NotePriorityEnum }),
-      category: t.field({ type: NoteCategoryEnum }),
+      tagIds: t.idList(),
+      dueAt: t.string({ description: "When it should be finished by (ISO time)." }),
     }),
   });
 
@@ -1035,6 +1096,8 @@ function buildSchema() {
           const fields = parse(newAccountSchema, given(input));
           const groupFor = await groupChoice(ctx, groupId, newGroupName);
           const noteText = note ? parse(noteTextSchema, note.text) : null;
+          const noteTagIds = note?.tagIds ? await ownedTagIds(ctx, note.tagIds) : [];
+          const noteDue = note?.dueAt ? parse(dueAtSchema, note.dueAt) : null;
 
           const group = await groupFor();
           const last = (await accountsOf(ownerId)).at(-1);
@@ -1053,7 +1116,8 @@ function buildSchema() {
               tab: "GENERAL",
               text: noteText,
               priority: (note.priority ?? "NORMAL") as NotePriority,
-              category: (note.category ?? DEFAULT_NOTE_CATEGORY) as NoteCategory,
+              tagIds: noteTagIds,
+              dueAt: noteDue,
               ownedPokemonId: null,
             });
           }
@@ -1799,20 +1863,25 @@ function buildSchema() {
           tab: t.arg({ type: NoteTabEnum, required: true }),
           text: t.arg.string({ required: true }),
           priority: t.arg({ type: NotePriorityEnum }),
-          category: t.arg({ type: NoteCategoryEnum }),
+          tagIds: t.arg.idList(),
+          dueAt: t.arg.string({ description: "When it should be finished by (ISO time)." }),
           ownedPokemonId: t.arg.string({
             description: "Attach this note to one Pokémon instead of the whole tab.",
           }),
         },
         resolve: async (_root, args, ctx) => {
           const account = await ownedAccount(ctx, args.accountId);
+          const text = parse(noteTextSchema, args.text);
+          const tagIds = args.tagIds ? await ownedTagIds(ctx, args.tagIds) : [];
+          const dueAt = args.dueAt ? parse(dueAtSchema, args.dueAt) : null;
           await NoteModel.create({
             ownerId: account.ownerId,
             accountId: account._id,
             tab: args.tab,
-            text: parse(noteTextSchema, args.text),
+            text,
             priority: (args.priority ?? "NORMAL") as NotePriority,
-            category: (args.category ?? DEFAULT_NOTE_CATEGORY) as NoteCategory,
+            tagIds,
+            dueAt,
             ownedPokemonId: args.ownedPokemonId ?? null,
           });
           forget(ctx, account._id);
@@ -1823,25 +1892,98 @@ function buildSchema() {
       updateNote: t.field({
         type: NotePayloadRef,
         description:
-          "Change a note's text, priority, category or done state (leave out what stays).",
+          "Change a note's text, priority, tags, due date, tab or done state (leave out what " +
+          "stays; send dueAt null to clear it). A note on one Pokémon stays on its tab.",
         args: {
           id: t.arg.id({ required: true }),
           text: t.arg.string(),
           priority: t.arg({ type: NotePriorityEnum }),
-          category: t.arg({ type: NoteCategoryEnum }),
+          tagIds: t.arg.idList(),
+          dueAt: t.arg.string(),
+          tab: t.arg({ type: NoteTabEnum }),
           done: t.arg.boolean(),
         },
-        resolve: async (_root, { id, text, priority, category, done }, ctx) => {
+        resolve: async (_root, args, ctx) => {
+          const { id, text, priority, tagIds, tab, done } = args;
           const note = await ownedNote(ctx, id);
           const $set: Partial<NoteDoc> = {};
           if (text != null) $set.text = parse(noteTextSchema, text);
           if (priority != null) $set.priority = priority;
-          if (category != null) $set.category = category;
+          if (tagIds != null) $set.tagIds = await ownedTagIds(ctx, tagIds);
+          if ("dueAt" in args) $set.dueAt = args.dueAt ? parse(dueAtSchema, args.dueAt) : null;
+          if (tab != null && tab !== note.tab) {
+            if (note.ownedPokemonId) throw badInput("A note on one Pokémon stays on its tab");
+            $set.tab = tab;
+          }
           if (done != null) $set.done = parse(z.boolean(), done);
           await NoteModel.updateOne({ _id: note._id }, { $set });
           forget(ctx, note.accountId);
           const account = await ownedAccount(ctx, note.accountId.toString());
           return { account, me: await me(ctx) };
+        },
+      }),
+
+      createNoteTag: t.field({
+        type: UserRef,
+        description: "Add a note tag. Returns the owner, with `noteTags`.",
+        args: {
+          name: t.arg.string({ required: true }),
+          color: t.arg.string({ required: true, description: "#rrggbb" }),
+        },
+        resolve: async (_root, args, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const name = parse(noteTagNameSchema, args.name);
+          const color = parse(hexColorSchema, args.color);
+          const tags = await ctx.loaders.noteTagsByOwner.load(ownerId.toString());
+          if (tags.length >= NOTE_TAG_LIMIT) {
+            throw badInput(`You can have at most ${NOTE_TAG_LIMIT} tags`);
+          }
+          if (tags.some((t) => t.nameKey === name.toLowerCase())) throw duplicateTagName(name);
+          await NoteTagModel.create({ ownerId, name, nameKey: name.toLowerCase(), color }).catch(
+            rethrowDuplicateTag(name),
+          );
+          ctx.loaders.noteTagsByOwner.clear(ownerId.toString());
+          return me(ctx);
+        },
+      }),
+
+      updateNoteTag: t.field({
+        type: NoteTagRef,
+        description: "Rename or recolor a note tag (leave out what stays).",
+        args: {
+          id: t.arg.id({ required: true }),
+          name: t.arg.string(),
+          color: t.arg.string({ description: "#rrggbb" }),
+        },
+        resolve: async (_root, args, ctx) => {
+          const tag = await ownedTag(ctx, args.id);
+          const $set: Partial<NoteTagDoc> = {};
+          if (args.name != null) {
+            $set.name = parse(noteTagNameSchema, args.name);
+            $set.nameKey = $set.name.toLowerCase();
+          }
+          if (args.color != null) $set.color = parse(hexColorSchema, args.color);
+          await NoteTagModel.updateOne({ _id: tag._id }, { $set }).catch(
+            rethrowDuplicateTag($set.name ?? tag.name),
+          );
+          ctx.loaders.noteTagsByOwner.clear(tag.ownerId.toString());
+          return { ...tag, ...$set };
+        },
+      }),
+
+      deleteNoteTag: t.field({
+        type: UserRef,
+        description: "Delete a note tag and take it off every note. Returns the owner.",
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) => {
+          const tag = await ownedTag(ctx, id);
+          await NoteTagModel.deleteOne({ _id: tag._id });
+          await NoteModel.updateMany(
+            { ownerId: tag.ownerId, tagIds: tag._id },
+            { $pull: { tagIds: tag._id } },
+          );
+          ctx.loaders.noteTagsByOwner.clear(tag.ownerId.toString());
+          return me(ctx);
         },
       }),
 

@@ -1,4 +1,5 @@
-// Notes: one per account and dashboard tab, shown on that tab and in the General tab's feed.
+// Notes: one per account and dashboard tab, shown on that tab and in the General tab's feed. Each
+// note can carry several of the owner's tags and a due date ("Finish by").
 
 import { z } from "zod";
 import { contrastRatio } from "./contrast";
@@ -29,74 +30,56 @@ export const NOTE_PRIORITIES = ["HIGH", "NORMAL"] as const;
 export type NotePriority = (typeof NOTE_PRIORITIES)[number];
 
 /**
- * What kind of action a note is about, so the dashboard can group notes by category. NONE (blank,
- * white) is the default for new notes.
+ * The tags every owner starts with (added the first time their tags are loaded). They were once
+ * fixed categories: `legacyKey` is the old category a note may still have stored, which becomes
+ * this tag (see noteTagsOf in the schema).
  */
-export const NOTE_CATEGORIES = [
-  "NONE",
-  "TRADE",
-  "POWER_UP",
-  "MEDAL",
-  "TRADE_TO_MAIN",
-  "TRADE_TO_ALT",
-  "SPECIAL_RESEARCH",
-  "NEEDS_TM",
-  "NEEDS_ELITE_TM",
-  "EVOLVE_COMMUNITY_DAY",
-  "OTHER",
+export const DEFAULT_NOTE_TAGS = [
+  { legacyKey: "TRADE", name: "Trade", color: "#2563eb" },
+  { legacyKey: "POWER_UP", name: "Power Up", color: "#f59e0b" },
+  { legacyKey: "MEDAL", name: "Medal", color: "#d4af37" },
+  { legacyKey: "TRADE_TO_MAIN", name: "Trade to Main", color: "#16a34a" },
+  { legacyKey: "TRADE_TO_ALT", name: "Trade to Alt", color: "#0891b2" },
+  { legacyKey: "SPECIAL_RESEARCH", name: "Special Research", color: "#7c3aed" },
+  { legacyKey: "NEEDS_TM", name: "Needs TM", color: "#ea580c" },
+  { legacyKey: "NEEDS_ELITE_TM", name: "Needs Elite TM", color: "#c026d3" },
+  { legacyKey: "EVOLVE_COMMUNITY_DAY", name: "Evolve Community Day", color: "#be123c" },
+  { legacyKey: "OTHER", name: "Other", color: "#6b7280" },
 ] as const;
-export type NoteCategory = (typeof NOTE_CATEGORIES)[number];
 
-export const DEFAULT_NOTE_CATEGORY: NoteCategory = "NONE";
-
-const CATEGORY_LABELS: Record<NoteCategory, string> = {
-  NONE: "",
-  TRADE: "Trade",
-  POWER_UP: "Power Up",
-  MEDAL: "Medal",
-  TRADE_TO_MAIN: "Trade to Main",
-  TRADE_TO_ALT: "Trade to Alt",
-  SPECIAL_RESEARCH: "Special Research",
-  NEEDS_TM: "Needs TM",
-  NEEDS_ELITE_TM: "Needs Elite TM",
-  EVOLVE_COMMUNITY_DAY: "Evolve Community Day",
-  OTHER: "Other",
-};
-
-const CATEGORY_COLORS: Record<NoteCategory, string> = {
-  NONE: "#ffffff",
-  TRADE: "#2563eb",
-  POWER_UP: "#f59e0b",
-  MEDAL: "#d4af37",
-  TRADE_TO_MAIN: "#16a34a",
-  TRADE_TO_ALT: "#0891b2",
-  SPECIAL_RESEARCH: "#7c3aed",
-  NEEDS_TM: "#ea580c",
-  NEEDS_ELITE_TM: "#c026d3",
-  EVOLVE_COMMUNITY_DAY: "#be123c",
-  OTHER: "#6b7280",
-};
+/** The old blank category: notes with it get no tag. */
+export const LEGACY_NO_CATEGORY = "NONE";
 
 const LIGHT_TEXT = "#ffffff";
-const DARK_TEXT = "#111827";
+// Pure black, not the theme's near-black: with it, any background reaches 4.5:1 with one of the two.
+const DARK_TEXT = "#000000";
 
-/** Each chip's background, with whichever of white or near-black reads better on it (both
- * tested to keep 4.5:1). */
-export const NOTE_CATEGORY_INFO: Record<
-  NoteCategory,
-  { label: string; background: string; text: string }
-> = Object.fromEntries(
-  NOTE_CATEGORIES.map((category) => {
-    const background = CATEGORY_COLORS[category];
-    const text =
-      contrastRatio(background, LIGHT_TEXT) >= contrastRatio(background, DARK_TEXT)
-        ? LIGHT_TEXT
-        : DARK_TEXT;
-    return [category, { label: CATEGORY_LABELS[category], background, text }];
-  }),
-) as Record<NoteCategory, { label: string; background: string; text: string }>;
+/** The text color for a tag chip on `background`: white or black, whichever reads better. */
+export function tagTextColor(background: string): string {
+  return contrastRatio(background, LIGHT_TEXT) >= contrastRatio(background, DARK_TEXT)
+    ? LIGHT_TEXT
+    : DARK_TEXT;
+}
 
-export const NOTE_MAX = 2000;
+export const NOTE_TAG_NAME_MAX = 30;
+/** The most tags one owner can have. */
+export const NOTE_TAG_LIMIT = 50;
+/** A new tag's color until another is picked. */
+export const DEFAULT_TAG_COLOR = "#3b82f6";
+
+export const noteTagNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Name the tag")
+  .max(NOTE_TAG_NAME_MAX, `Use at most ${NOTE_TAG_NAME_MAX} characters`);
+
+export const hexColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-f]{6}$/i, "Use a color like #3b82f6")
+  .transform((c) => c.toLowerCase());
+
+export const NOTE_MAX = 500;
 
 export const noteTextSchema = z
   .string()
@@ -104,11 +87,51 @@ export const noteTextSchema = z
   .min(1, "Write something first")
   .max(NOTE_MAX, `Use at most ${NOTE_MAX.toLocaleString("en")} characters`);
 
-type SortableNote = { priority: NotePriority; done: boolean; createdAt: string | Date };
+/** A due date as sent by the browser (an ISO time), within a sensible range. */
+export const dueAtSchema = z.iso
+  .datetime({ offset: true, error: "Pick a date and an hour" })
+  .transform((s) => new Date(s))
+  .refine(
+    (d) => d.getUTCFullYear() >= 2000 && d.getUTCFullYear() <= 2100,
+    "Pick a date between 2000 and 2100",
+  );
 
-/** Open notes before done ones, then High before Normal, then newest first. */
+/** A due date being picked: a local date ("2026-08-08") and hour (0–23). */
+export type DueParts = { date: string; hour: number };
+
+/** The ISO time for a local date and hour. */
+export function dueFromParts({ date, hour }: DueParts): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return new Date(y, m - 1, d, hour).toISOString();
+}
+
+/** A due date's local date and hour (for editing it). */
+export function dueParts(value: string | Date): DueParts {
+  const d = new Date(value);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    hour: d.getHours(),
+  };
+}
+
+type SortableNote = {
+  priority: NotePriority;
+  done: boolean;
+  createdAt: string | Date;
+  dueAt?: string | Date | null;
+};
+
+const time = (value: string | Date) => new Date(value).getTime();
+
+/**
+ * Open notes before done ones, then High before Normal, then notes with a due date (soonest first)
+ * before those without, then newest first.
+ */
 export function compareNotes(a: SortableNote, b: SortableNote): number {
   if (a.done !== b.done) return a.done ? 1 : -1;
   if (a.priority !== b.priority) return a.priority === "HIGH" ? -1 : 1;
-  return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  if (!!a.dueAt !== !!b.dueAt) return a.dueAt ? -1 : 1;
+  if (a.dueAt && b.dueAt && time(a.dueAt) !== time(b.dueAt)) return time(a.dueAt) - time(b.dueAt);
+  return time(b.createdAt) - time(a.createdAt);
 }

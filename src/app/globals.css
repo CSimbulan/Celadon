@@ -191,27 +191,6 @@ select.white-options option {
   }
 }
 
-/* Note category dropdowns: a white list whose options each wear their category's colors (set as
-   --option-bg / --option-text on each <option>). Kept after the rules above so these win. */
-select.category-options option {
-  background-color: var(--option-bg);
-  color: var(--option-text);
-}
-@supports (appearance: base-select) {
-  select.category-options option {
-    margin-block: 2px;
-  }
-  select.category-options option:hover,
-  select.category-options option:focus-visible {
-    background-color: var(--option-bg);
-    outline: 2px solid var(--foreground);
-    outline-offset: -2px;
-  }
-  select.category-options option::checkmark {
-    color: var(--option-text);
-  }
-}
-
 @layer base {
   /* Checkboxes drawn in theme colors (a native one is always white inside). Size comes from the
      element's classes (size-4). */
@@ -286,4 +265,39 @@ html[data-side-nav-groups="closed"] [data-side-nav-chevron="groups"],
 html[data-side-nav-accounts="closed"] [data-side-nav-chevron="accounts"],
 html[data-side-nav-bulk="closed"] [data-side-nav-chevron="bulk"] {
   rotate: -90deg;
+}
+
+/* The tag color picker's bars (ColorPicker.tsx): the track is the bar's own gradient (set inline);
+   the thumb is a white ring with a dark edge, visible on any color. */
+input[type="range"].color-bar {
+  appearance: none;
+  height: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  cursor: pointer;
+}
+input[type="range"].color-bar:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}
+input[type="range"].color-bar::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 3px solid #ffffff;
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow:
+    0 0 0 1px #000000,
+    inset 0 0 0 1px #000000;
+}
+input[type="range"].color-bar::-moz-range-thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 3px solid #ffffff;
+  border-radius: 9999px;
+  background: transparent;
+  box-shadow:
+    0 0 0 1px #000000,
+    inset 0 0 0 1px #000000;
 }

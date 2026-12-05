@@ -2,15 +2,7 @@ import mongoose, { Schema, type Model, type Types } from "mongoose";
 import { BATTLE_RATINGS, PARTY_TYPES, type BattleRating, type PartyType } from "../../lib/battle";
 import { OWNED_POKEMON_FLAGS, type OwnedPokemon } from "../../lib/owned-pokemon";
 import type { PokemonEntry } from "../../lib/pokemon";
-import {
-  DEFAULT_NOTE_CATEGORY,
-  NOTE_CATEGORIES,
-  NOTE_PRIORITIES,
-  NOTE_TABS,
-  type NoteCategory,
-  type NotePriority,
-  type NoteTab,
-} from "../../lib/notes";
+import { NOTE_PRIORITIES, NOTE_TABS, type NotePriority, type NoteTab } from "../../lib/notes";
 import { GROUP_COLORS, type GroupColor } from "../../lib/groups";
 import { TEAMS, type Team } from "../../lib/teams";
 import { UNOWN_VARIANTS, type UnownVariant } from "../../lib/unown";
@@ -41,6 +33,9 @@ export interface UserDoc extends Timestamps {
   signInMethods?: string[];
   /** Whether their Wishlist has been given its default columns (only ever once). */
   wishlistSeeded?: boolean;
+  /** Whether they've been given the default note tags, and their notes' old categories turned
+   * into tags (only ever once). */
+  noteTagsSeeded?: boolean;
 }
 
 /** Whether a user's email is confirmed: only an explicit null means it isn't. */
@@ -127,13 +122,28 @@ export interface NoteDoc extends Timestamps {
   tab: NoteTab;
   text: string;
   priority: NotePriority;
-  // Optional because notes saved before categories existed don't have one yet; resolvers fall
-  // back to "OTHER".
-  category?: NoteCategory;
+  /** The owner's tags on it (NoteTagDoc ids). Missing on notes saved before tags. */
+  tagIds?: Types.ObjectId[];
+  /** When it should be finished by, or null. */
+  dueAt?: Date | null;
+  /** The old fixed category, only on notes saved before tags; turned into a tag and removed the
+   * first time the owner's tags load (see noteTagsOf). */
+  category?: string;
   done: boolean;
   /** The one Pokémon this note is about (its own stable id, not its species), or null for a
    * note on the whole account/tab. */
   ownedPokemonId: string | null;
+}
+
+/** One of the owner's note tags: a name and a chip color. Private to its owner. */
+export interface NoteTagDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  name: string;
+  /** Lowercase name, unique per owner, so "Trade" and "trade" can't both exist. */
+  nameKey: string;
+  /** #rrggbb */
+  color: string;
 }
 
 /**
@@ -262,6 +272,7 @@ const userSchema = new Schema<UserDoc>(
     sessionVersion: { type: Number },
     signInMethods: { type: [String], default: undefined },
     wishlistSeeded: { type: Boolean },
+    noteTagsSeeded: { type: Boolean },
   },
   { timestamps: true },
 );
@@ -331,18 +342,27 @@ const noteSchema = new Schema<NoteDoc>(
     tab: { type: String, enum: NOTE_TABS, required: true },
     text: { type: String, required: true },
     priority: { type: String, enum: NOTE_PRIORITIES, required: true, default: "NORMAL" },
-    category: {
-      type: String,
-      enum: NOTE_CATEGORIES,
-      required: true,
-      default: DEFAULT_NOTE_CATEGORY,
-    },
+    tagIds: { type: [ObjectId], ref: "NoteTag", default: [] },
+    dueAt: { type: Date, default: null },
+    // Legacy: read once by the tag migration, never written.
+    category: { type: String },
     done: { type: Boolean, required: true, default: false },
     ownedPokemonId: { type: String, default: null, index: true },
   },
   { timestamps: true },
 );
 noteSchema.index({ ownerId: 1, createdAt: -1 });
+
+const noteTagSchema = new Schema<NoteTagDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    name: { type: String, required: true, trim: true },
+    nameKey: { type: String, required: true },
+    color: { type: String, required: true },
+  },
+  { timestamps: true },
+);
+noteTagSchema.index({ ownerId: 1, nameKey: 1 }, { unique: true });
 
 const pokemonCacheSchema = new Schema<PokemonCacheDoc>({
   _id: { type: String, required: true },
@@ -503,6 +523,7 @@ export const RateLimitModel = model("RateLimit", rateLimitSchema);
 export const GoAccountModel = model("GoAccount", goAccountSchema);
 export const AccountGroupModel = model("AccountGroup", accountGroupSchema);
 export const NoteModel = model("Note", noteSchema);
+export const NoteTagModel = model("NoteTag", noteTagSchema);
 export const PokemonCacheModel = model("PokemonCache", pokemonCacheSchema);
 export const LuckyPairModel = model("LuckyPair", luckyPairSchema);
 export const BattlePartyModel = model("BattleParty", battlePartySchema);

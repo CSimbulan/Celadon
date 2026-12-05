@@ -3,14 +3,16 @@
 import { useState } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
 import { NOTE_TAB_INFO, NOTE_TABS, type NoteTab } from "@/lib/notes";
+import { useNoteTags } from "./NoteTags";
 import { NoteItem } from "./Notes";
 
 const selectClass =
   "border-border bg-surface focus:border-brand-text rounded-lg border px-2 py-1.5 text-sm outline-none";
 
 /**
- * Every note on every account and tab (already sorted: open first, High first, newest first),
- * with filters for the tab and the account, and done notes hidden unless asked for.
+ * Every note on every account and tab (already sorted: open first, High first, soonest due,
+ * newest first), with filters for the tab, the account and a tag, and done notes hidden unless
+ * asked for.
  */
 export function NotesFeed({
   notes,
@@ -28,16 +30,19 @@ export function NotesFeed({
 }) {
   const [tab, setTab] = useState<NoteTab | "">("");
   const [accountId, setAccountId] = useState("");
+  const [tagId, setTagId] = useState("");
   const [showDone, setShowDone] = useState(false);
+  const tags = useNoteTags();
   const names = new Map(accounts.map((a) => [a.id, a.name]));
+  // A deleted tag can't stay picked.
+  const tagFilter = tags.some((t) => t.id === tagId) ? tagId : "";
 
-  const shown = notes.filter(
-    (n) =>
-      (!tab || n.tab === tab) && (!accountId || n.accountId === accountId) && (showDone || !n.done),
-  );
-  const hiddenDone = notes.filter(
-    (n) => n.done && (!tab || n.tab === tab) && (!accountId || n.accountId === accountId),
-  ).length;
+  const matches = (n: NoteFieldsFragment) =>
+    (!tab || n.tab === tab) &&
+    (!accountId || n.accountId === accountId) &&
+    (!tagFilter || n.tags.some((t) => t.id === tagFilter));
+  const shown = notes.filter((n) => matches(n) && (showDone || !n.done));
+  const hiddenDone = notes.filter((n) => n.done && matches(n)).length;
 
   return (
     <section aria-labelledby="notes-feed" className="flex flex-col gap-3">
@@ -70,6 +75,21 @@ export function NotesFeed({
               {filterAccounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {tags.length > 0 && (
+            <select
+              aria-label="Filter by tag"
+              value={tagFilter}
+              onChange={(e) => setTagId(e.target.value)}
+              className={selectClass}
+            >
+              <option value="">All tags</option>
+              {tags.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
                 </option>
               ))}
             </select>

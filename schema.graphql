@@ -281,14 +281,24 @@ type Mutation {
   createGroup(input: GroupInput!): User!
   createNote(
     accountId: ID!
-    category: NoteCategory
+
+    """When it should be finished by (ISO time)."""
+    dueAt: String
 
     """Attach this note to one Pokémon instead of the whole tab."""
     ownedPokemonId: String
     priority: NotePriority
     tab: NoteTab!
+    tagIds: [ID!]
     text: String!
   ): NoteChangePayload!
+
+  """Add a note tag. Returns the owner, with `noteTags`."""
+  createNoteTag(
+    """#rrggbb"""
+    color: String!
+    name: String!
+  ): User!
 
   """Delete an account and everything tracked for it. Returns the owner."""
   deleteAccount(id: ID!): User!
@@ -306,6 +316,9 @@ type Mutation {
   """
   deleteMedal(key: ID!): User!
   deleteNote(id: ID!): NoteChangePayload!
+
+  """Delete a note tag and take it off every note. Returns the owner."""
+  deleteNoteTag(id: ID!): User!
   deleteTradeFodder(id: ID!): User!
 
   """
@@ -382,9 +395,17 @@ type Mutation {
   updateGroup(id: ID!, input: GroupInput!): AccountGroup!
 
   """
-  Change a note's text, priority, category or done state (leave out what stays).
+  Change a note's text, priority, tags, due date, tab or done state (leave out what stays; send dueAt null to clear it). A note on one Pokémon stays on its tab.
   """
-  updateNote(category: NoteCategory, done: Boolean, id: ID!, priority: NotePriority, text: String): NoteChangePayload!
+  updateNote(done: Boolean, dueAt: String, id: ID!, priority: NotePriority, tab: NoteTab, tagIds: [ID!], text: String): NoteChangePayload!
+
+  """Rename or recolor a note tag (leave out what stays)."""
+  updateNoteTag(
+    """#rrggbb"""
+    color: String
+    id: ID!
+    name: String
+  ): NoteTag!
 
   """
   Change an entry's tags, quantity or note (leave out what stays). Changing the tags to match another entry of the same account (and page: regular or bulk) merges the two. Returns the owner.
@@ -399,17 +420,21 @@ type Mutation {
 
 """A General note written while adding an account."""
 input NewAccountNoteInput {
-  category: NoteCategory
+  """When it should be finished by (ISO time)."""
+  dueAt: String
   priority: NotePriority
+  tagIds: [ID!]
   text: String!
 }
 
 type Note {
   account: GoAccount!
   accountId: ID!
-  category: NoteCategory!
   createdAt: String!
   done: Boolean!
+
+  """When it should be finished by (ISO time), or null."""
+  dueAt: String
   id: ID!
 
   """
@@ -418,22 +443,10 @@ type Note {
   ownedPokemonId: String
   priority: NotePriority!
   tab: NoteTab!
-  text: String!
-}
 
-"""What kind of action a note is about, for grouping on the dashboard."""
-enum NoteCategory {
-  EVOLVE_COMMUNITY_DAY
-  MEDAL
-  NEEDS_ELITE_TM
-  NEEDS_TM
-  NONE
-  OTHER
-  POWER_UP
-  SPECIAL_RESEARCH
-  TRADE
-  TRADE_TO_ALT
-  TRADE_TO_MAIN
+  """Its tags, in the owner's tag order."""
+  tags: [NoteTag!]!
+  text: String!
 }
 
 """
@@ -458,6 +471,17 @@ enum NoteTab {
   TRADE
   UNOWN
   WISHLIST
+}
+
+"""One of the owner's note tags."""
+type NoteTag {
+  """The chip's #rrggbb color."""
+  color: String!
+  id: ID!
+  name: String!
+
+  """White or black, whichever reads better on `color`."""
+  textColor: String!
 }
 
 """
@@ -673,7 +697,14 @@ type User {
   medals: [Medal!]!
   name: String
 
-  """Every note on every account: open first, High first, newest first."""
+  """
+  Their note tags, oldest first (the default ones are added the first time).
+  """
+  noteTags: [NoteTag!]!
+
+  """
+  Every note on every account: open first, High first, soonest due, newest first.
+  """
   notes: [Note!]!
 
   """Every account's Pokémon to trade (not the bulk ones), oldest first."""

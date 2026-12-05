@@ -4,43 +4,26 @@ import { useMutation } from "@apollo/client/react";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { EllipsisVertical, Flag } from "lucide-react";
 import Link from "next/link";
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
-import { formatShortDate } from "@/lib/format-date";
+import { formatDueDate, formatShortDate } from "@/lib/format-date";
 import {
-  DEFAULT_NOTE_CATEGORY,
-  NOTE_CATEGORIES,
-  NOTE_CATEGORY_INFO,
+  dueFromParts,
+  dueParts,
   NOTE_MAX,
   NOTE_TAB_INFO,
+  NOTE_TABS,
   noteTextSchema,
-  type NoteCategory,
+  type DueParts,
   type NoteTab,
 } from "@/lib/notes";
 import { DASHBOARD_TABS } from "@/lib/tabs";
 import { CreateNoteMutation, DeleteNoteMutation, UpdateNoteMutation } from "../operations";
 import { ConfirmDelete, Dialog } from "./Dialog";
+import { TagPicker } from "./NoteTags";
 import { Alert, button } from "./ui";
 
 type Note = NoteFieldsFragment;
-
-/** The categories as <option>s, each in its own colors (for a `category-options` select). */
-const categoryOptions = NOTE_CATEGORIES.map((c) => (
-  <option
-    key={c}
-    value={c}
-    // The blank default shows nothing; screen readers still hear a name for it.
-    aria-label={NOTE_CATEGORY_INFO[c].label ? undefined : "No Category"}
-    style={
-      {
-        "--option-bg": NOTE_CATEGORY_INFO[c].background,
-        "--option-text": NOTE_CATEGORY_INFO[c].text,
-      } as CSSProperties
-    }
-  >
-    {NOTE_CATEGORY_INFO[c].label}
-  </option>
-));
 
 /** Whether a tab's page exists yet (so a note can link to it). */
 const tabReady = (tab: NoteTab) =>
@@ -49,21 +32,98 @@ const tabReady = (tab: NoteTab) =>
 const textareaClass =
   "border-border bg-field focus:border-brand-text focus:ring-brand/30 w-full rounded-lg border px-3 py-2 text-base outline-none focus:ring-2 sm:text-sm";
 
+/** "120 / 500" under a note's text box, in red once it's full. `id` is for aria-describedby. */
+function CharCount({ id, length }: { id: string; length: number }) {
+  const full = length >= NOTE_MAX;
+  return (
+    <p
+      id={id}
+      className={`-mt-1 text-right text-xs tabular-nums ${full ? "text-danger-text font-semibold" : "text-muted"}`}
+    >
+      {length.toLocaleString("en")} / {NOTE_MAX.toLocaleString("en")}
+      {full && " (limit reached)"}
+    </p>
+  );
+}
+
 const selectClass =
   "border-border bg-field focus:border-brand-text focus:ring-brand/30 rounded-lg border px-2 py-1.5 text-sm outline-none focus:ring-2";
 
-/** A note being written: its text, whether it's high priority, and its category. */
-export type NoteDraft = { text: string; high: boolean; category: NoteCategory };
+/** "12 AM" … "11 PM" for each hour of the day. */
+const HOURS = Array.from({ length: 24 }, (_, h) => ({
+  value: h,
+  label: `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? "AM" : "PM"}`,
+}));
 
-export const emptyNoteDraft = (): NoteDraft => ({
-  text: "",
-  high: false,
-  category: DEFAULT_NOTE_CATEGORY,
+/** The hour a due date gets when only its date has been picked. */
+const DEFAULT_DUE_HOUR = 12;
+
+/**
+ * A due date: a date box and an hour list, with Clear. Empty (null) until a date is picked.
+ */
+function DueDateFields({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: DueParts | null;
+  onChange: (next: DueParts | null) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <label htmlFor={id}>Due Date</label>
+      <input
+        id={id}
+        type="date"
+        value={value?.date ?? ""}
+        onChange={(e) =>
+          onChange(
+            e.target.value ? { date: e.target.value, hour: value?.hour ?? DEFAULT_DUE_HOUR } : null,
+          )
+        }
+        className={selectClass}
+      />
+      <select
+        aria-label="Due Hour"
+        value={value?.hour ?? DEFAULT_DUE_HOUR}
+        disabled={!value}
+        onChange={(e) => value && onChange({ ...value, hour: Number(e.target.value) })}
+        className={`${selectClass} disabled:opacity-60`}
+      >
+        {HOURS.map((h) => (
+          <option key={h.value} value={h.value}>
+            {h.label}
+          </option>
+        ))}
+      </select>
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className="text-brand-text text-xs underline"
+        >
+          Clear
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A note being written: its text, whether it's high priority, its tags and its due date. */
+export type NoteDraft = { text: string; high: boolean; tagIds: string[]; due: DueParts | null };
+
+export const emptyNoteDraft = (): NoteDraft => ({ text: "", high: false, tagIds: [], due: null });
+
+/** A draft's tags and due date as mutation variables. */
+export const draftExtras = (draft: NoteDraft) => ({
+  tagIds: draft.tagIds,
+  dueAt: draft.due ? dueFromParts(draft.due) : null,
 });
 
 /**
- * The fields of a new note (text, High priority, Category), controlled by the caller. `action` sits
- * at the end of the options row (AddNoteForm's Add Note button).
+ * The fields of a new note (text, High priority, Tags, Due Date), controlled by the caller.
+ * `action` sits at the end of the last row (AddNoteForm's Add Note button).
  */
 export function NoteDraftFields({
   id,
@@ -90,8 +150,10 @@ export function NoteDraftFields({
         rows={3}
         maxLength={NOTE_MAX}
         placeholder="e.g. Work on this account first"
+        aria-describedby={`${id}-count`}
         className={textareaClass}
       />
+      <CharCount id={`${id}-count`} length={draft.text.length} />
       {problem && <Alert tone="error">{problem}</Alert>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">
@@ -104,20 +166,19 @@ export function NoteDraftFields({
             />
             High priority
           </label>
-          <label className="flex items-center gap-2 text-sm">
-            Category
-            <select
-              value={draft.category}
-              onChange={(e) => onChange({ ...draft, category: e.target.value as NoteCategory })}
-              style={{
-                background: NOTE_CATEGORY_INFO[draft.category].background,
-                color: NOTE_CATEGORY_INFO[draft.category].text,
-              }}
-              className={`white-options category-options ${selectClass} min-w-16`}
-            >
-              {categoryOptions}
-            </select>
-          </label>
+          <div className="flex items-center gap-2 text-sm">
+            <label htmlFor={`${id}-tags`}>Tags</label>
+            <TagPicker
+              id={`${id}-tags`}
+              value={draft.tagIds}
+              onChange={(tagIds) => onChange({ ...draft, tagIds })}
+            />
+          </div>
+          <DueDateFields
+            id={`${id}-due`}
+            value={draft.due}
+            onChange={(due) => onChange({ ...draft, due })}
+          />
         </div>
         {action}
       </div>
@@ -151,8 +212,8 @@ export function AddNoteForm({
     const sent = draft;
     // Clear straight away, so the next note can be typed while this one saves (clearing after
     // the save would wipe it). If the save fails, the note comes back unless something new was
-    // typed meanwhile. The category stays, for writing several of the same kind.
-    setDraft((d) => ({ ...d, text: "", high: false }));
+    // typed meanwhile. The tags stay, for writing several of the same kind.
+    setDraft((d) => ({ ...d, text: "", high: false, due: null }));
     try {
       await create({
         variables: {
@@ -160,7 +221,7 @@ export function AddNoteForm({
           tab,
           text: parsed.data,
           priority: sent.high ? "HIGH" : "NORMAL",
-          category: sent.category,
+          ...draftExtras(sent),
           ownedPokemonId: ownedPokemonId ?? null,
         },
       });
@@ -190,26 +251,42 @@ export function AddNoteForm({
   );
 }
 
+/** What Edit changes on a note: its text, due date and tab. */
+type NoteEdit = { text: string; due: DueParts | null; tab: NoteTab };
+
+const editOf = (note: Note): NoteEdit => ({
+  text: note.text,
+  due: note.dueAt ? dueParts(note.dueAt) : null,
+  tab: note.tab,
+});
+
 /**
- * One note: a done checkbox, its text, priority and date, and a menu to edit, change priority
- * or delete it. `accountName` (in the feed) shows which account and tab it belongs to.
+ * One note: a done checkbox, its text, tags, due date, priority and date, and a menu to edit
+ * (text, due date, tab), change priority or delete it. `accountName` (in the feed) shows which
+ * account and tab it belongs to.
  */
 export function NoteItem({ note, accountName }: { note: Note; accountName?: string }) {
   const [update] = useMutation(UpdateNoteMutation);
   const [remove, { loading: deleting }] = useMutation(DeleteNoteMutation);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(note.text);
+  const [draft, setDraft] = useState(() => editOf(note));
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const high = note.priority === "HIGH";
-  // The checkbox ticks straight away; it goes back if saving fails.
+  // The checkbox and tags change straight away; they go back if saving fails.
   const [doneShown, setDoneShown] = useState<boolean | null>(null);
+  const [tagsShown, setTagsShown] = useState<string[] | null>(null);
+  // When the note was drawn, to tell whether its due date has passed.
+  const [now] = useState(() => Date.now());
   const tab = NOTE_TAB_INFO[note.tab];
+  const overdue = !!note.dueAt && !note.done && new Date(note.dueAt).getTime() < now;
 
   const change = (variables: {
     text?: string;
     priority?: "HIGH" | "NORMAL";
-    category?: NoteCategory;
+    tagIds?: string[];
+    dueAt?: string | null;
+    tab?: NoteTab;
     done?: boolean;
   }) => {
     setProblem(null);
@@ -219,15 +296,19 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
     });
   };
 
-  async function saveText(event: FormEvent) {
+  async function saveEdit(event: FormEvent) {
     event.preventDefault();
-    const parsed = noteTextSchema.safeParse(draft);
+    const parsed = noteTextSchema.safeParse(draft.text);
     if (!parsed.success) {
       setProblem(parsed.error.issues[0]?.message ?? "Check the note");
       return;
     }
     try {
-      await change({ text: parsed.data });
+      await change({
+        text: parsed.data,
+        dueAt: draft.due ? dueFromParts(draft.due) : null,
+        ...(draft.tab !== note.tab ? { tab: draft.tab } : {}),
+      });
       setEditing(false);
     } catch {
       // shown from `problem`
@@ -268,22 +349,46 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
           </p>
         )}
         {editing ? (
-          <form onSubmit={saveText} noValidate className="flex flex-col gap-2">
+          <form onSubmit={saveEdit} noValidate className="flex flex-col gap-2">
             <textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              value={draft.text}
+              onChange={(e) => setDraft({ ...draft, text: e.target.value })}
               rows={3}
               maxLength={NOTE_MAX}
               aria-label="Note text"
+              aria-describedby={`note-${note.id}-count`}
               autoFocus
               className={textareaClass}
             />
+            <CharCount id={`note-${note.id}-count`} length={draft.text.length} />
+            <DueDateFields
+              id={`note-${note.id}-due`}
+              value={draft.due}
+              onChange={(due) => setDraft({ ...draft, due })}
+            />
+            {/* A note on one Pokémon stays with that Pokémon, on its tab. */}
+            {!note.ownedPokemonId && (
+              <label className="flex items-center gap-2 text-sm">
+                Tab
+                <select
+                  value={draft.tab}
+                  onChange={(e) => setDraft({ ...draft, tab: e.target.value as NoteTab })}
+                  className={selectClass}
+                >
+                  {NOTE_TABS.map((t) => (
+                    <option key={t} value={t}>
+                      {NOTE_TAB_INFO[t].label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 className={button.cancel}
                 onClick={() => {
-                  setDraft(note.text);
+                  setDraft(editOf(note));
                   setEditing(false);
                   setProblem(null);
                 }}
@@ -305,29 +410,33 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
             {note.text}
           </p>
         )}
-        <p className="text-muted mt-1 flex flex-wrap items-center gap-2 text-xs">
-          <select
-            value={note.category}
-            onChange={(e) =>
-              void change({ category: e.target.value as NoteCategory }).catch(() => {})
-            }
-            aria-label="Category"
-            style={{
-              background: NOTE_CATEGORY_INFO[note.category].background,
-              color: NOTE_CATEGORY_INFO[note.category].text,
+        <div className="text-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <TagPicker
+            compact
+            value={tagsShown ?? note.tags.map((t) => t.id)}
+            onChange={(tagIds) => {
+              setTagsShown(tagIds);
+              void change({ tagIds })
+                .catch(() => {})
+                .finally(() => setTagsShown(null));
             }}
-            className="white-options category-options min-w-10 rounded-full border-transparent px-2 py-0.5 text-xs font-medium"
-          >
-            {categoryOptions}
-          </select>
+          />
+          {note.dueAt && (
+            <span className={overdue ? "text-danger-text font-semibold" : "text-foreground"}>
+              Finish by: <time dateTime={note.dueAt}>{formatDueDate(note.dueAt)}</time>
+              {overdue && <span className="sr-only"> (overdue)</span>}
+            </span>
+          )}
           {high && (
             <span className="inline-flex items-center gap-1 font-semibold text-danger-text">
               <Flag size={12} aria-hidden />
               High priority
             </span>
           )}
-          <time dateTime={note.createdAt}>{formatShortDate(note.createdAt)}</time>
-        </p>
+          <span>
+            Created on: <time dateTime={note.createdAt}>{formatShortDate(note.createdAt)}</time>
+          </span>
+        </div>
         {problem && (
           <Alert tone="error" className="mt-2">
             {problem}
@@ -349,7 +458,7 @@ export function NoteItem({ note, accountName }: { note: Note; accountName?: stri
             <button
               type="button"
               onClick={() => {
-                setDraft(note.text);
+                setDraft(editOf(note));
                 setEditing(true);
               }}
               className="flex w-full rounded-md px-3 py-2 data-focus:bg-highlight"

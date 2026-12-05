@@ -15,7 +15,7 @@ import {
   newGroupProblem as groupProblemIn,
 } from "./GroupChoice";
 import type { Group } from "./Groups";
-import { emptyNoteDraft, NoteDraftFields, type NoteDraft } from "./Notes";
+import { draftExtras, emptyNoteDraft, NoteDraftFields, type NoteDraft } from "./Notes";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
 
@@ -125,7 +125,7 @@ export function AddAccountDialog({
             ? {
                 text: noteText.data,
                 priority: note.high ? "HIGH" : "NORMAL",
-                category: note.category,
+                ...draftExtras(note),
               }
             : null,
         },

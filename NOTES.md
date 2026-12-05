@@ -226,6 +226,26 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   does this: medal and text chips pick medals (name, description, category), account chips pick
   accounts, like the Wishlist (`matchesAccount` + `matchesItem`). It replaced the medal-name box.
 
+## Notes and tags
+
+- A note belongs to one account and one tab (changeable in Edit, except a note on one Pokémon,
+  which stays on its tab), has High/Normal priority, any number of the owner's tags (`tagIds`) and
+  an optional due date (`dueAt`, shown "Finish by: Aug 8 7:00 PM" in the viewer's time zone, red
+  when overdue). It's picked as a date and an hour (`DueDateFields` in `Notes.tsx`).
+- Order everywhere (`compareNotes` in `src/lib/notes.ts`): open before done, High first, then due
+  soonest first, then notes without a due date, newest first.
+- Tags are a collection (`NoteTag`, unique name per owner, ignoring case, at most 50) managed on
+  `/tags` (avatar menu → Tags; `TagsManager.tsx`, `ColorPicker.tsx` with Hue / Shade / Lightness
+  bars and a Hex box). Each chip's text is white or pure black, whichever contrasts more
+  (`tagTextColor`; pure black so any color reaches 4.5:1, tested over a sweep of colors).
+- Seeding: the first time an owner's tags load (`noteTagsOf` in `src/server/graphql/note-tags.ts`,
+  behind the `noteTagsByOwner` loader), they get `DEFAULT_NOTE_TAGS` (the old fixed categories),
+  and notes still holding an old `category` get the matching tag and lose the field; then
+  `noteTagsSeeded` is set, so deleting every tag leaves none. `tagsOfNote` also maps a leftover
+  `category`, for notes read earlier in the same request.
+- Deleting a tag `$pull`s it from every note; the mutation returns `me { noteTags notes { tags } }`
+  so Apollo updates every list.
+
 ## Battle parties
 
 - Pokémon details (`OwnedPokemonDetails.tsx`): with the IVs and base stats, level and CP fill

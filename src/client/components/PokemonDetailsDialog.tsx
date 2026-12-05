@@ -8,7 +8,7 @@ import { noteTextSchema } from "@/lib/notes";
 import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
 import { CreateNoteMutation, SetBattlePartyMutation } from "../operations";
 import { Dialog } from "./Dialog";
-import { AddNoteForm, emptyNoteDraft, NoteDraftFields, NoteItem } from "./Notes";
+import { AddNoteForm, draftExtras, emptyNoteDraft, NoteDraftFields, NoteItem } from "./Notes";
 import {
   baseName,
   FlagToggles,
@@ -162,7 +162,7 @@ function PokemonEditor({
             tab: "BATTLE",
             text: noteText.data,
             priority: note.high ? "HIGH" : "NORMAL",
-            category: note.category,
+            ...draftExtras(note),
             ownedPokemonId: draft.id,
           },
         });

@@ -9,6 +9,7 @@ function makeCache() {
         fields: {
           accounts: { merge: false },
           notes: { merge: false },
+          noteTags: { merge: false },
           luckyPairs: { merge: false },
           tradeFodder: { merge: false },
           bulkTradeFodder: { merge: false },
@@ -26,6 +27,7 @@ function makeCache() {
         },
       },
       AccountGroup: { fields: { tags: { merge: false } } },
+      Note: { fields: { tags: { merge: false } } },
       BattleParty: { fields: { members: { merge: false } } },
       WishlistMark: { fields: { slots: { merge: false } } },
       UnownCollection: {
