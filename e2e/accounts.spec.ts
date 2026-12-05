@@ -118,6 +118,48 @@ test("add accounts, edit cells in place, sort and delete", async ({ page }) => {
   await expect.poll(() => rowNames(page)).toEqual(["Misty"]);
 });
 
+test("counts show when they last changed; the table fits a 1440px screen", async ({
+  page,
+  isMobile,
+}) => {
+  await signIn(page);
+  // 15 W's: the widest name allowed.
+  await addAccount(page, "WWWWWWWWWWWWWWW", {
+    Level: "80",
+    "Friend Code": "1234 5678 9012",
+    "Referral Code": "ABCD1234EF",
+    "Raid Passes": "99999",
+    "Remote Raid Passes": "99999",
+    "Max Particles": "99999",
+  });
+
+  // Coins were left at 0, so they've never been updated; a new number stamps the time.
+  const coins = page.getByRole("button", { name: "Coins for WWWWWWWWWWWWWWW: 0. Edit" });
+  await coins.hover();
+  await expect(coins).toHaveAttribute("title", "Not updated yet");
+  await coins.click();
+  await page.getByRole("textbox", { name: "Coins for WWWWWWWWWWWWWWW" }).fill("99999");
+  await page.keyboard.press("Enter");
+  const saved = page.getByRole("button", { name: "Coins for WWWWWWWWWWWWWWW: 99999. Edit" });
+  await saved.hover();
+  await expect(saved).toHaveAttribute("title", /^Updated just now \(/);
+
+  // Still there after a reload (the server keeps the time).
+  await page.reload();
+  await saved.hover();
+  await expect(saved).toHaveAttribute("title", /^Updated (just now|1 minute ago) \(/);
+
+  // With the side nav open, a 1440px window shows every column without scrolling sideways.
+  if (isMobile) return;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("#side-nav")).toBeVisible();
+  const overflow = await page.locator("table").evaluate((table) => {
+    const box = table.closest(".overflow-x-auto")!;
+    return box.scrollWidth - box.clientWidth;
+  });
+  expect(overflow).toBe(0);
+});
+
 test("notes on an account show in the feed, High first, done hidden", async ({ page }) => {
   await signIn(page);
   await addAccount(page, "Brock");

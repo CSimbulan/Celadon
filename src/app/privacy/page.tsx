@@ -35,11 +35,12 @@ export default function PrivacyPage() {
       </p>
       <p>
         <strong>What you enter.</strong> The Pokémon GO account details you add to Celadon, such as
-        trainer names, teams, levels, friend codes, referral codes, item counts, whether each is a
-        bulk account or a favorite and which is your main account, the groups you put them in (with
-        their names, tags, colors and favorites), your notes (with their due dates and the tags you
-        put on them, which have the names and colors you choose) and your tracker entries. Celadon
-        never asks for your Pokémon GO passwords; please don&apos;t put them in notes.
+        trainer names, teams, levels, friend codes, referral codes, item counts (and when you last
+        changed them), whether each is a bulk account or a favorite and which is your main account,
+        the groups you put them in (with their names, tags, colors and favorites), your notes (with
+        their due dates and the tags you put on them, which have the names and colors you choose)
+        and your tracker entries. Celadon never asks for your Pokémon GO passwords; please
+        don&apos;t put them in notes.
       </p>
       <p>
         <strong>Security records.</strong> To keep accounts safe we briefly keep:

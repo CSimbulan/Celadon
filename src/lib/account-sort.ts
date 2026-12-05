@@ -12,6 +12,7 @@ export const ACCOUNT_SORT_KEYS = [
   "raidPasses",
   "remoteRaidPasses",
   "maxParticles",
+  "coins",
 ] as const;
 export type AccountSortKey = (typeof ACCOUNT_SORT_KEYS)[number];
 export type AccountSort = { key: AccountSortKey; dir: "asc" | "desc" };
@@ -27,6 +28,7 @@ export const SORT_LABELS: Record<AccountSortKey, string> = {
   raidPasses: "Raid Passes",
   remoteRaidPasses: "Remote Raid Passes",
   maxParticles: "Max Particles",
+  coins: "Coins",
 };
 
 /** Columns that read best biggest-first the first time they're clicked. */
@@ -35,6 +37,7 @@ export const DESCENDING_FIRST: readonly AccountSortKey[] = [
   "raidPasses",
   "remoteRaidPasses",
   "maxParticles",
+  "coins",
 ];
 
 type Sortable = {
@@ -44,6 +47,7 @@ type Sortable = {
   raidPasses: number;
   remoteRaidPasses: number;
   maxParticles: number;
+  coins: number;
 };
 
 type SortOptions<T> = {

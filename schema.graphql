@@ -13,6 +13,7 @@ Account fields. Leave a field out to keep it (or, when creating, to use its defa
 """
 input AccountInput {
   bulk: Boolean
+  coins: Int
 
   """The main account can't be unstarred."""
   favorite: Boolean
@@ -94,6 +95,10 @@ type GoAccount {
   A bulk account: pages hide it unless their Show bulk accounts toggle is on.
   """
   bulk: Boolean!
+  coins: Int!
+
+  """When coins last changed, or null if it never has."""
+  coinsUpdatedAt: String
   createdAt: String!
 
   """
@@ -113,6 +118,9 @@ type GoAccount {
   main: Boolean!
   maxParticles: Int!
 
+  """When maxParticles last changed, or null if it never has."""
+  maxParticlesUpdatedAt: String
+
   """Its progress on each medal above 0."""
   medalProgress: [MedalProgress!]!
   name: String!
@@ -127,8 +135,14 @@ type GoAccount {
   """
   position(tab: NoteTab = GENERAL): String!
   raidPasses: Int!
+
+  """When raidPasses last changed, or null if it never has."""
+  raidPassesUpdatedAt: String
   referralCode: String!
   remoteRaidPasses: Int!
+
+  """When remoteRaidPasses last changed, or null if it never has."""
+  remoteRaidPassesUpdatedAt: String
   team: Team!
 
   """Which Unown letters it has, per kind."""

@@ -70,7 +70,7 @@ async function errorCode(userId: string | null, source: string, variableValues?:
   return result.errors[0].extensions?.code;
 }
 
-const ACCOUNT_FIELDS = `id name team level friendCode referralCode raidPasses remoteRaidPasses maxParticles`;
+const ACCOUNT_FIELDS = `id name team level friendCode referralCode raidPasses remoteRaidPasses maxParticles coins raidPassesUpdatedAt remoteRaidPassesUpdatedAt maxParticlesUpdatedAt coinsUpdatedAt`;
 
 async function addAccount(userId: string, input: object) {
   const data = await run(
@@ -109,6 +109,11 @@ describe("accounts", () => {
       raidPasses: 0,
       remoteRaidPasses: 0,
       maxParticles: 0,
+      coins: 0,
+      raidPassesUpdatedAt: null,
+      remoteRaidPassesUpdatedAt: null,
+      maxParticlesUpdatedAt: null,
+      coinsUpdatedAt: null,
     });
     await addAccount(ann, { name: "Misty" });
     await addAccount(ann, { name: "Brock" });
@@ -216,6 +221,50 @@ describe("accounts", () => {
     const cleared = await run(ann, update, { id, input: { friendCode: "" } });
     expect(cleared.updateAccount.friendCode).toBe("");
     expect(await errorCode(ann, update, { id, input: { name: "" } })).toBe("BAD_USER_INPUT");
+  });
+
+  it("remember when each count last changed", async () => {
+    const before = Date.now();
+    const created = (await addAccount(ann, { name: "Ash", raidPasses: 2, coins: 0 })) as Record<
+      string,
+      unknown
+    >;
+    // A count entered above 0 is stamped when the account is added; one left at 0 isn't.
+    expect(Date.parse(created.raidPassesUpdatedAt as string)).toBeGreaterThanOrEqual(before);
+    expect(created.coinsUpdatedAt).toBeNull();
+    expect(created.maxParticlesUpdatedAt).toBeNull();
+
+    const id = created.id as string;
+    const update = `mutation ($id: ID!, $input: AccountInput!) { updateAccount(id: $id, input: $input) { ${ACCOUNT_FIELDS} } }`;
+    const coins = (await run(ann, update, { id, input: { coins: 1200 } })).updateAccount;
+    expect(coins.coins).toBe(1200);
+    expect(Date.parse(coins.coinsUpdatedAt)).toBeGreaterThanOrEqual(before);
+    // Other counts keep their own times.
+    expect(coins.raidPassesUpdatedAt).toBe(created.raidPassesUpdatedAt);
+    expect(coins.maxParticlesUpdatedAt).toBeNull();
+
+    // Saving the same number, or another field, doesn't move a count's time.
+    await GoAccountModel.updateOne(
+      { _id: id },
+      { $set: { coinsUpdatedAt: new Date("2026-01-01T00:00:00Z") } },
+    );
+    const same = (await run(ann, update, { id, input: { coins: 1200, level: 20 } })).updateAccount;
+    expect(same.coinsUpdatedAt).toBe("2026-01-01T00:00:00.000Z");
+    expect(same.raidPassesUpdatedAt).toBe(created.raidPassesUpdatedAt);
+    const changed = (await run(ann, update, { id, input: { coins: 1100 } })).updateAccount;
+    expect(Date.parse(changed.coinsUpdatedAt)).toBeGreaterThanOrEqual(before);
+  });
+
+  it("read coins as 0 on accounts saved before coins were tracked", async () => {
+    const { id } = await addAccount(ann, { name: "Old" });
+    await GoAccountModel.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(id) },
+      { $unset: { coins: "", coinsUpdatedAt: "" } },
+    );
+    const { me } = await run(ann, `{ me { accounts { coins coinsUpdatedAt } } }`);
+    expect(me.accounts).toEqual([{ coins: 0, coinsUpdatedAt: null }]);
+    const update = `mutation ($id: ID!) { updateAccount(id: $id, input: { coins: 0 }) { coinsUpdatedAt } }`;
+    expect((await run(ann, update, { id })).updateAccount.coinsUpdatedAt).toBeNull();
   });
 
   it("move between neighbours, and to the end", async () => {

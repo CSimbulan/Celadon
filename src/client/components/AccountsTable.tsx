@@ -16,9 +16,12 @@ import {
   fieldError,
   formatFriendCode,
   NAME_MAX,
+  TRACKED_COUNTS,
+  updatedAtKey,
   type AccountPatch,
 } from "@/lib/accounts";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
+import { describeUpdated } from "@/lib/updated";
 import {
   DeleteAccountMutation,
   SetMainAccountMutation,
@@ -44,36 +47,44 @@ type Column = {
   label: string;
   sortKey?: AccountSortKey;
   numeric?: boolean;
+  /** The heading may wrap onto two lines (the column is kept narrow). */
+  wrap?: boolean;
   className?: string;
 };
 
 const COLUMNS: Column[] = [
   { key: "name", label: "Name", sortKey: "name", className: "min-w-36" },
-  { key: "team", label: "Team", sortKey: "team", className: "w-32" },
-  { key: "level", label: "Level", sortKey: "level", numeric: true, className: "w-20" },
-  { key: "friendCode", label: "Friend Code", className: "min-w-44" },
-  { key: "referralCode", label: "Referral Code", className: "min-w-32" },
+  { key: "team", label: "Team", sortKey: "team", className: "w-28" },
+  { key: "level", label: "Level", sortKey: "level", numeric: true, className: "w-16" },
+  { key: "friendCode", label: "Friend Code", className: "min-w-42" },
+  { key: "referralCode", label: "Referral Code", className: "min-w-28" },
+  // The counts' headings wrap onto two lines, so the table fits a 1440px screen with the side
+  // nav open.
   {
     key: "raidPasses",
     label: "Raid Passes",
     sortKey: "raidPasses",
     numeric: true,
-    className: "w-24",
+    wrap: true,
+    className: "w-18",
   },
   {
     key: "remoteRaidPasses",
     label: "Remote Raid Passes",
     sortKey: "remoteRaidPasses",
     numeric: true,
-    className: "w-28",
+    wrap: true,
+    className: "w-22",
   },
   {
     key: "maxParticles",
     label: "Max Particles",
     sortKey: "maxParticles",
     numeric: true,
-    className: "w-28",
+    wrap: true,
+    className: "w-18",
   },
+  { key: "coins", label: "Coins", sortKey: "coins", numeric: true, wrap: true, className: "w-18" },
 ];
 
 /**
@@ -131,10 +142,18 @@ export function AccountsTable({
   function save(account: DashboardAccount, patch: AccountPatch) {
     setProblem(null);
     const clean = accountPatchSchema.parse(patch);
+    // The server stamps a count that changes; do the same here so its tooltip is right at once.
+    const now = new Date().toISOString();
+    const stamps = Object.fromEntries(
+      TRACKED_COUNTS.filter((k) => clean[k] !== undefined && clean[k] !== account[k]).map((k) => [
+        updatedAtKey(k),
+        now,
+      ]),
+    );
     update({
       variables: { id: account.id, input: clean },
       optimisticResponse: {
-        updateAccount: { ...stripNotes(account), ...clean, __typename: "GoAccount" },
+        updateAccount: { ...stripNotes(account), ...clean, ...stamps, __typename: "GoAccount" },
       },
     }).catch((err: Error) => setProblem(`Couldn't save ${account.name}: ${err.message}`));
   }
@@ -198,7 +217,8 @@ export function AccountsTable({
                         : undefined
                     }
                     className={
-                      `px-3 py-2 font-semibold whitespace-nowrap ${col.className ?? ""} ` +
+                      `px-2 py-2 align-bottom font-semibold ${col.className ?? ""} ` +
+                      (col.wrap ? "leading-tight " : "whitespace-nowrap ") +
                       (col.numeric ? "text-right " : "") +
                       (i === 0 ? "bg-surface sticky left-0 z-[1]" : "")
                     }
@@ -215,7 +235,7 @@ export function AccountsTable({
                     )}
                   </th>
                 ))}
-                <th scope="col" className="px-3 py-2 font-semibold">
+                <th scope="col" className="px-2 py-2 align-bottom font-semibold">
                   Notes
                 </th>
                 <th className="w-10" aria-label="Actions" />
@@ -304,7 +324,9 @@ function SortButton({
       type="button"
       onClick={onClick}
       className={
-        "inline-flex items-center gap-1 hover:underline " + (active ? "text-foreground" : "")
+        // A wrapped heading lines up with its column (right for numbers).
+        "inline-flex items-center gap-1 [text-align:inherit] hover:underline " +
+        (active ? "text-foreground" : "")
       }
     >
       {label}
@@ -341,13 +363,12 @@ function AccountRow({
 
   const text = (key: "name" | "friendCode" | "referralCode") => (raw: string) =>
     fieldError(key, raw);
-  const number =
-    (key: "level" | "raidPasses" | "remoteRaidPasses" | "maxParticles") => (raw: string) =>
-      fieldError(key, raw.trim() === "" ? NaN : Number(raw.replace(/,/g, "")));
+  const number = (key: "level" | (typeof TRACKED_COUNTS)[number]) => (raw: string) =>
+    fieldError(key, raw.trim() === "" ? NaN : Number(raw.replace(/,/g, "")));
   const toNumber = (raw: string) => Number(raw.replace(/,/g, ""));
 
   const cell = (children: ReactNode, extra = "", style?: CSSProperties) => (
-    <td className={`px-3 py-1.5 align-middle ${extra}`} style={style}>
+    <td className={`px-2 py-1.5 align-middle ${extra}`} style={style}>
       {children}
     </td>
   );
@@ -363,8 +384,12 @@ function AccountRow({
           onSave={(v) => onSave({ name: v })}
           maxLength={NAME_MAX}
           display={
-            <span className="flex items-center gap-1.5">
-              <span className="font-medium">{account.name}</span>
+            // Room for a typical 15-character trainer name (NAME_MAX) and its marks. Only unusually
+            // wide ones (all W's or M's) are cut short, shown whole on hover.
+            <span className="flex max-w-52 items-center gap-1.5">
+              <span className="min-w-0 truncate font-medium" title={account.name}>
+                {account.name}
+              </span>
               <AccountMarks account={account} />
             </span>
           }
@@ -417,14 +442,15 @@ function AccountRow({
           }
         />,
       )}
-      {(["raidPasses", "remoteRaidPasses", "maxParticles"] as const).map((key) => (
-        <td key={key} className="px-3 py-1.5 align-middle">
+      {TRACKED_COUNTS.map((key) => (
+        <td key={key} className="px-2 py-1.5 align-middle">
           <EditableCell
             label={`${COLUMNS.find((c) => c.key === key)!.label} for ${name}`}
             value={String(account[key])}
             display={account[key].toLocaleString()}
             validate={number(key)}
             onSave={(v) => onSave({ [key]: toNumber(v) })}
+            hint={() => describeUpdated(account[updatedAtKey(key)])}
             numeric
           />
         </td>

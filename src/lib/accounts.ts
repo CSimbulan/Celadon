@@ -7,7 +7,8 @@ import { TEAMS } from "./teams";
 export const LEVEL = { min: 1, max: 80 } as const;
 /** Generous caps that only stop typos (a few thousand raid passes is already a lot). */
 export const COUNT_MAX = 99_999;
-export const NAME_MAX = 40;
+/** Pokémon GO trainer names are at most 15 characters. */
+export const NAME_MAX = 15;
 export const REFERRAL_MAX = 20;
 
 /** "1234 5678 9012" or "123456789012" → "123456789012"; spaces and dashes are ignored. */
@@ -55,6 +56,7 @@ export const accountPatchSchema = z.object({
   raidPasses: count("Raid passes").optional(),
   remoteRaidPasses: count("Remote raid passes").optional(),
   maxParticles: count("Max Particles").optional(),
+  coins: count("Coins").optional(),
   bulk: z.boolean().optional(),
   favorite: z.boolean().optional(),
 });
@@ -74,9 +76,18 @@ export const ACCOUNT_DEFAULTS = {
   raidPasses: 0,
   remoteRaidPasses: 0,
   maxParticles: 0,
+  coins: 0,
   bulk: false,
   favorite: false,
 } as const;
+
+/** The counts that remember when they last changed (shown when hovering their General cell). */
+export const TRACKED_COUNTS = ["raidPasses", "remoteRaidPasses", "maxParticles", "coins"] as const;
+export type TrackedCount = (typeof TRACKED_COUNTS)[number];
+export type UpdatedAtKey = `${TrackedCount}UpdatedAt`;
+
+/** "coins" → "coinsUpdatedAt": the field holding when that count last changed. */
+export const updatedAtKey = <K extends TrackedCount>(key: K) => `${key}UpdatedAt` as const;
 
 /** The first problem with a value for one field, or null if it's fine. */
 export function fieldError<K extends keyof AccountPatch>(key: K, value: unknown): string | null {

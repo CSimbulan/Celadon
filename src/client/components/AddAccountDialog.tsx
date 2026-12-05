@@ -2,7 +2,7 @@
 
 import { useMutation } from "@apollo/client/react";
 import { useState, type FormEvent } from "react";
-import { COUNT_MAX, fieldError, LEVEL, newAccountSchema } from "@/lib/accounts";
+import { COUNT_MAX, fieldError, LEVEL, NAME_MAX, newAccountSchema } from "@/lib/accounts";
 import { noteTextSchema } from "@/lib/notes";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { CreateAccountMutation } from "../operations";
@@ -28,10 +28,11 @@ const EMPTY = {
   raidPasses: "0",
   remoteRaidPasses: "0",
   maxParticles: "0",
+  coins: "0",
 };
 type Draft = typeof EMPTY;
 
-const NUMBER_FIELDS = ["level", "raidPasses", "remoteRaidPasses", "maxParticles"] as const;
+const NUMBER_FIELDS = ["level", "raidPasses", "remoteRaidPasses", "maxParticles", "coins"] as const;
 
 /** The typed values as an account input; numbers that aren't numbers stay NaN, so Zod says so. */
 function toInput(draft: Draft) {
@@ -207,7 +208,11 @@ export function AddAccountDialog({
             </Alert>
           )}
           <div className="sm:col-span-2">
-            {field("name", "Name", { autoFocus: true, placeholder: "Trainer name", maxLength: 40 })}
+            {field("name", "Name", {
+              autoFocus: true,
+              placeholder: "Trainer name",
+              maxLength: NAME_MAX,
+            })}
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="add-account-team" className="text-sm font-medium">
@@ -253,6 +258,7 @@ export function AddAccountDialog({
           {field("raidPasses", "Raid Passes", { inputMode: "numeric", max: COUNT_MAX })}
           {field("remoteRaidPasses", "Remote Raid Passes", { inputMode: "numeric" })}
           {field("maxParticles", "Max Particles", { inputMode: "numeric" })}
+          {field("coins", "Coins", { inputMode: "numeric" })}
           <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
             <input
               type="checkbox"

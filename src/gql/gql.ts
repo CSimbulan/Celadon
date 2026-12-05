@@ -14,8 +14,8 @@ import type { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-
  * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
  */
 type Documents = {
-    "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    groupId\n    bulk\n    favorite\n    main\n  }\n": typeof types.AccountFieldsFragmentDoc,
-    "\n  fragment SortFields on GoAccount {\n    name\n    team\n    level\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    groupId\n    bulk\n    favorite\n    main\n    generalPosition: position(tab: GENERAL)\n  }\n": typeof types.SortFieldsFragmentDoc,
+    "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    raidPassesUpdatedAt\n    remoteRaidPassesUpdatedAt\n    maxParticlesUpdatedAt\n    coinsUpdatedAt\n    groupId\n    bulk\n    favorite\n    main\n  }\n": typeof types.AccountFieldsFragmentDoc,
+    "\n  fragment SortFields on GoAccount {\n    name\n    team\n    level\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    groupId\n    bulk\n    favorite\n    main\n    generalPosition: position(tab: GENERAL)\n  }\n": typeof types.SortFieldsFragmentDoc,
     "\n  fragment GroupFields on AccountGroup {\n    id\n    name\n    tags\n    favorite\n    color\n  }\n": typeof types.GroupFieldsFragmentDoc,
     "\n  fragment NoteTagFields on NoteTag {\n    id\n    name\n    color\n    textColor\n  }\n": typeof types.NoteTagFieldsFragmentDoc,
     "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    tags {\n      ...NoteTagFields\n    }\n    dueAt\n    ownedPokemonId\n    done\n    createdAt\n  }\n": typeof types.NoteFieldsFragmentDoc,
@@ -75,8 +75,8 @@ type Documents = {
     "\n  mutation DeleteMedal($key: ID!) {\n    deleteMedal(key: $key) {\n      id\n      medals {\n        ...MedalFields\n      }\n      accounts {\n        id\n        medalProgress {\n          id\n          medalKey\n          progress\n          tier\n        }\n      }\n    }\n  }\n": typeof types.DeleteMedalDocument,
 };
 const documents: Documents = {
-    "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    groupId\n    bulk\n    favorite\n    main\n  }\n": types.AccountFieldsFragmentDoc,
-    "\n  fragment SortFields on GoAccount {\n    name\n    team\n    level\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    groupId\n    bulk\n    favorite\n    main\n    generalPosition: position(tab: GENERAL)\n  }\n": types.SortFieldsFragmentDoc,
+    "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    raidPassesUpdatedAt\n    remoteRaidPassesUpdatedAt\n    maxParticlesUpdatedAt\n    coinsUpdatedAt\n    groupId\n    bulk\n    favorite\n    main\n  }\n": types.AccountFieldsFragmentDoc,
+    "\n  fragment SortFields on GoAccount {\n    name\n    team\n    level\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    groupId\n    bulk\n    favorite\n    main\n    generalPosition: position(tab: GENERAL)\n  }\n": types.SortFieldsFragmentDoc,
     "\n  fragment GroupFields on AccountGroup {\n    id\n    name\n    tags\n    favorite\n    color\n  }\n": types.GroupFieldsFragmentDoc,
     "\n  fragment NoteTagFields on NoteTag {\n    id\n    name\n    color\n    textColor\n  }\n": types.NoteTagFieldsFragmentDoc,
     "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    tags {\n      ...NoteTagFields\n    }\n    dueAt\n    ownedPokemonId\n    done\n    createdAt\n  }\n": types.NoteFieldsFragmentDoc,
@@ -153,11 +153,11 @@ export function graphql(source: string): unknown;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    groupId\n    bulk\n    favorite\n    main\n  }\n"): (typeof documents)["\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    groupId\n    bulk\n    favorite\n    main\n  }\n"];
+export function graphql(source: "\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    raidPassesUpdatedAt\n    remoteRaidPassesUpdatedAt\n    maxParticlesUpdatedAt\n    coinsUpdatedAt\n    groupId\n    bulk\n    favorite\n    main\n  }\n"): (typeof documents)["\n  fragment AccountFields on GoAccount {\n    id\n    name\n    team\n    level\n    friendCode\n    referralCode\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    raidPassesUpdatedAt\n    remoteRaidPassesUpdatedAt\n    maxParticlesUpdatedAt\n    coinsUpdatedAt\n    groupId\n    bulk\n    favorite\n    main\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  fragment SortFields on GoAccount {\n    name\n    team\n    level\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    groupId\n    bulk\n    favorite\n    main\n    generalPosition: position(tab: GENERAL)\n  }\n"): (typeof documents)["\n  fragment SortFields on GoAccount {\n    name\n    team\n    level\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    groupId\n    bulk\n    favorite\n    main\n    generalPosition: position(tab: GENERAL)\n  }\n"];
+export function graphql(source: "\n  fragment SortFields on GoAccount {\n    name\n    team\n    level\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    groupId\n    bulk\n    favorite\n    main\n    generalPosition: position(tab: GENERAL)\n  }\n"): (typeof documents)["\n  fragment SortFields on GoAccount {\n    name\n    team\n    level\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    groupId\n    bulk\n    favorite\n    main\n    generalPosition: position(tab: GENERAL)\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

@@ -16,6 +16,7 @@ export function EditableCell({
   numeric,
   maxLength,
   placeholder,
+  hint,
 }: {
   /** What the cell is, for screen readers ("Raid passes for Ash"). */
   label: string;
@@ -29,8 +30,13 @@ export function EditableCell({
   numeric?: boolean;
   maxLength?: number;
   placeholder?: string;
+  /** Tooltip text, worked out when the pointer or focus reaches the cell (so "3 minutes ago"
+   * is current, and the server and browser render the same). */
+  hint?: () => string;
 }) {
   const [editing, setEditing] = useState(false);
+  const [hintText, setHintText] = useState<string | undefined>(undefined);
+  const showHint = hint ? () => setHintText(hint()) : undefined;
   const [draft, setDraft] = useState(value);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -74,6 +80,11 @@ export function EditableCell({
         ref={cell}
         type="button"
         onClick={start}
+        onPointerEnter={showHint}
+        // Also on move: after a save the pointer is often already over the cell.
+        onPointerMove={showHint}
+        onFocus={showHint}
+        title={hint ? hintText : undefined}
         aria-label={`${label}: ${value || "empty"}. Edit`}
         className={
           "hover:border-border focus-visible:border-brand-text -mx-1 block w-[calc(100%+0.5rem)] min-w-0 truncate rounded-md border border-transparent px-1 py-1 outline-none " +

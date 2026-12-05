@@ -41,8 +41,14 @@ describe("account fields", () => {
     expect(fieldError("level", 40.5)).toBe("Level must be a whole number");
     expect(fieldError("raidPasses", -1)).toBe("Raid passes can't be negative");
     expect(fieldError("maxParticles", 100_000)).toMatch(/at most 99,999/);
+    expect(fieldError("coins", 5_000)).toBeNull();
+    expect(fieldError("coins", -5)).toBe("Coins can't be negative");
+    expect(fieldError("coins", 2.5)).toBe("Coins must be a whole number");
+    expect(fieldError("coins", 100_000)).toMatch(/at most 99,999/);
     expect(fieldError("referralCode", "AB-12")).toBe("A referral code is letters and numbers");
     expect(fieldError("name", " ")).toBe("Enter a name");
+    expect(fieldError("name", "A".repeat(15))).toBeNull();
+    expect(fieldError("name", "A".repeat(16))).toBe("Use at most 15 characters");
   });
 
   it("need a name only when creating", () => {
@@ -98,8 +104,8 @@ describe("bulk account names", () => {
       "The last number must be at least 1",
     );
     expect(problem({ prefix: "  ", last: 5, digits: 2, startAt: 0 })).toBe("Enter a name prefix");
-    expect(problem({ prefix: "a".repeat(37), last: 5, digits: 4, startAt: 0 })).toBe(
-      "With 4 digits the prefix can be at most 36 characters",
+    expect(problem({ prefix: "a".repeat(12), last: 5, digits: 4, startAt: 0 })).toBe(
+      "With 4 digits the prefix can be at most 11 characters",
     );
     expect(problem({ prefix: "a", last: 5, digits: 7, startAt: 0 })).toBe("Digits must be 1 to 6");
   });

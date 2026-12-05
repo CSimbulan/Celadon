@@ -13,6 +13,11 @@ export const AccountFields = graphql(`
     raidPasses
     remoteRaidPasses
     maxParticles
+    coins
+    raidPassesUpdatedAt
+    remoteRaidPassesUpdatedAt
+    maxParticlesUpdatedAt
+    coinsUpdatedAt
     groupId
     bulk
     favorite
@@ -30,6 +35,7 @@ export const SortFields = graphql(`
     raidPasses
     remoteRaidPasses
     maxParticles
+    coins
     groupId
     bulk
     favorite

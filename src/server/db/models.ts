@@ -87,6 +87,14 @@ export interface GoAccountDoc extends Timestamps {
   raidPasses: number;
   remoteRaidPasses: number;
   maxParticles: number;
+  /** PokéCoins. Missing on accounts saved before coins were tracked (read as 0). */
+  coins?: number;
+  /** When each count last changed (set by the server when a save changes it), or null/missing
+   * if it never has. */
+  raidPassesUpdatedAt?: Date | null;
+  remoteRaidPassesUpdatedAt?: Date | null;
+  maxParticlesUpdatedAt?: Date | null;
+  coinsUpdatedAt?: Date | null;
   /** Fractional-index key for the owner's order (src/lib/position.ts) on each dashboard tab,
    * so dragging on one tab doesn't reorder the others. Unset until the account is dragged on
    * that tab; GENERAL is always set and is what every other tab falls back to until then. */
@@ -313,6 +321,11 @@ const goAccountSchema = new Schema<GoAccountDoc>(
     raidPasses: { type: Number, required: true, default: 0 },
     remoteRaidPasses: { type: Number, required: true, default: 0 },
     maxParticles: { type: Number, required: true, default: 0 },
+    coins: { type: Number, required: true, default: 0 },
+    raidPassesUpdatedAt: { type: Date, default: null },
+    remoteRaidPassesUpdatedAt: { type: Date, default: null },
+    maxParticlesUpdatedAt: { type: Date, default: null },
+    coinsUpdatedAt: { type: Date, default: null },
     bulk: { type: Boolean, default: false },
     favorite: { type: Boolean, default: false },
     main: { type: Boolean, default: false },

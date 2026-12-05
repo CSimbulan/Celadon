@@ -9,7 +9,10 @@ import { TeamEmblem } from "@/client/components/TeamChip";
 // The landing page for signed-out visitors; signed-in people go straight to the dashboard.
 
 const FEATURES = [
-  { title: "General", text: "Every account at a glance: team, level, raid passes, Max Particles." },
+  {
+    title: "General",
+    text: "Every account at a glance: team, level, raid passes, Max Particles, coins.",
+  },
   { title: "Lucky Chart", text: "Which of your accounts are lucky friends with each other." },
   { title: "Battle Parties", text: "A party per type, so you know which account needs work." },
   { title: "Outbox", text: "The Pokémon each alt account will send to your main." },

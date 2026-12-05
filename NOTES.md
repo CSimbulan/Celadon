@@ -93,6 +93,15 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - Account order: fractional `position` keys (`src/lib/position.ts`, from Maple Flow); `moveAccount`
   takes neighbour ids. Column sorts are `src/lib/account-sort.ts`, remembered per device in
   localStorage (`celadon.accountSort`). Rows drag only by their grip.
+- Counts with a time (`TRACKED_COUNTS` in `src/lib/accounts.ts`: raid passes, remote raid passes,
+  Max Particles, coins): the server sets `<count>UpdatedAt` when `updateAccount` changes the number
+  (the same number doesn't count) and when `createAccount` gets one above 0. General shows it as
+  the cell's tooltip (`describeUpdated` in `src/lib/updated.ts`, worked out on hover so it's
+  current and SSR-safe). Accounts saved before coins existed read `coins` as 0.
+- General's table fits 1440px with the side nav open (checked in `e2e/accounts.spec.ts`): count
+  headings wrap to two lines in fixed-width columns, the name column has room for a typical
+  15-character name (`NAME_MAX`, Pokémon GO's trainer name limit) and its marks (only all-W/M names
+  are cut short), cells use `px-2`. Check the width again when adding a column.
 - Tables (General, Battle Parties, Lucky Chart, Unown, Wishlist, Medals) box groups and drag like the card pages:
   both use `useGroupedDrag` and `GroupedDragContext` (`Groups.tsx`), so every fix there applies to
   both. `DraggableRows.tsx` draws a table's runs, one `<tbody>` each: a group's box (2px border in

@@ -10,6 +10,9 @@ import {
   bulkAccountsSchema,
   bulkNames,
   newAccountSchema,
+  TRACKED_COUNTS,
+  updatedAtKey,
+  type UpdatedAtKey,
 } from "../../lib/accounts";
 import {
   compareNotes,
@@ -834,6 +837,20 @@ function buildSchema() {
       raidPasses: t.exposeInt("raidPasses"),
       remoteRaidPasses: t.exposeInt("remoteRaidPasses"),
       maxParticles: t.exposeInt("maxParticles"),
+      coins: t.int({ resolve: (a) => a.coins ?? 0 }),
+      ...Object.fromEntries(
+        TRACKED_COUNTS.map((key) => [
+          updatedAtKey(key),
+          t.string({
+            nullable: true,
+            description: `When ${key} last changed, or null if it never has.`,
+            resolve: (a) => {
+              const at = a[updatedAtKey(key)];
+              return at ? iso(at) : null;
+            },
+          }),
+        ]),
+      ),
       bulk: t.boolean({
         description: "A bulk account: pages hide it unless their Show bulk accounts toggle is on.",
         resolve: (a) => a.bulk ?? false,
@@ -985,6 +1002,7 @@ function buildSchema() {
       raidPasses: t.int(),
       remoteRaidPasses: t.int(),
       maxParticles: t.int(),
+      coins: t.int(),
       bulk: t.boolean(),
       favorite: t.boolean({ description: "The main account can't be unstarred." }),
     }),
@@ -1102,9 +1120,18 @@ function buildSchema() {
           const group = await groupFor();
           const last = (await accountsOf(ownerId)).at(-1);
           const [position] = positionsAfter(last ? positionOn(last, "GENERAL") : null, 1);
+          // Counts entered above 0 count as updated now; ones left at 0 were never entered.
+          const now = new Date();
+          const stamps = Object.fromEntries(
+            TRACKED_COUNTS.filter((key) => (fields[key] ?? 0) > 0).map((key) => [
+              updatedAtKey(key),
+              now,
+            ]),
+          );
           const account = await GoAccountModel.create({
             ...ACCOUNT_DEFAULTS,
             ...fields,
+            ...stamps,
             ownerId,
             groupId: group?._id ?? null,
             positions: { GENERAL: position },
@@ -1201,9 +1228,17 @@ function buildSchema() {
           if (fields.favorite === false && account.main) {
             throw badInput("The main account is always a favorite");
           }
+          // A count that really changes remembers when (hovering its General cell shows it).
+          const now = new Date();
+          const stamps: Partial<Record<UpdatedAtKey, Date>> = {};
+          for (const key of TRACKED_COUNTS) {
+            if (fields[key] !== undefined && fields[key] !== (account[key] ?? 0)) {
+              stamps[updatedAtKey(key)] = now;
+            }
+          }
           const updated = await GoAccountModel.findByIdAndUpdate(
             account._id,
-            { $set: fields },
+            { $set: { ...fields, ...stamps } },
             { returnDocument: "after" },
           ).lean<GoAccountDoc>();
           forget(ctx, account._id);
