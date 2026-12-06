@@ -341,7 +341,7 @@ function AccountCard({
   );
   const members = pendingMembers ?? keyedMembers;
   const slots = Array.from({ length: PARTY_MAX }, (_, i) => members[i] ?? null);
-  // This party's notes: notes on one Pokémon count on that Pokémon's card instead.
+  // This party's notes, its Pokémon's included (each also counts on that Pokémon's card).
   const openNotes = account.notes.filter((n) => noteOnPage(n, "BATTLE", type) && !n.done).length;
 
   const slotSensors = useSensors(

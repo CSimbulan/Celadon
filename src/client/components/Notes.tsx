@@ -767,10 +767,8 @@ function AccountNotes({
   subTab?: string | null;
 }) {
   const [allTabs, setAllTabs] = useState(tab === "GENERAL");
-  // The account's own notes: ones on a single Pokémon belong to that Pokémon.
-  const notes = account.notes.filter((n) =>
-    allTabs ? !n.ownedPokemonId : noteOnPage(n, tab, subTab),
-  );
+  // Notes on one party Pokémon are included too (on its party's type), and say which Pokémon.
+  const notes = allTabs ? account.notes : account.notes.filter((n) => noteOnPage(n, tab, subTab));
   return (
     <div className="flex flex-col gap-4">
       <AddNoteForm accountId={account.id} tab={tab} subTab={subTab} />
@@ -787,7 +785,11 @@ function AccountNotes({
         <ul className="flex flex-col gap-2" aria-label="Notes">
           {notes.map((note) => (
             // On a page holding several sub-tabs (the Battle Parties grid), each note says which.
-            <NoteItem key={note.id} note={note} showTab={allTabs || (!subTab && !!note.subTab)} />
+            <NoteItem
+              key={note.id}
+              note={note}
+              showTab={allTabs || (!subTab && !!note.subTab) || !!note.ownedPokemonId}
+            />
           ))}
         </ul>
       ) : (

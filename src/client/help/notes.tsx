@@ -40,7 +40,8 @@ export const notesHelp: HelpTopic = {
         <p>
           <Ui>Show notes from every tab</Ui> lists this account&apos;s notes from all tabs, each
           with its tab&apos;s name. It starts on when opened from Accounts and off elsewhere. Notes
-          on a single Pokémon show only with that Pokémon (and in the Accounts feed).
+          on a single party Pokémon count among that party&apos;s Battle notes and name their
+          Pokémon.
         </p>
       </HelpSection>
 

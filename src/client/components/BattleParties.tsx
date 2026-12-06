@@ -18,6 +18,7 @@ import {
 } from "@/lib/battle";
 import { levelRank, type Rank } from "@/lib/battle-rank";
 import { BATTLE_FLAGS } from "@/lib/owned-pokemon";
+import { noteOnPage } from "@/lib/notes";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { BattlePartiesQuery } from "../operations";
 import { battlePartiesHelp } from "../help/battle";
@@ -341,9 +342,7 @@ export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
   const needingWork = allParties.filter((p) => needsWork(p.rating)).length;
 
   const notesButton = (account: Account) => {
-    const open = account.notes.filter(
-      (n) => n.tab === "BATTLE" && !n.done && !n.ownedPokemonId,
-    ).length;
+    const open = account.notes.filter((n) => noteOnPage(n, "BATTLE") && !n.done).length;
     return (
       <button
         type="button"

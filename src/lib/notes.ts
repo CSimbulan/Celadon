@@ -97,18 +97,18 @@ export function noteLinks(
 }
 
 /**
- * Whether a page's notes dialog and note count include this account-level note: one of `tab`'s,
- * and on `subTab` exactly when a sub-tab page asks. Unasked (`subTab` undefined), Battle Parties
- * takes every Battle note (its grid holds every type), while the main Outbox page takes only
- * notes on no sub-tab (Bulk is a page beside it). Notes on one Pokémon are never included: they
- * show with that Pokémon.
+ * Whether a page's notes dialog and note count include this note: one of `tab`'s, and on `subTab`
+ * exactly when a sub-tab page asks. Unasked (`subTab` undefined), Battle Parties takes every
+ * Battle note (its grid holds every type), while the main Outbox page takes only notes on no
+ * sub-tab (Bulk is a page beside it). Notes on one party Pokémon are on its party's type, so they
+ * count for that party and the account's Battle notes as well as on the Pokémon's own card.
  */
 export function noteOnPage(
-  note: { tab: NoteTab; subTab?: string | null; ownedPokemonId?: string | null },
+  note: { tab: NoteTab; subTab?: string | null },
   tab: NoteTab,
   subTab?: string | null,
 ): boolean {
-  if (note.tab !== tab || note.ownedPokemonId) return false;
+  if (note.tab !== tab) return false;
   if (subTab !== undefined) return (note.subTab ?? null) === subTab;
   return tab === "BATTLE" || !note.subTab;
 }

@@ -366,7 +366,9 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   sub-tabs have no `subTab`: `Note.subTab` works it out from the party holding the Pokémon, and
   `Note.ownedPokemon` gives its name. Which notes a page counts and lists is `noteOnPage`: a type
   page or Edit Party only that type's, the Battle grid every Battle note, the main Outbox page
-  only notes on no sub-tab, Bulk only Bulk's.
+  only notes on no sub-tab, Bulk only Bulk's. Notes on one party Pokémon count on its type like
+  any other (party badge, Edit Party list, the account's Battle notes) and also on the Pokémon's
+  card; lists show their breadcrumb so the Pokémon is named.
 - Where a note is shows as breadcrumb links (`noteLinks`, `NoteLocation`), scoped to its account:
   `/battle/<account>` › `/battle/fire/<account>` › `/battle/fire/<account>?pokemon=<id>`, which
   opens that Pokémon's details (`BattleTypeView` `openPokemon`; closing drops the query).
@@ -384,7 +386,7 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 - Deleting a tag `$pull`s it from every note; the mutation returns `me { noteTags notes { tags } }`
   so Apollo updates every list.
 - `NotesDialog` has a "Show notes from every tab" switch: on by default on Accounts, off elsewhere,
-  reset each open (inner `AccountNotes` keyed by account). Notes on one Pokémon never show there.
+  reset each open (inner `AccountNotes` keyed by account). Notes on one Pokémon show there too.
 - Unsaved notes: `useUnsavedNotesGuard(onClose)` gives a dialog `guard` (context wrapper),
   `requestClose` and a "Discard Changes?" `confirm`; note boxes call `useReportUnsaved(dirty)`
   (`AddNoteForm`: `draftUnsaved`; `NoteItem`: an edit with changes). Used by `NotesDialog`,

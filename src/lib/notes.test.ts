@@ -154,7 +154,11 @@ describe("sub-tabs", () => {
     expect(noteOnPage(fire, "BATTLE")).toBe(true);
     expect(noteOnPage(fire, "BATTLE", "FIRE")).toBe(true);
     expect(noteOnPage(fire, "BATTLE", "WATER")).toBe(false);
-    expect(noteOnPage({ ...fire, ownedPokemonId: "p1" }, "BATTLE", "FIRE")).toBe(false);
+    // A note on one party Pokémon also counts for its party and the account's Battle notes.
+    const firePokemon = { ...fire, ownedPokemonId: "p1" };
+    expect(noteOnPage(firePokemon, "BATTLE")).toBe(true);
+    expect(noteOnPage(firePokemon, "BATTLE", "FIRE")).toBe(true);
+    expect(noteOnPage(firePokemon, "BATTLE", "WATER")).toBe(false);
     expect(noteOnPage(outbox, "TRADE")).toBe(true);
     expect(noteOnPage(bulk, "TRADE")).toBe(false);
     expect(noteOnPage(bulk, "TRADE", "BULK")).toBe(true);

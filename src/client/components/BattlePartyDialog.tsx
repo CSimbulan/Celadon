@@ -136,7 +136,7 @@ function PartyEditor({
   const full = members.length >= PARTY_MAX;
   const typeLabel = partyTypeLabel(target.type);
   const searchType = onlyType ? pickerType(target.type) : undefined;
-  // This party's notes (its type's sub-tab). Notes on one Pokémon live in that Pokémon's details.
+  // This party's notes (its type's sub-tab), its Pokémon's included: those say which Pokémon.
   const accountNotes = target.notes.filter((n) => noteOnPage(n, "BATTLE", target.type));
 
   const replace = (i: number, next: Member) => {
@@ -342,7 +342,7 @@ function PartyEditor({
         {accountNotes.length > 0 ? (
           <ul className="flex flex-col gap-2" aria-label="Notes">
             {accountNotes.map((note) => (
-              <NoteItem key={note.id} note={note} />
+              <NoteItem key={note.id} note={note} showTab={!!note.ownedPokemonId} />
             ))}
           </ul>
         ) : (

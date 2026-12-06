@@ -264,7 +264,8 @@ export const editPartyHelp: HelpTopic = {
         <p>
           This party&apos;s notes: one written here is on its type (Battle Parties › Fire), and the
           pencil&apos;s count is of these. Notes save as soon as you add or change them, apart from
-          Save. Notes on one Pokémon are kept with that Pokémon instead.
+          Save. Notes on one Pokémon in this party are listed and counted here too, each naming its
+          Pokémon, and also show on that Pokémon&apos;s card.
         </p>
       </HelpSection>
     </>
