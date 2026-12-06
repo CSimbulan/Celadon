@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { Medal as MedalIcon, Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { MedalFieldsFragment, MedalsQuery as MedalsData } from "@/gql/graphql";
 import {
   CATEGORY_LABELS,
@@ -65,10 +65,34 @@ const MEDAL_PICTURE_PX: Record<View, number> = { compact: 40, detailed: 36 };
 const CATEGORY_ROW = "h-7";
 const UNDER_CATEGORY_ROW = "top-7";
 
+/**
+ * Above this many cells (rows × medals), a row far from view draws one empty cell until it's
+ * scrolled near (300 accounts × 72 medals drew 120k elements and took ~8 s).
+ */
+export const MEDAL_EAGER_CELLS = 60 * 60;
+
+/** A not-yet-drawn row's height in each view, close to a drawn one's. */
+const ROW_PX: Record<View, number> = { compact: 57, detailed: 77 };
+
+/**
+ * Each account's entries by medal, worked out once per account object (Apollo gives an account a
+ * new object when its progress changes, so this never goes stale).
+ */
+const entryMaps = new WeakMap<Account, Map<string, MedalEntry>>();
+
 /** An account's entry on a medal: its count, or only a tier, or neither. */
 function entryOf(account: Account, medal: Medal): MedalEntry {
-  const p = account.medalProgress.find((e) => e.medalKey === medal.id);
-  return p ? { progress: p.progress ?? null, tier: p.tier ?? null } : NO_ENTRY;
+  let entries = entryMaps.get(account);
+  if (!entries) {
+    entries = new Map(
+      account.medalProgress.map((p) => [
+        p.medalKey,
+        { progress: p.progress ?? null, tier: p.tier ?? null },
+      ]),
+    );
+    entryMaps.set(account, entries);
+  }
+  return entries.get(medal.id) ?? NO_ENTRY;
 }
 
 const tierFor = (account: Account, medal: Medal) =>
@@ -77,6 +101,100 @@ const tierFor = (account: Account, medal: Medal) =>
 /** "Not Platinum Yet": medals some account hasn't finished. */
 const unfinished = (medal: Medal, accounts: readonly Account[]) =>
   accounts.some((a) => tierFor(a, medal) !== "PLATINUM");
+
+type CellsProps = {
+  account: Account;
+  columns: readonly Medal[];
+  view: View;
+  platinumDetails: (typeof PLATINUM_DETAILS)[number];
+  rankStyle: RankStyle;
+  /** Wait to draw until the row is near view (big tables, see MEDAL_EAGER_CELLS). */
+  lazy: boolean;
+  /** The box that scrolls the table. */
+  root: RefObject<HTMLDivElement | null>;
+  onOpen: (accountId: string, medalId: string) => void;
+};
+
+/**
+ * One account's cells. Memoized, so hovering a column or opening a cell doesn't redraw every row;
+ * the hovered column's highlight is a style rule on `data-medal-col` instead.
+ */
+const MedalCells = memo(function MedalCells({
+  account,
+  columns,
+  view,
+  platinumDetails,
+  rankStyle,
+  lazy,
+  root,
+  onOpen,
+}: CellsProps) {
+  const [near, setNear] = useState(!lazy);
+  const placeholder = useRef<HTMLTableCellElement>(null);
+  const waiting = lazy && !near;
+  useEffect(() => {
+    const el = placeholder.current;
+    if (!waiting || !el) return;
+    const observer = new IntersectionObserver(
+      (seen) => {
+        if (seen.some((e) => e.isIntersecting)) setNear(true);
+      },
+      { root: root.current, rootMargin: "800px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [waiting, root]);
+
+  if (waiting) {
+    return <td ref={placeholder} colSpan={columns.length} style={{ height: ROW_PX[view] }} />;
+  }
+  return columns.map((medal, i) => {
+    const firstOfCategory = i === 0 || columns[i - 1]!.category !== medal.category;
+    const { progress } = entryOf(account, medal);
+    const tier = tierFor(account, medal);
+    // The badge only: Compact, a medal with no count (only a tier, or nothing yet), and platinum
+    // medals in Detailed unless their details are asked for.
+    const badgeOnly =
+      view === "compact" || progress == null || (platinumDetails === "off" && tier === "PLATINUM");
+    const rank =
+      rankStyle === "image" ? (
+        <MedalPicture medalKey={medal.id} tier={tier} size={MEDAL_PICTURE_PX[view]} />
+      ) : (
+        <TierBadge tier={tier} />
+      );
+    const width = `${MEDAL_COLUMN_REM[view]}rem`;
+    return (
+      <td
+        key={medal.id}
+        data-medal-col={i}
+        style={{ width, minWidth: width, maxWidth: width }}
+        className={`p-0.5 align-middle ${firstOfCategory ? "border-border border-l" : ""}`}
+      >
+        <button
+          type="button"
+          aria-label={`${medal.name} for ${account.name}`}
+          aria-haspopup="dialog"
+          title={`${medal.name} for ${account.name}: ${progress != null ? formatNumber(progress) : tier ? `${TIER_INFO[tier].label}, no count` : "none yet"}`}
+          onClick={() => onOpen(account.id, medal.id)}
+          className={
+            "hover:bg-highlight flex w-full rounded-md px-1.5 py-1.5 " +
+            (badgeOnly ? "items-center justify-center" : "flex-col items-center gap-0.5")
+          }
+        >
+          {badgeOnly ? (
+            rank
+          ) : (
+            <>
+              {rank}
+              <span className="truncate text-xs tabular-nums">{formatNumber(progress)}</span>
+              <NextTierBar targets={medal.targets} progress={progress} size="small" />
+            </>
+          )}
+        </button>
+      </td>
+    );
+  });
+});
 
 /**
  * The Medal tracker: accounts (rows, draggable) against medals (columns, grouped by category).
@@ -172,7 +290,16 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     category: c,
     medals: shown.filter((m) => m.category === c),
   })).filter((g) => g.medals.length > 0);
-  const columns = groups.flatMap((g) => g.medals);
+  const columnKey = groups.flatMap((g) => g.medals.map((m) => m.id)).join(" ");
+  // The same array while the same medals are shown, so rows' cells aren't redrawn needlessly.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- columnKey stands for groups
+  const columns = useMemo(() => groups.flatMap((g) => g.medals), [columnKey, medals]);
+  const lazyRows = accounts.length * columns.length > MEDAL_EAGER_CELLS;
+  const hoveredCol = hoveredMedal ? columns.findIndex((m) => m.id === hoveredMedal) : -1;
+  const openCell = useCallback(
+    (accountId: string, medalId: string) => setCell({ accountId, medalId }),
+    [],
+  );
   const boxHeight = useFitHeight(boxRef, columns.length > 0);
 
   const cellAccount = cell && accounts.find((a) => a.id === cell.accountId);
@@ -209,44 +336,6 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
       setProblem(`Couldn't save ${account.name}'s ${medal.name}: ${err.message}`),
     );
   }
-
-  const progressCell = (account: Account, medal: Medal) => {
-    const { progress } = entryOf(account, medal);
-    const tier = tierFor(account, medal);
-    // The badge only: Compact, a medal with no count (only a tier, or nothing yet), and platinum
-    // medals in Detailed unless their details are asked for.
-    const badgeOnly =
-      view === "compact" || progress == null || (platinumDetails === "off" && tier === "PLATINUM");
-    const rank =
-      rankStyle === "image" ? (
-        <MedalPicture medalKey={medal.id} tier={tier} size={MEDAL_PICTURE_PX[view]} />
-      ) : (
-        <TierBadge tier={tier} />
-      );
-    return (
-      <button
-        type="button"
-        aria-label={`${medal.name} for ${account.name}`}
-        aria-haspopup="dialog"
-        title={`${medal.name} for ${account.name}: ${progress != null ? formatNumber(progress) : tier ? `${TIER_INFO[tier].label}, no count` : "none yet"}`}
-        onClick={() => setCell({ accountId: account.id, medalId: medal.id })}
-        className={
-          "hover:bg-highlight flex w-full rounded-md px-1.5 py-1.5 " +
-          (badgeOnly ? "items-center justify-center" : "flex-col items-center gap-0.5")
-        }
-      >
-        {badgeOnly ? (
-          rank
-        ) : (
-          <>
-            {rank}
-            <span className="truncate text-xs tabular-nums">{formatNumber(progress)}</span>
-            <NextTierBar targets={medal.targets} progress={progress} size="small" />
-          </>
-        )}
-      </button>
-    );
-  };
 
   const notesButton = (account: Account) => {
     const count = account.notes.filter((n) => n.tab === "MEDALS" && !n.done).length;
@@ -363,6 +452,9 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
               className="border-border bg-surface w-fit max-w-full overflow-auto rounded-xl border"
               style={{ maxHeight: boxHeight }}
             >
+              {hoveredCol >= 0 && (
+                <style>{`[data-medal-col="${hoveredCol}"]{background-color:var(--color-highlight)}`}</style>
+              )}
               <TableDragContext drag={drag}>
                 <table className="border-collapse text-sm">
                   <thead>
@@ -434,17 +526,16 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                             {notesButton(account)}
                           </span>
                         </th>
-                        {groups.map(({ medals }) =>
-                          medals.map((medal, i) => (
-                            <td
-                              key={medal.id}
-                              style={columnStyle}
-                              className={`p-0.5 align-middle ${i === 0 ? "border-border border-l" : ""} ${hoveredMedal === medal.id ? "bg-highlight" : ""}`}
-                            >
-                              {progressCell(account, medal)}
-                            </td>
-                          )),
-                        )}
+                        <MedalCells
+                          account={account}
+                          columns={columns}
+                          view={view}
+                          platinumDetails={platinumDetails}
+                          rankStyle={rankStyle}
+                          lazy={lazyRows}
+                          root={boxRef}
+                          onOpen={openCell}
+                        />
                       </tr>
                     )}
                   />

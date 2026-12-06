@@ -119,8 +119,9 @@ function PokemonEditor({
     setDraft(next);
     setProblem(null);
   };
-  const [allTypes, setAllTypes] = useState(false);
-  const searchType = allTypes ? undefined : pickerType(target.type);
+  // Every Pokémon can be picked; the checkbox narrows the search to the party's type.
+  const [onlyType, setOnlyType] = useState(false);
+  const searchType = onlyType ? pickerType(target.type) : undefined;
   // A note written while adding a new Pokémon, created once the Pokémon is saved.
   const [note, setNote] = useState(emptyNoteDraft);
   // Set once a new Pokémon is in the party, so retrying a failed note doesn't add it twice.
@@ -227,15 +228,15 @@ function PokemonEditor({
               )
             }
           />
-          {/* A Generic party already searches every type. */}
+          {/* A Generic party has no type to narrow to. */}
           {pickerType(target.type) && (
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={allTypes}
-                onChange={(e) => setAllTypes(e.target.checked)}
+                checked={onlyType}
+                onChange={(e) => setOnlyType(e.target.checked)}
               />
-              Show all types
+              Only {partyTypeLabel(target.type)} type
             </label>
           )}
         </div>

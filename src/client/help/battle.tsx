@@ -53,8 +53,9 @@ export const battlePartiesHelp: HelpTopic = {
     <>
       <p>
         Your best attackers for each type, per account: a party of up to 6 Pokémon for each of the
-        18 types, plus a <Ui>Generic</Ui> party that takes any type. The grid shows every
-        account&apos;s parties at once, and the line above it counts how many need work.
+        18 types (Normal last), plus a <Ui>Generic</Ui> party. Any Pokémon can go in any party. The
+        grid shows every account&apos;s parties at once, and the line above it counts how many need
+        work.
       </p>
 
       <HelpSection title="Grid">
@@ -237,9 +238,9 @@ export const editPartyHelp: HelpTopic = {
       <HelpSection title="Pokémon">
         <HelpList>
           <li>
-            <Ui>Add Pokémon</Ui> searches this type&apos;s Pokémon by name, form or dex number, and
-            forgives small typos in longer names. Tick <Ui>Show all types</Ui> to search every type
-            (Generic parties always do).
+            <Ui>Add Pokémon</Ui> searches every Pokémon by name, form or dex number, and forgives
+            small typos in longer names. Tick <Ui>Only Fire type</Ui> (the party&apos;s own type) to
+            list only that type&apos;s Pokémon.
           </li>
           <li>
             Tags: <Ui>Shadow</Ui>, <Ui>Purified</Ui>, <Ui>Mega</Ui>, <Ui>Dynamax</Ui> and{" "}
@@ -287,9 +288,9 @@ export function pokemonDetailsHelp(adding: boolean): HelpTopic {
           <HelpSection title="Finding It">
             <p>
               Search by name, form or dex number (“25” or “#25”). Small typos are forgiven in names
-              of 5 letters or more. Only this party&apos;s type is listed unless you tick{" "}
-              <Ui>Show all types</Ui>. The first search can take up to a minute while the Pokémon
-              service wakes up.
+              of 5 letters or more. Every type is listed; tick <Ui>Only Fire type</Ui> (the
+              party&apos;s own type) to list only that type. The first search can take up to a
+              minute while the Pokémon service wakes up.
             </p>
           </HelpSection>
         )}

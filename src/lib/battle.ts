@@ -8,8 +8,15 @@ import { POKEMON_TYPES, TYPE_INFO, type PokemonType } from "./pokemon-types";
 
 export const PARTY_MAX = 6;
 
-/** What a party is for: one of the 18 types, or GENERIC (good all-round attackers, any type). */
-export const PARTY_TYPES = [...POKEMON_TYPES, "GENERIC"] as const;
+/**
+ * What a party is for: one of the 18 types, or GENERIC (good all-round attackers, any type).
+ * Normal is listed last of the types, just before Generic (the owner's choice).
+ */
+export const PARTY_TYPES = [
+  ...POKEMON_TYPES.filter((t): t is Exclude<PokemonType, "NORMAL"> => t !== "NORMAL"),
+  "NORMAL",
+  "GENERIC",
+] as const;
 export type PartyType = (typeof PARTY_TYPES)[number];
 
 export const partyTypeLabel = (type: PartyType) =>

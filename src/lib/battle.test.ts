@@ -10,9 +10,11 @@ import {
 } from "./battle";
 
 describe("party types", () => {
-  it("are the 18 types, then Generic", () => {
+  it("are the 18 types, Normal last, then Generic", () => {
     expect(PARTY_TYPES).toHaveLength(19);
-    expect(PARTY_TYPES.at(-1)).toBe("GENERIC");
+    expect(new Set(PARTY_TYPES).size).toBe(19);
+    expect(PARTY_TYPES.slice(0, 2)).toEqual(["FIRE", "WATER"]);
+    expect(PARTY_TYPES.slice(-2)).toEqual(["NORMAL", "GENERIC"]);
     expect(partyTypeLabel("GENERIC")).toBe("Generic");
     expect(partyTypeLabel("FIRE")).toBe("Fire");
   });
@@ -23,7 +25,7 @@ describe("party types", () => {
     expect(partyTypeFromSlug("nope")).toBeNull();
   });
 
-  it("search their own type, or every type for Generic", () => {
+  it("narrow the search to their own type when asked (Generic has none)", () => {
     expect(pickerType("FIRE")).toBe("FIRE");
     expect(pickerType("GENERIC")).toBeUndefined();
   });

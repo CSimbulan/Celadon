@@ -122,7 +122,8 @@ function PartyEditor({
       return next;
     });
   const [rating, setRating] = useState(target.rating);
-  const [allTypes, setAllTypes] = useState(false);
+  // Every Pokémon can be added; the checkbox narrows the search to the party's type.
+  const [onlyType, setOnlyType] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [save, { loading }] = useMutation(SetBattlePartyMutation);
   // Changed since it opened (and not saved yet): leaving asks first.
@@ -133,7 +134,7 @@ function PartyEditor({
   useReportUnsaved(changed && !saved);
   const full = members.length >= PARTY_MAX;
   const typeLabel = partyTypeLabel(target.type);
-  const searchType = allTypes ? undefined : pickerType(target.type);
+  const searchType = onlyType ? pickerType(target.type) : undefined;
   // Notes on one Pokémon live in that Pokémon's details, not with the account's.
   const accountNotes = target.notes.filter((n) => !n.ownedPokemonId);
 
@@ -316,15 +317,15 @@ function PartyEditor({
                 ]);
             }}
           />
-          {/* A Generic party already searches every type. */}
+          {/* A Generic party has no type to narrow to. */}
           {pickerType(target.type) && (
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={allTypes}
-                onChange={(e) => setAllTypes(e.target.checked)}
+                checked={onlyType}
+                onChange={(e) => setOnlyType(e.target.checked)}
               />
-              Show all types
+              Only {typeLabel} type
             </label>
           )}
         </div>

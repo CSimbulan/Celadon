@@ -32,16 +32,16 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   const dialog = page.getByRole("dialog", { name: "Ash · Fire Party" });
   await expect(dialog.getByText("No Pokémon yet")).toBeVisible();
 
-  // The picker offers Fire Pokémon only...
+  // The picker offers every Pokémon...
   const search = dialog.getByRole("combobox", { name: "Add Pokémon" });
+  await search.fill("lapras");
+  await dialog.getByRole("option", { name: /^Lapras/ }).click();
+  // ...or only Fire ones when asked.
+  await dialog.getByLabel("Only Fire type").check();
   await search.fill("lapras");
   await expect(dialog.getByText("No Pokémon match.")).toBeVisible();
   await search.fill("chari");
   await dialog.getByRole("option", { name: /^Charizard/ }).click();
-  // ...unless every type is asked for.
-  await dialog.getByLabel("Show all types").check();
-  await search.fill("lapras");
-  await dialog.getByRole("option", { name: /^Lapras/ }).click();
   await expect(dialog.getByText("Pokémon (2 of 6)")).toBeVisible();
   await dialog.getByRole("button", { name: "Remove Lapras" }).click();
   await expect(dialog.getByText("Pokémon (1 of 6)")).toBeVisible();

@@ -375,10 +375,10 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   each other in (`combatPower`, `levelsForCp` in `src/lib/cp.ts`); a number the editor filled in
   is cleared when it can't be worked out any more, a typed one never is. When all four don't add
   up, `cpMismatch` shows a red note (a warning only: saving still works).
-- Battle party types (`PARTY_TYPES` in `src/lib/battle.ts`): the 18 Pokémon types plus `GENERIC`
-  (any type; GraphQL enum `BattlePartyType`, page `/battle/generic`, Poké Ball badge
-  `PartyTypeBadge`). Its searches cover every type (`pickerType`), so there's no Show All Types
-  toggle. Use `PokemonType` only for Pokémon themselves (search filters, types).
+- Battle party types (`PARTY_TYPES` in `src/lib/battle.ts`): the 18 Pokémon types, Normal moved
+  last (the owner's choice), then `GENERIC` (GraphQL enum `BattlePartyType`, page
+  `/battle/generic`, Poké Ball badge `PartyTypeBadge`). Party pickers search every Pokémon; the
+  "Only <type> type" checkbox narrows to the party's type (`pickerType`; none for Generic). Use `PokemonType` only for Pokémon themselves (search filters, types).
 - Battle Parties page (`BattleParties.tsx`): three views, switched by the View buttons and
   remembered per device (localStorage `celadon.battleView`): Party Icons Large (default; each
   cell shows the party's six Pokémon with a 3px level-rank border and shiny/shadow/purified
@@ -492,6 +492,12 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   hovering a name lights its whole column. Phones get the same
   table, scrolling both ways in a box that ends on screen (`useFitHeight`, `TableBox.ts`, shared
   with Battle Parties).
+- Speed with many accounts: each row's cells are one memoized `MedalCells`, an account's entries
+  are a map built once per account object (`entryOf`), and the hovered column is lit by a
+  `<style>` rule on `data-medal-col`, so hovering or opening a cell redraws nothing else. Past
+  `MEDAL_EAGER_CELLS` (3,600) a row draws one placeholder cell (`ROW_PX` tall) until it scrolls
+  within 800px of view. 300 accounts × 72 medals on dev: load 7.7 s → 2.1 s, hover 1.3 s → 0.1 s,
+  opening a cell 1.5 s → 0.25 s.
 - Views (localStorage `celadon.medalsView`): Compact shows the tier badge; Detailed (default) the
   badge, the count under it and a thin bar to the next tier. Platinum cells show only the badge
   unless Show Platinum details is on (Detailed only, off by default, `celadon.medalsPlatinumDetails`).
