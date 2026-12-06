@@ -11,8 +11,10 @@ test("mark Wishlist boxes, edit the columns and see what each account needs", as
   await page.goto("/signin?next=%2Fwishlist");
   await page
     .getByLabel("Dev Email")
-    // The project name too: desktop and phone can start in the same millisecond.
-    .fill(`wishlist-${testInfo.project.name}-${Date.now()}@example.test`);
+    // Desktop and phone (or repeats) can start in the same millisecond: keep each user apart.
+    .fill(
+      `wishlist-${testInfo.project.name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.test`,
+    );
   await page.getByRole("button", { name: "Sign In (Dev)" }).click();
   await expect(page.getByText("Add an account first")).toBeVisible();
 
@@ -34,14 +36,25 @@ test("mark Wishlist boxes, edit the columns and see what each account needs", as
 
   // A click moves a box on: Needs → Has → Replace → Not Needed → Needs.
   const box = (label: string) => page.getByRole("button", { name: new RegExp(`^${label}: `) });
+  // A box shows its new state at once, before the save comes back: wait for the save, so a
+  // reload can't beat it and two quick clicks reach the server in order.
+  const clickBox = async (label: string) => {
+    const saved = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/graphql") &&
+        !!res.request().postData()?.includes("SetWishlistSlot"),
+    );
+    await box(label).click();
+    expect((await saved).ok()).toBe(true);
+  };
   const zacian = box("Zacian for Ash");
   await expect(zacian).toHaveAccessibleName("Zacian for Ash: Needs");
   for (const state of ["Has", "Replace", "Not Needed", "Needs", "Has"]) {
-    await zacian.click();
+    await clickBox("Zacian for Ash");
     await expect(zacian).toHaveAccessibleName(`Zacian for Ash: ${state}`);
   }
-  await box("Kyurem for Ash").click();
-  await box("Kyurem for Ash").click();
+  await clickBox("Kyurem for Ash");
+  await clickBox("Kyurem for Ash");
   await expect(box("Kyurem for Ash")).toHaveAccessibleName("Kyurem for Ash: Replace");
 
   // Saved.
@@ -75,7 +88,7 @@ test("mark Wishlist boxes, edit the columns and see what each account needs", as
   await dialog.getByRole("button", { name: "Exit" }).click();
 
   await expect(table.getByRole("columnheader", { name: "Kyogre" })).toHaveCount(0);
-  await box("Shiny Rayquaza 2 of 3 for Misty").click();
+  await clickBox("Shiny Rayquaza 2 of 3 for Misty");
   await expect(box("Shiny Rayquaza 2 of 3 for Misty")).toHaveAccessibleName(
     "Shiny Rayquaza 2 of 3 for Misty: Has",
   );
