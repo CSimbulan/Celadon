@@ -228,6 +228,7 @@ export const LOCATION_CARDS = [
   "lc_Wcs2024_honolulu",
   "lc_Wcs2025_anaheim",
   "lc_Wcs2026_sanFrancisco",
+  "sb_10thAnniversary",
   "sb_2024_decemberCdRecap",
   "sb_9thAnniversary",
   "sb_arraia_2026",
