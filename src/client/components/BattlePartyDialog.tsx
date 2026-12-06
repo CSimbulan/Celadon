@@ -13,7 +13,7 @@ import {
   type BattleRating,
   type PartyType,
 } from "@/lib/battle";
-import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
+import { BATTLE_FLAGS, ownedPokemon, PARTY_FLAGS } from "@/lib/owned-pokemon";
 import { SetBattlePartyMutation } from "../operations";
 import { editPartyHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
@@ -226,13 +226,13 @@ function PartyEditor({
             {members.map((m, i) => (
               <li key={m.key} className="flex flex-col gap-2 px-3 py-2">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2 sm:min-w-44">
                     <OwnedPokemonLabel pokemon={m} types="below" />
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <FlagToggles
                       pokemon={m}
-                      flags={BATTLE_FLAGS}
+                      flags={PARTY_FLAGS}
                       onChange={(next) => replace(i, next)}
                     />
                     <div className="flex shrink-0">

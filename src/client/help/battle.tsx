@@ -243,10 +243,10 @@ export const editPartyHelp: HelpTopic = {
             list only that type&apos;s Pokémon.
           </li>
           <li>
-            Tags: <Ui>Shadow</Ui>, <Ui>Purified</Ui>, <Ui>Mega</Ui>, <Ui>Dynamax</Ui> and{" "}
-            <Ui>Gigantamax</Ui>. Picking one switches off any it can&apos;t go with: Shadow
-            can&apos;t be Purified or Mega, Mega can&apos;t be Dynamax or Gigantamax, and Dynamax
-            and Gigantamax rule each other out.
+            Tags: <Ui>Shiny</Ui> (changes only the picture), <Ui>Shadow</Ui>, <Ui>Purified</Ui>,{" "}
+            <Ui>Mega</Ui>, <Ui>Dynamax</Ui> and <Ui>Gigantamax</Ui>. Picking one switches off any it
+            can&apos;t go with: Shadow can&apos;t be Purified or Mega, Mega can&apos;t be Dynamax or
+            Gigantamax, and Dynamax and Gigantamax rule each other out.
           </li>
           <li>
             <InlineIcon icon={ChevronUp} />

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
 import { partyTypeLabel, pickerType, type BattleRating, type PartyType } from "@/lib/battle";
 import { noteTextSchema } from "@/lib/notes";
-import { BATTLE_FLAGS, ownedPokemon } from "@/lib/owned-pokemon";
+import { ownedPokemon, PARTY_FLAGS } from "@/lib/owned-pokemon";
 import { CreateNoteMutation, SetBattlePartyMutation } from "../operations";
 import { pokemonDetailsHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
@@ -29,9 +29,6 @@ import {
 import { detailsProblem, OwnedPokemonDetails } from "./OwnedPokemonDetails";
 import { PokemonPicker } from "./PokemonPicker";
 import { Alert, button } from "./ui";
-
-/** Battle's tags plus Shiny, which here only changes the picture. */
-const DETAIL_FLAGS = ["shiny", ...BATTLE_FLAGS] as const;
 
 export type PokemonDetailsTarget = {
   account: { id: string; name: string };
@@ -245,7 +242,7 @@ function PokemonEditor({
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <OwnedPokemonLabel pokemon={draft} />
-            <FlagToggles pokemon={draft} flags={DETAIL_FLAGS} onChange={change} />
+            <FlagToggles pokemon={draft} flags={PARTY_FLAGS} onChange={change} />
           </div>
           <OwnedPokemonDetails pokemon={draft} onChange={change} />
         </>

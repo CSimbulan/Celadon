@@ -40,6 +40,9 @@ export const BATTLE_FLAGS = [
   "gigantamax",
 ] as const satisfies readonly OwnedPokemonFlag[];
 
+/** Battle's tags plus Shiny (which only changes the picture): the party editors' toggles. */
+export const PARTY_FLAGS = ["shiny", ...BATTLE_FLAGS] as const;
+
 /** The tags Trade Fodder offers: shadow Pokémon can't be traded, and Mega is only in battle. */
 export const TRADE_FLAGS = [
   "shiny",
