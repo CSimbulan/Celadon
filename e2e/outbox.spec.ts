@@ -171,7 +171,7 @@ test("add, combine, change, filter and delete Outbox Pokémon, and add an Outbox
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Outbox.*lucky Eevees/]);
   await feed.getByRole("link", { name: "Outbox" }).click();
-  await expect(page).toHaveURL(/\/outbox$/);
+  await expect(page).toHaveURL(/\/outbox\/[0-9a-f]{24}$/);
 });
 
 test("the old address, + on an account and the Cards view", async ({ page }, testInfo) => {

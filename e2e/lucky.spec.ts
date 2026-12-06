@@ -78,7 +78,7 @@ test("mark pairs lucky, see them from both sides, and add a Lucky note", async (
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Lucky Chart.*Trade the shiny/]);
   await feed.getByRole("link", { name: "Lucky Chart" }).click();
-  await expect(page).toHaveURL(/\/lucky$/);
+  await expect(page).toHaveURL(/\/lucky\/[0-9a-f]{24}$/);
 });
 
 test("drag a row to reorder, saved as the Lucky Order", async ({ page, isMobile }) => {

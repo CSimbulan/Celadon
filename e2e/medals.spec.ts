@@ -194,5 +194,5 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Ash.*Medals.*Walk 9 km/]);
   await feed.getByRole("link", { name: "Medals" }).click();
-  await expect(page).toHaveURL(/\/medals$/);
+  await expect(page).toHaveURL(/\/medals\/[0-9a-f]{24}$/);
 });

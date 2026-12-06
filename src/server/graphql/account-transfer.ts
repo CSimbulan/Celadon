@@ -10,7 +10,7 @@ import {
 import { ACCOUNT_DEFAULTS, accountNameKey } from "../../lib/accounts";
 import { gymKey } from "../../lib/gyms";
 import { BUILT_IN_KEYS, CUSTOM_MEDAL_LIMIT } from "../../lib/medals";
-import { NOTE_TAG_LIMIT, DEFAULT_TAG_COLOR, type NoteTab } from "../../lib/notes";
+import { NOTE_TAG_LIMIT, DEFAULT_TAG_COLOR, isNoteSubTab, type NoteTab } from "../../lib/notes";
 import {
   NO_DETAILS,
   OWNED_POKEMON_FLAGS,
@@ -173,6 +173,7 @@ export async function buildExport(
           dueAt: iso(n.dueAt),
           done: n.done,
           ownedPokemonId: n.ownedPokemonId,
+          subTab: n.subTab ?? null,
           createdAt: iso(n.createdAt),
         })),
         battleParties: (partiesOf.get(id) ?? []).map((p) => ({
@@ -560,6 +561,7 @@ export async function importAccounts({
               dueAt: n.dueAt,
               done: n.done,
               ownedPokemonId: n.ownedPokemonId ? (newIds.get(n.ownedPokemonId) ?? null) : null,
+              subTab: n.subTab && isNoteSubTab(n.tab as NoteTab, n.subTab) ? n.subTab : null,
               ...(n.createdAt ? { createdAt: n.createdAt } : {}),
             })),
           ),

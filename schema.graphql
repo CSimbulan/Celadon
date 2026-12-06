@@ -376,9 +376,14 @@ type Mutation {
     """When it should be finished by (ISO time)."""
     dueAt: String
 
-    """Attach this note to one Pokémon instead of the whole tab."""
+    """
+    Attach this note to one Pokémon instead of the whole tab (a Battle note with a subTab: the Pokémon's party type).
+    """
     ownedPokemonId: String
     priority: NotePriority
+
+    """The part of the tab it's on: a party type on BATTLE, BULK on TRADE."""
+    subTab: String
     tab: NoteTab!
     tagIds: [ID!]
     text: String!
@@ -502,9 +507,9 @@ type Mutation {
   updateHomeSettings(hiddenSections: [HomeSection!]!, hiddenTabs: [NoteTab!]!, hiddenTagIds: [ID!]!): User!
 
   """
-  Change a note's text, priority, tags, due date, tab or done state (leave out what stays; send dueAt null to clear it). A note on one Pokémon stays on its tab.
+  Change a note's text, priority, tags, due date, tab, sub-tab, Pokémon or done state (leave out what stays; send dueAt null to clear it). A new tab drops the sub-tab and Pokémon unless new ones are sent; a new sub-tab drops the Pokémon likewise. The Pokémon must be in the account's party of the sub-tab's type.
   """
-  updateNote(done: Boolean, dueAt: String, id: ID!, priority: NotePriority, tab: NoteTab, tagIds: [ID!], text: String): NoteChangePayload!
+  updateNote(done: Boolean, dueAt: String, id: ID!, ownedPokemonId: String, priority: NotePriority, subTab: String, tab: NoteTab, tagIds: [ID!], text: String): NoteChangePayload!
 
   """Rename or recolor a note tag (leave out what stays)."""
   updateNoteTag(
@@ -544,11 +549,19 @@ type Note {
   dueAt: String
   id: ID!
 
+  """The Pokémon it's about, while it's still in the party; null otherwise."""
+  ownedPokemon: OwnedPokemon
+
   """
   The one Pokémon this note is about, or null for a note on the whole tab.
   """
   ownedPokemonId: String
   priority: NotePriority!
+
+  """
+  The part of its tab it's on: a party type on BATTLE, BULK on TRADE; null for the tab itself. A Battle note on one Pokémon saved before sub-tabs gets its party's type.
+  """
+  subTab: String
   tab: NoteTab!
 
   """Its tags, in the owner's tag order."""

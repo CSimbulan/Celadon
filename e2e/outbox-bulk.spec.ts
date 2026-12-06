@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openTab } from "./tabs";
 
 // The Outbox's Bulk page: its own Pokémon (shown nowhere else), a Level box up front and a Show
 // level switch.
@@ -87,4 +88,43 @@ test("bulk Pokémon stay on the Bulk page and show their level", async ({ page }
   await expect(page).toHaveURL(/\/outbox$/);
   await expect(ash.getByRole("button", { name: /^Edit Pidgey/ })).toBeVisible();
   await expect(ash.getByRole("button", { name: /Mewtwo/ })).toHaveCount(0);
+});
+
+test("notes on the Bulk page stay there and link back to it", async ({ page }, testInfo) => {
+  await page.goto("/signin?next=%2Foutbox%2Fbulk");
+  await page
+    .getByLabel("Dev Email")
+    .fill(`outbox-bulk-notes-${testInfo.project.name}-${Date.now()}@example.test`);
+  await page.getByRole("button", { name: "Sign In (Dev)" }).click();
+  await expect(page.getByText("Add an account first")).toBeVisible();
+  const res = await page.request.post("/api/graphql", {
+    data: { query: `mutation { createAccount(input: { name: "Ash" }) { id } }` },
+  });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+
+  // A note written on Bulk is on Outbox › Bulk.
+  const ash = page.getByRole("region", { name: "Ash" });
+  await ash.getByRole("button", { name: "Outbox notes for Ash" }).click();
+  const notes = page.getByRole("dialog", { name: "Ash Notes · Outbox › Bulk" });
+  await notes.getByLabel("New Note").fill("Send the bulk Pidgeys");
+  await notes.getByRole("button", { name: "Add Note" }).click();
+  await expect(notes.getByRole("listitem")).toHaveCount(1);
+  await notes.getByRole("button", { name: "Exit" }).click();
+  await expect(ash.getByRole("button", { name: "Outbox notes for Ash (1 open)" })).toBeVisible();
+
+  // The main Outbox page doesn't count it.
+  const pages = page.getByRole("navigation", { name: "Outbox pages" });
+  await pages.getByRole("link", { name: "Outbox" }).click();
+  await expect(page).toHaveURL(/\/outbox$/);
+  await expect(
+    ash.getByRole("button", { name: "Outbox notes for Ash", exact: true }),
+  ).toBeVisible();
+
+  // The feed shows where it is; Bulk links back to the Bulk page for Ash.
+  await openTab(page, "Accounts");
+  const feed = page.getByRole("list", { name: "Notes feed" });
+  await expect(feed.getByRole("listitem")).toHaveText([/Ash.*Outbox › Bulk.*bulk Pidgeys/]);
+  await feed.getByRole("link", { name: "Bulk" }).click();
+  await expect(page).toHaveURL(/\/outbox\/bulk\/[0-9a-f]{24}$/);
 });

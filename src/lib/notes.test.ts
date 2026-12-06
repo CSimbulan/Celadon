@@ -8,8 +8,12 @@ import {
   dueFromParts,
   dueParts,
   hexColorSchema,
+  isNoteSubTab,
   NOTE_MAX,
+  noteLinks,
+  noteOnPage,
   noteTagNameSchema,
+  subTabHref,
   noteTextSchema,
   tagTextColor,
 } from "./notes";
@@ -99,5 +103,61 @@ describe("compareNotes", () => {
       "plain-old",
       "done",
     ]);
+  });
+});
+
+describe("sub-tabs", () => {
+  it("are party types on Battle Parties and Bulk on the Outbox, nowhere else", () => {
+    expect(isNoteSubTab("BATTLE", "FIRE")).toBe(true);
+    expect(isNoteSubTab("BATTLE", "GENERIC")).toBe(true);
+    expect(isNoteSubTab("BATTLE", "BULK")).toBe(false);
+    expect(isNoteSubTab("TRADE", "BULK")).toBe(true);
+    expect(isNoteSubTab("MEDALS", "BULK")).toBe(false);
+  });
+
+  it("have their pages", () => {
+    expect(subTabHref("BATTLE", "FIRE")).toBe("/battle/fire");
+    expect(subTabHref("TRADE", "BULK")).toBe("/outbox/bulk");
+    expect(subTabHref("TRADE", null)).toBe("/outbox");
+    expect(subTabHref("TRADE", "FIRE")).toBe("/outbox");
+  });
+
+  it("link a note's tab, sub-tab and Pokémon for its account", () => {
+    const a = "0123456789abcdef01234567";
+    expect(noteLinks({ accountId: a, tab: "MEDALS" })).toEqual([
+      { label: "Medals", href: `/medals/${a}` },
+    ]);
+    expect(noteLinks({ accountId: a, tab: "TRADE", subTab: "BULK" })).toEqual([
+      { label: "Outbox", href: `/outbox/${a}` },
+      { label: "Bulk", href: `/outbox/bulk/${a}` },
+    ]);
+    expect(
+      noteLinks(
+        { accountId: a, tab: "BATTLE", subTab: "FIRE", ownedPokemonId: "p 1" },
+        "Charizard",
+      ),
+    ).toEqual([
+      { label: "Battle Parties", href: `/battle/${a}` },
+      { label: "Fire", href: `/battle/fire/${a}` },
+      { label: "Charizard", href: `/battle/fire/${a}?pokemon=p%201` },
+    ]);
+    // A Pokémon no longer in the party (no name) stops at the type.
+    expect(
+      noteLinks({ accountId: a, tab: "BATTLE", subTab: "FIRE", ownedPokemonId: "p1" }),
+    ).toHaveLength(2);
+  });
+
+  it("decide which notes a page shows", () => {
+    const fire = { tab: "BATTLE" as const, subTab: "FIRE" };
+    const bulk = { tab: "TRADE" as const, subTab: "BULK" };
+    const outbox = { tab: "TRADE" as const, subTab: null };
+    expect(noteOnPage(fire, "BATTLE")).toBe(true);
+    expect(noteOnPage(fire, "BATTLE", "FIRE")).toBe(true);
+    expect(noteOnPage(fire, "BATTLE", "WATER")).toBe(false);
+    expect(noteOnPage({ ...fire, ownedPokemonId: "p1" }, "BATTLE", "FIRE")).toBe(false);
+    expect(noteOnPage(outbox, "TRADE")).toBe(true);
+    expect(noteOnPage(bulk, "TRADE")).toBe(false);
+    expect(noteOnPage(bulk, "TRADE", "BULK")).toBe(true);
+    expect(noteOnPage(outbox, "TRADE", "BULK")).toBe(false);
   });
 });

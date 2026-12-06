@@ -82,7 +82,7 @@ test("make a tag, put tags and a due date on a note, move it, filter and delete"
   // Medals; with the switch off it leaves this dialog. The feed links to Medals.
   await note.getByRole("button", { name: "Note actions" }).click();
   await page.getByRole("menuitem", { name: "Edit" }).click();
-  await note.getByLabel("Tab").selectOption({ label: "Medals" });
+  await note.getByLabel(/^Tab/).selectOption({ label: "Medals" });
   await note.getByRole("button", { name: "Save" }).click();
   await expect(note.getByRole("link", { name: "Medals" })).toBeVisible();
   await dialog.getByLabel("Show notes from every tab").uncheck();

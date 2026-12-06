@@ -6,6 +6,7 @@ import { Check, ChevronDown, Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { TRADE_FLAGS } from "@/lib/owned-pokemon";
+import { BULK_SUB_TAB, noteOnPage, type NoteTab } from "@/lib/notes";
 import {
   AddBulkTradeFodderMutation,
   AddTradeFodderMutation,
@@ -96,6 +97,8 @@ export function Outbox({
   bulk: bulkPage = false,
 }: { scopeId?: string; bulk?: boolean } = {}) {
   const docs = DOCS[bulkPage ? "bulk" : "regular"];
+  // Notes written here are on the Bulk page's sub-tab; the main page's are on none.
+  const pageSubTab = bulkPage ? BULK_SUB_TAB : undefined;
   const { data, loading, error } = useQuery(docs.query);
   const [deleteEntry] = useMutation(docs.remove);
   const [addEntry] = useMutation(docs.add);
@@ -245,9 +248,13 @@ export function Outbox({
 
   const addTo = (accountId: string) => setDialog({ kind: "add", accountId });
 
-  type NotesAccount = { id: string; name: string; notes: { tab: string; done: boolean }[] };
+  type NotesAccount = {
+    id: string;
+    name: string;
+    notes: { tab: NoteTab; subTab?: string | null; done: boolean }[];
+  };
   const notesButton = (account: NotesAccount, className: string) => {
-    const open = account.notes.filter((n) => n.tab === "TRADE" && !n.done).length;
+    const open = account.notes.filter((n) => noteOnPage(n, "TRADE", pageSubTab) && !n.done).length;
     return (
       <button
         type="button"
@@ -501,7 +508,12 @@ export function Outbox({
           </>
         )}
       </UndoBar>
-      <NotesDialog account={notesAccount} tab="TRADE" onClose={() => setNotesFor(null)} />
+      <NotesDialog
+        account={notesAccount}
+        tab="TRADE"
+        subTab={pageSubTab}
+        onClose={() => setNotesFor(null)}
+      />
     </div>
   );
 }

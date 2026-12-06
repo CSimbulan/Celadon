@@ -838,53 +838,119 @@ describe("notes", () => {
     expect(cleared.updateNote.me.notes).toContainEqual({ text: "Sooner!", dueAt: null });
   });
 
-  it("can move to another tab, unless tied to one Pokémon", async () => {
-    const ash = await addAccount(ann, { name: "Ash" });
-    const create = `mutation ($id: ID!, $pokemonId: String) {
-      createNote(accountId: $id, tab: BATTLE, text: "x", ownedPokemonId: $pokemonId) {
-        account { notes { id ownedPokemonId } }
-      }
-    }`;
-    await run(ann, create, { id: ash.id });
-    const notes = (await run(ann, create, { id: ash.id, pokemonId: "slot-1" })).createNote.account
-      .notes;
-    const onTab = notes.find((n: { ownedPokemonId: string | null }) => !n.ownedPokemonId).id;
-    const onPokemon = notes.find((n: { ownedPokemonId: string | null }) => n.ownedPokemonId).id;
-    const move = `mutation ($id: ID!, $tab: NoteTab) {
-      updateNote(id: $id, tab: $tab) { account { notes { id tab } } }
-    }`;
-    const moved = await run(ann, move, { id: onTab, tab: "MEDALS" });
-    expect(moved.updateNote.account.notes).toContainEqual({ id: onTab, tab: "MEDALS" });
-    expect(await errorCode(ann, move, { id: onPokemon, tab: "TRADE" })).toBe("BAD_USER_INPUT");
-    // Its own tab again is fine.
-    await run(ann, move, { id: onPokemon, tab: "BATTLE" });
-  });
+  /** Puts Charizard (id "slot-1") in Ash's Fire party, for notes to be on. */
+  async function fireParty(accountId: string) {
+    await run(
+      ann,
+      `mutation ($a: ID!, $members: [OwnedPokemonInput!]!) {
+        setBattleParty(accountId: $a, type: FIRE, members: $members) { id }
+      }`,
+      { a: accountId, members: [{ pokemonId: "CHARIZARD", id: "slot-1" }] },
+    );
+  }
 
-  it("can be tied to one Pokémon, leaving the rest untouched", async () => {
+  const CREATE_AT = `mutation ($id: ID!, $tab: NoteTab!, $subTab: String, $pokemonId: String) {
+    createNote(accountId: $id, tab: $tab, text: "x", subTab: $subTab, ownedPokemonId: $pokemonId) {
+      account { notes { id tab subTab ownedPokemonId ownedPokemon { id pokemon { name } } } }
+    }
+  }`;
+  const MOVE = `mutation ($id: ID!, $tab: NoteTab, $subTab: String, $pokemonId: String) {
+    updateNote(id: $id, tab: $tab, subTab: $subTab, ownedPokemonId: $pokemonId) {
+      account { notes { id tab subTab ownedPokemonId } }
+    }
+  }`;
+
+  it("can be on a sub-tab and one Pokémon of a party, checked against the tab", async () => {
     const ash = await addAccount(ann, { name: "Ash" });
-    const withPokemon = `mutation ($id: ID!, $tab: NoteTab!, $text: String!, $pokemonId: String) {
-      createNote(accountId: $id, tab: $tab, text: $text, ownedPokemonId: $pokemonId) {
-        account { notes { id text ownedPokemonId } }
-      }
-    }`;
-    await run(ann, withPokemon, { id: ash.id, tab: "BATTLE", text: "Party note" });
-    const tied = await run(ann, withPokemon, {
+    await fireParty(ash.id);
+    await run(ann, CREATE_AT, { id: ash.id, tab: "TRADE", subTab: "BULK" });
+    await run(ann, CREATE_AT, { id: ash.id, tab: "BATTLE", subTab: "FIRE" });
+    const made = await run(ann, CREATE_AT, {
       id: ash.id,
       tab: "BATTLE",
-      text: "Power this one up",
+      subTab: "FIRE",
       pokemonId: "slot-1",
     });
-    const notes = tied.createNote.account.notes;
-    expect(notes).toContainEqual({
-      id: expect.any(String),
-      text: "Party note",
+    const notes = made.createNote.account.notes;
+    expect(notes).toContainEqual(
+      expect.objectContaining({ tab: "TRADE", subTab: "BULK", ownedPokemonId: null }),
+    );
+    expect(notes).toContainEqual(
+      expect.objectContaining({ tab: "BATTLE", subTab: "FIRE", ownedPokemonId: null }),
+    );
+    expect(notes).toContainEqual(
+      expect.objectContaining({
+        subTab: "FIRE",
+        ownedPokemonId: "slot-1",
+        ownedPokemon: { id: "slot-1", pokemon: { name: "Charizard" } },
+      }),
+    );
+    for (const bad of [
+      { tab: "TRADE", subTab: "FIRE" },
+      { tab: "MEDALS", subTab: "BULK" },
+      { tab: "BATTLE", subTab: "BULK" },
+      { tab: "BATTLE", pokemonId: "slot-1" },
+      { tab: "TRADE", subTab: "BULK", pokemonId: "slot-1" },
+    ]) {
+      expect(await errorCode(ann, CREATE_AT, { id: ash.id, ...bad })).toBe("BAD_USER_INPUT");
+    }
+  });
+
+  it("moves between tabs, sub-tabs and Pokémon, dropping what no longer fits", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    await fireParty(ash.id);
+    const made = await run(ann, CREATE_AT, {
+      id: ash.id,
+      tab: "BATTLE",
+      subTab: "FIRE",
+      pokemonId: "slot-1",
+    });
+    const id = made.createNote.account.notes[0].id;
+    const at = async (vars: Record<string, unknown>) =>
+      (await run(ann, MOVE, { id, ...vars })).updateNote.account.notes[0];
+
+    // A new tab drops the sub-tab and the Pokémon.
+    expect(await at({ tab: "TRADE" })).toMatchObject({
+      tab: "TRADE",
+      subTab: null,
       ownedPokemonId: null,
     });
-    expect(notes).toContainEqual({
-      id: expect.any(String),
-      text: "Power this one up",
+    expect(await at({ subTab: "BULK" })).toMatchObject({ tab: "TRADE", subTab: "BULK" });
+    // Back on a party and its Pokémon, in one go.
+    expect(await at({ tab: "BATTLE", subTab: "FIRE", pokemonId: "slot-1" })).toMatchObject({
+      tab: "BATTLE",
+      subTab: "FIRE",
       ownedPokemonId: "slot-1",
     });
+    // A new sub-tab drops the Pokémon; it must be in that type's party.
+    expect(await at({ subTab: "WATER" })).toMatchObject({ subTab: "WATER", ownedPokemonId: null });
+    expect(await errorCode(ann, MOVE, { id, pokemonId: "slot-1" })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, MOVE, { id, subTab: "FIRE", pokemonId: "nope" })).toBe(
+      "BAD_USER_INPUT",
+    );
+    expect(await errorCode(ann, MOVE, { id, subTab: "BULK" })).toBe("BAD_USER_INPUT");
+    // Editing the text leaves where it is alone.
+    await run(ann, `mutation ($id: ID!) { updateNote(id: $id, text: "y") { me { id } } }`, { id });
+    expect(await at({})).toMatchObject({ tab: "BATTLE", subTab: "WATER" });
+  });
+
+  it("works out the party of a Pokémon note saved before sub-tabs", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    await fireParty(ash.id);
+    await NoteModel.create({
+      ownerId: ann,
+      accountId: ash.id,
+      tab: "BATTLE",
+      text: "Old",
+      ownedPokemonId: "slot-1",
+    });
+    const data = await run(
+      ann,
+      `{ me { accounts { notes { subTab ownedPokemon { pokemonId } } } } }`,
+    );
+    expect(data.me.accounts[0].notes).toEqual([
+      { subTab: "FIRE", ownedPokemon: { pokemonId: "CHARIZARD" } },
+    ]);
   });
 
   it("edit and delete, refusing empty text", async () => {

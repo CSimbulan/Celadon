@@ -240,8 +240,7 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   filters are hidden; for one account Sort By and dragging are too (a group keeps them). The
   search stays, without group chips. Lucky Chart filters rows only (every account stays a
   column); General's notes feed shows only the picked accounts' notes.
-- Note categories (`src/lib/notes.ts`): new notes default to `NONE`, a blank white chip; notes
-  saved before categories existed read as `OTHER`. Adding a Pokémon from an empty battle slot can
+- Note categories became tags (see Notes and tags). Adding a Pokémon from an empty battle slot can
   include a note (`NoteDraftFields`), created right after the Pokémon is saved. Add Account can
   pick a group or name a new one, and write a General note: one `createAccount` call (`groupId` /
   `newGroupName` / `note`) checks all of it before saving anything, so a bad note or taken group
@@ -354,10 +353,23 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 
 ## Notes and tags
 
-- A note belongs to one account and one tab (changeable in Edit, except a note on one Pokémon,
-  which stays on its tab), has High/Normal priority, any number of the owner's tags (`tagIds`) and
+- A note belongs to one account and one tab, has High/Normal priority, any number of the owner's tags (`tagIds`) and
   an optional due date (`dueAt`, shown "Finish by: Aug 8 7:00 PM" in the viewer's time zone, red
   when overdue). It's picked as a date and an hour (`DueDateFields` in `Notes.tsx`).
+- Sub-tabs (`NOTE_SUB_TABS` in `src/lib/notes.ts`): a note can also be on part of its tab,
+  `subTab` (a party type on BATTLE, `BULK` on TRADE), and a Battle note on a type can be on one
+  Pokémon of that party (`ownedPokemonId`, the member's stable id). They're set from where the
+  note is written (`AddNoteForm`/`NotesDialog` `subTab`, `BattlePartyDialog`,
+  `PokemonDetailsDialog`, the Outbox's Bulk page) and changed in Edit (Tab / Sub-Tab / Pokémon,
+  `NoteLocationFields`; a new tab clears the rest, a new sub-tab clears the Pokémon; the server's
+  `noteLocation` checks them, and a Pokémon must be in that party). Pokémon notes saved before
+  sub-tabs have no `subTab`: `Note.subTab` works it out from the party holding the Pokémon, and
+  `Note.ownedPokemon` gives its name. Which notes a page counts and lists is `noteOnPage`: a type
+  page or Edit Party only that type's, the Battle grid every Battle note, the main Outbox page
+  only notes on no sub-tab, Bulk only Bulk's.
+- Where a note is shows as breadcrumb links (`noteLinks`, `NoteLocation`), scoped to its account:
+  `/battle/<account>` › `/battle/fire/<account>` › `/battle/fire/<account>?pokemon=<id>`, which
+  opens that Pokémon's details (`BattleTypeView` `openPokemon`; closing drops the query).
 - Order everywhere (`compareNotes` in `src/lib/notes.ts`): open before done, High first, then due
   soonest first, then notes without a due date, newest first.
 - Tags are a collection (`NoteTag`, unique name per owner, ignoring case, at most 50) managed on

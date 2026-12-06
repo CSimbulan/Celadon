@@ -70,8 +70,13 @@ export function detailsSummary(p: Partial<PokemonDetails>): string {
 }
 
 /** "Raichu (Alola)", or the id as words when the Pokémon isn't known ("SOME_FORM" → "Some Form"). */
-export const baseName = (p: OwnedPokemonView): string =>
-  p.pokemon ? displayName(p.pokemon) : (formLabel("", p.pokemonId) ?? p.pokemonId);
+export const baseName = (p: {
+  pokemonId: string;
+  pokemon?: { name: string; form?: string | null } | null;
+}): string =>
+  p.pokemon
+    ? displayName({ name: p.pokemon.name, form: p.pokemon.form ?? null })
+    : (formLabel("", p.pokemonId) ?? p.pokemonId);
 
 const SUFFIX_FLAGS: OwnedPokemonFlag[] = ["dynamax", "gigantamax", "background"];
 

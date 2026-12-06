@@ -2,7 +2,13 @@ import SchemaBuilder from "@pothos/core";
 import { lexicographicSortSchema } from "graphql";
 import { Types } from "mongoose";
 import { z } from "zod";
-import { BATTLE_RATINGS, battlePartySchema, PARTY_TYPES, ratingOf } from "../../lib/battle";
+import {
+  BATTLE_RATINGS,
+  battlePartySchema,
+  PARTY_TYPES,
+  ratingOf,
+  type PartyType,
+} from "../../lib/battle";
 import {
   ACCOUNT_DEFAULTS,
   ACCOUNT_LIMIT,
@@ -19,6 +25,7 @@ import {
   compareNotes,
   dueAtSchema,
   hexColorSchema,
+  isNoteSubTab,
   NOTE_LIMIT,
   NOTE_PRIORITIES,
   NOTE_TABS,
@@ -401,6 +408,41 @@ async function moveBlock(
 }
 
 /** Fresh copies after a write (the per-request loaders may hold the old ones). */
+/**
+ * A note's sub-tab and Pokémon, checked against its tab: the sub-tab must be one of the tab's
+ * (NOTE_SUB_TABS), and only a Battle note on a party type can be on one Pokémon.
+ */
+function noteLocation(
+  tab: NoteTab,
+  subTab: string | null,
+  ownedPokemonId: string | null,
+): { subTab: string | null; ownedPokemonId: string | null } {
+  if (subTab != null && !isNoteSubTab(tab, subTab)) throw badInput("Pick one of the tab's parts");
+  if (ownedPokemonId == null) return { subTab, ownedPokemonId: null };
+  if (tab !== "BATTLE" || subTab == null) {
+    throw badInput("Only a note on a battle party can be on one Pokémon");
+  }
+  return { subTab, ownedPokemonId: parse(z.string().trim().min(1).max(100), ownedPokemonId) };
+}
+
+/**
+ * The party Pokémon a note is about, and that party's type: in its sub-tab's party, or (for a
+ * note saved before sub-tabs) whichever party holds it. Null when it's no longer in one.
+ */
+async function notePokemon(
+  ctx: Context,
+  note: NoteDoc,
+): Promise<{ type: string; member: OwnedPokemon } | null> {
+  if (!note.ownedPokemonId || note.tab !== "BATTLE") return null;
+  const parties = await ctx.loaders.battlePartiesByAccount.load(note.accountId.toString());
+  for (const party of parties) {
+    if (note.subTab && party.type !== note.subTab) continue;
+    const member = party.members.find((m) => m.id === note.ownedPokemonId);
+    if (member) return { type: party.type, member };
+  }
+  return null;
+}
+
 function forget(ctx: Context, accountId: Types.ObjectId) {
   ctx.loaders.accountById.clear(accountId.toString());
   ctx.loaders.notesByAccount.clear(accountId.toString());
@@ -1091,6 +1133,19 @@ function buildSchema() {
         nullable: true,
         description: "The one Pokémon this note is about, or null for a note on the whole tab.",
         resolve: (n) => n.ownedPokemonId ?? null,
+      }),
+      subTab: t.string({
+        nullable: true,
+        description:
+          "The part of its tab it's on: a party type on BATTLE, BULK on TRADE; null for the tab " +
+          "itself. A Battle note on one Pokémon saved before sub-tabs gets its party's type.",
+        resolve: async (n, _args, ctx) => n.subTab ?? (await notePokemon(ctx, n))?.type ?? null,
+      }),
+      ownedPokemon: t.field({
+        type: OwnedPokemonRef,
+        nullable: true,
+        description: "The Pokémon it's about, while it's still in the party; null otherwise.",
+        resolve: async (n, _args, ctx) => (await notePokemon(ctx, n))?.member ?? null,
       }),
       done: t.exposeBoolean("done"),
       createdAt: t.string({ resolve: (n) => iso(n.createdAt) }),
@@ -2273,7 +2328,12 @@ function buildSchema() {
           tagIds: t.arg.idList(),
           dueAt: t.arg.string({ description: "When it should be finished by (ISO time)." }),
           ownedPokemonId: t.arg.string({
-            description: "Attach this note to one Pokémon instead of the whole tab.",
+            description:
+              "Attach this note to one Pokémon instead of the whole tab (a Battle note with a " +
+              "subTab: the Pokémon's party type).",
+          }),
+          subTab: t.arg.string({
+            description: "The part of the tab it's on: a party type on BATTLE, BULK on TRADE.",
           }),
         },
         resolve: async (_root, args, ctx) => {
@@ -2281,10 +2341,11 @@ function buildSchema() {
           const text = parse(noteTextSchema, args.text);
           const tagIds = args.tagIds ? await ownedTagIds(ctx, args.tagIds) : [];
           const dueAt = args.dueAt ? parse(dueAtSchema, args.dueAt) : null;
-          const ownedPokemonId =
-            args.ownedPokemonId != null
-              ? parse(z.string().trim().min(1).max(100), args.ownedPokemonId)
-              : null;
+          const { subTab, ownedPokemonId } = noteLocation(
+            args.tab,
+            args.subTab ?? null,
+            args.ownedPokemonId ?? null,
+          );
           await checkRoom(account.ownerId, { notes: 1 });
           await NoteModel.create({
             ownerId: account.ownerId,
@@ -2295,6 +2356,7 @@ function buildSchema() {
             tagIds,
             dueAt,
             ownedPokemonId,
+            subTab,
           });
           forget(ctx, account._id);
           return { account, me: await me(ctx) };
@@ -2304,8 +2366,10 @@ function buildSchema() {
       updateNote: t.field({
         type: NotePayloadRef,
         description:
-          "Change a note's text, priority, tags, due date, tab or done state (leave out what " +
-          "stays; send dueAt null to clear it). A note on one Pokémon stays on its tab.",
+          "Change a note's text, priority, tags, due date, tab, sub-tab, Pokémon or done state " +
+          "(leave out what stays; send dueAt null to clear it). A new tab drops the sub-tab and " +
+          "Pokémon unless new ones are sent; a new sub-tab drops the Pokémon likewise. The " +
+          "Pokémon must be in the account's party of the sub-tab's type.",
         args: {
           id: t.arg.id({ required: true }),
           text: t.arg.string(),
@@ -2313,6 +2377,8 @@ function buildSchema() {
           tagIds: t.arg.idList(),
           dueAt: t.arg.string(),
           tab: t.arg({ type: NoteTabEnum }),
+          subTab: t.arg.string(),
+          ownedPokemonId: t.arg.string(),
           done: t.arg.boolean(),
         },
         resolve: async (_root, args, ctx) => {
@@ -2323,9 +2389,33 @@ function buildSchema() {
           if (priority != null) $set.priority = priority;
           if (tagIds != null) $set.tagIds = await ownedTagIds(ctx, tagIds);
           if ("dueAt" in args) $set.dueAt = args.dueAt ? parse(dueAtSchema, args.dueAt) : null;
-          if (tab != null && tab !== note.tab) {
-            if (note.ownedPokemonId) throw badInput("A note on one Pokémon stays on its tab");
-            $set.tab = tab;
+          const newTab = tab != null && tab !== note.tab;
+          const subTabSent = "subTab" in args;
+          if (newTab || subTabSent || "ownedPokemonId" in args) {
+            const nextTab = tab ?? note.tab;
+            const subTab = subTabSent
+              ? (args.subTab ?? null)
+              : newTab
+                ? null
+                : (note.subTab ?? null);
+            const pokemonId =
+              "ownedPokemonId" in args
+                ? (args.ownedPokemonId ?? null)
+                : newTab || subTabSent
+                  ? null
+                  : note.ownedPokemonId;
+            const next = noteLocation(nextTab, subTab, pokemonId);
+            if (next.ownedPokemonId) {
+              const inParty = await BattlePartyModel.exists({
+                accountId: note.accountId,
+                type: next.subTab as PartyType,
+                "members.id": next.ownedPokemonId,
+              });
+              if (!inParty) throw badInput("That Pokémon isn't in this party");
+            }
+            $set.tab = nextTab;
+            $set.subTab = next.subTab;
+            $set.ownedPokemonId = next.ownedPokemonId;
           }
           if (done != null) $set.done = parse(z.boolean(), done);
           await NoteModel.updateOne({ _id: note._id }, { $set });

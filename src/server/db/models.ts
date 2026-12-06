@@ -148,6 +148,10 @@ export interface NoteDoc extends Timestamps {
   /** The one Pokémon this note is about (its own stable id, not its species), or null for a
    * note on the whole account/tab. */
   ownedPokemonId: string | null;
+  /** The part of its tab it's on (NOTE_SUB_TABS: a party type, or BULK), or null/missing for the
+   * tab itself. Battle notes on one Pokémon saved before this have none: their party's type is
+   * worked out when read (Note.subTab). */
+  subTab?: string | null;
 }
 
 /** One of the owner's note tags: a name and a chip color. Private to its owner. */
@@ -394,6 +398,7 @@ const noteSchema = new Schema<NoteDoc>(
     category: { type: String },
     done: { type: Boolean, required: true, default: false },
     ownedPokemonId: { type: String, default: null, index: true },
+    subTab: { type: String, default: null },
   },
   { timestamps: true },
 );

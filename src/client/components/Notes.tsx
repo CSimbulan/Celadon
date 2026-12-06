@@ -1,11 +1,12 @@
 "use client";
 
-import { useMutation } from "@apollo/client/react";
+import { useMutation, useQuery } from "@apollo/client/react";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { EllipsisVertical, Flag } from "lucide-react";
 import Link from "next/link";
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useId,
@@ -20,17 +21,27 @@ import {
   dueFromParts,
   dueParts,
   NOTE_MAX,
+  NOTE_SUB_TABS,
   NOTE_TAB_INFO,
   NOTE_TABS,
+  noteLinks,
+  noteOnPage,
   noteTextSchema,
+  subTabLabel,
   type DueParts,
   type NoteTab,
 } from "@/lib/notes";
 import { DASHBOARD_TABS } from "@/lib/tabs";
-import { CreateNoteMutation, DeleteNoteMutation, UpdateNoteMutation } from "../operations";
+import {
+  BattlePartiesQuery,
+  CreateNoteMutation,
+  DeleteNoteMutation,
+  UpdateNoteMutation,
+} from "../operations";
 import { notesHelp } from "../help/notes";
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { TagPicker } from "./NoteTags";
+import { baseName } from "./OwnedPokemon";
 import { Alert, button, CharCount, selectClass, textareaClass } from "./ui";
 
 type Note = NoteFieldsFragment;
@@ -259,15 +270,17 @@ export function NoteDraftFields({
   );
 }
 
-/** A form to write a new note on `accountId` for `tab`, or on one Pokémon if `ownedPokemonId` is
- * given. */
+/** A form to write a new note on `accountId` for `tab` (and `subTab`: a party type, Bulk), or
+ * on one Pokémon of that party if `ownedPokemonId` is given. */
 export function AddNoteForm({
   accountId,
   tab,
+  subTab,
   ownedPokemonId,
 }: {
   accountId: string;
   tab: NoteTab;
+  subTab?: string | null;
   ownedPokemonId?: string;
 }) {
   const [draft, setDraft] = useState(emptyNoteDraft);
@@ -296,6 +309,7 @@ export function AddNoteForm({
           text: parsed.data,
           priority: sent.high ? "HIGH" : "NORMAL",
           ...draftExtras(sent),
+          subTab: subTab ?? null,
           ownedPokemonId: ownedPokemonId ?? null,
         },
       });
@@ -308,7 +322,7 @@ export function AddNoteForm({
   return (
     <form onSubmit={submit} noValidate>
       <NoteDraftFields
-        id={`note-${accountId}-${tab}`}
+        id={`note-${accountId}-${tab}${subTab ? `-${subTab}` : ""}`}
         draft={draft}
         onChange={(next) => {
           setDraft(next);
@@ -325,19 +339,139 @@ export function AddNoteForm({
   );
 }
 
-/** What Edit changes on a note: its text, due date and tab. */
-type NoteEdit = { text: string; due: DueParts | null; tab: NoteTab };
+/** What Edit changes on a note: its text, due date, and where it is (tab, sub-tab, Pokémon). */
+type NoteEdit = {
+  text: string;
+  due: DueParts | null;
+  tab: NoteTab;
+  subTab: string | null;
+  pokemonId: string | null;
+};
 
 const editOf = (note: Note): NoteEdit => ({
   text: note.text,
   due: note.dueAt ? dueParts(note.dueAt) : null,
   tab: note.tab,
+  subTab: note.subTab ?? null,
+  pokemonId: note.ownedPokemonId ?? null,
 });
+
+const movedFrom = (draft: NoteEdit, saved: NoteEdit) =>
+  draft.tab !== saved.tab || draft.subTab !== saved.subTab || draft.pokemonId !== saved.pokemonId;
+
+/**
+ * Where a note is, as breadcrumb links scoped to its account: "Battle Parties › Fire ›
+ * Charizard" (the last opens that Pokémon's details) or just "Outbox".
+ */
+function NoteLocation({ note }: { note: Note }) {
+  const pokemon = note.ownedPokemon ? baseName(note.ownedPokemon) : null;
+  const links = noteLinks(note, pokemon);
+  const ready = tabReady(note.tab);
+  return (
+    <>
+      {links.map((link, i) => (
+        <Fragment key={link.href}>
+          {i > 0 && <span aria-hidden> › </span>}
+          {ready ? (
+            <Link href={link.href} className="underline">
+              {link.label}
+            </Link>
+          ) : (
+            link.label
+          )}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The Tab, Sub-Tab and (for a battle party) Pokémon dropdowns of a note being edited. Picking a
+ * tab clears the sub-tab, and picking a sub-tab clears the Pokémon.
+ */
+function NoteLocationFields({
+  accountId,
+  draft,
+  onChange,
+}: {
+  accountId: string;
+  draft: NoteEdit;
+  onChange: (next: NoteEdit) => void;
+}) {
+  const subTabs = NOTE_SUB_TABS[draft.tab];
+  const partyType = draft.tab === "BATTLE" ? draft.subTab : null;
+  // The party's Pokémon, only while a Battle note on a type is being edited.
+  const { data } = useQuery(BattlePartiesQuery, { skip: !partyType });
+  const members =
+    data?.me.accounts
+      .find((a) => a.id === accountId)
+      ?.battleParties.find((p) => p.type === partyType)
+      ?.members.filter((m): m is typeof m & { id: string } => !!m.id) ?? [];
+  // A Pokémon the note is on but no longer in the party still shows, so it isn't dropped unasked.
+  const missing = !!draft.pokemonId && !!data && !members.some((m) => m.id === draft.pokemonId);
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <label className="flex items-center gap-2">
+        Tab
+        <select
+          value={draft.tab}
+          onChange={(e) =>
+            onChange({ ...draft, tab: e.target.value as NoteTab, subTab: null, pokemonId: null })
+          }
+          className={selectClass}
+        >
+          {NOTE_TABS.map((t) => (
+            <option key={t} value={t}>
+              {NOTE_TAB_INFO[t].label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {subTabs && (
+        <label className="flex items-center gap-2">
+          Sub-Tab
+          <select
+            value={draft.subTab ?? ""}
+            onChange={(e) =>
+              onChange({ ...draft, subTab: e.target.value || null, pokemonId: null })
+            }
+            className={selectClass}
+          >
+            <option value="">None</option>
+            {subTabs.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {partyType && (
+        <label className="flex items-center gap-2">
+          Pokémon
+          <select
+            value={draft.pokemonId ?? ""}
+            onChange={(e) => onChange({ ...draft, pokemonId: e.target.value || null })}
+            className={selectClass}
+          >
+            <option value="">None</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {baseName(m)}
+              </option>
+            ))}
+            {missing && <option value={draft.pokemonId!}>Not in the party</option>}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
 
 /**
  * One note: a done checkbox, its text, tags, due date, priority and date, and a menu to edit
- * (text, due date, tab), change priority or delete it. `accountName` (in the feed) shows which
- * account and tab it belongs to; `showTab` shows only the tab.
+ * (text, due date, tab, sub-tab and Pokémon), change priority or delete it. `accountName` (in the
+ * feed) shows which account and where it is (tab › sub-tab › Pokémon); `showTab` shows only where.
  */
 export function NoteItem({
   note,
@@ -360,13 +494,12 @@ export function NoteItem({
   const [tagsShown, setTagsShown] = useState<string[] | null>(null);
   // When the note was drawn, to tell whether its due date has passed.
   const [now] = useState(() => Date.now());
-  const tab = NOTE_TAB_INFO[note.tab];
   const overdue = !!note.dueAt && !note.done && new Date(note.dueAt).getTime() < now;
   const saved = editOf(note);
   useReportUnsaved(
     editing &&
       (draft.text !== saved.text ||
-        draft.tab !== saved.tab ||
+        movedFrom(draft, saved) ||
         draft.due?.date !== saved.due?.date ||
         draft.due?.hour !== saved.due?.hour),
   );
@@ -377,6 +510,8 @@ export function NoteItem({
     tagIds?: string[];
     dueAt?: string | null;
     tab?: NoteTab;
+    subTab?: string | null;
+    ownedPokemonId?: string | null;
     done?: boolean;
   }) => {
     setProblem(null);
@@ -397,7 +532,11 @@ export function NoteItem({
       await change({
         text: parsed.data,
         dueAt: draft.due ? dueFromParts(draft.due) : null,
-        ...(draft.tab !== note.tab ? { tab: draft.tab } : {}),
+        // Where it is goes only when changed, so editing the text of a note whose Pokémon has left
+        // the party doesn't trip over it.
+        ...(movedFrom(draft, saved)
+          ? { tab: draft.tab, subTab: draft.subTab, ownedPokemonId: draft.pokemonId }
+          : {}),
       });
       setEditing(false);
     } catch {
@@ -433,13 +572,7 @@ export function NoteItem({
                 {" · "}
               </>
             )}
-            {tabReady(note.tab) ? (
-              <Link href={tab.href} className="underline">
-                {tab.label}
-              </Link>
-            ) : (
-              tab.label
-            )}
+            <NoteLocation note={note} />
           </p>
         )}
         {editing ? (
@@ -460,23 +593,7 @@ export function NoteItem({
               value={draft.due}
               onChange={(due) => setDraft({ ...draft, due })}
             />
-            {/* A note on one Pokémon stays with that Pokémon, on its tab. */}
-            {!note.ownedPokemonId && (
-              <label className="flex items-center gap-2 text-sm">
-                Tab
-                <select
-                  value={draft.tab}
-                  onChange={(e) => setDraft({ ...draft, tab: e.target.value as NoteTab })}
-                  className={selectClass}
-                >
-                  {NOTE_TABS.map((t) => (
-                    <option key={t} value={t}>
-                      {NOTE_TAB_INFO[t].label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <NoteLocationFields accountId={note.accountId} draft={draft} onChange={setDraft} />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
@@ -602,25 +719,29 @@ export function NoteItem({
 type NotesAccount = { id: string; name: string; notes: Note[] };
 
 /**
- * One account's notes for one tab, with a form to add more, and a switch to show its notes from
- * every tab (on by default on General). Changes save as you go, so the only button is Exit; a
- * note not saved yet asks before it's thrown away.
+ * One account's notes for one tab (or one sub-tab of it: `subTab`, e.g. the Outbox's Bulk page),
+ * with a form to add more, and a switch to show its notes from every tab (on by default on
+ * General). Which notes count is `noteOnPage`. Changes save as you go, so the only button is
+ * Exit; a note not saved yet asks before it's thrown away.
  */
 export function NotesDialog({
   account,
   tab,
+  subTab,
   onClose,
 }: {
   account: NotesAccount | null;
   tab: NoteTab;
+  subTab?: string | null;
   onClose: () => void;
 }) {
+  const sub = subTabLabel(tab, subTab);
   const { guard, requestClose, confirm } = useUnsavedNotesGuard(onClose);
   return (
     <Dialog
       open={!!account}
       onClose={requestClose}
-      title={`${account?.name ?? ""} Notes · ${NOTE_TAB_INFO[tab].label}`}
+      title={`${account?.name ?? ""} Notes · ${NOTE_TAB_INFO[tab].label}${sub ? ` › ${sub}` : ""}`}
       help={notesHelp}
       actions={
         <button type="button" className={button.cancel} onClick={requestClose}>
@@ -629,19 +750,30 @@ export function NotesDialog({
       }
     >
       {/* Keyed so the every-tab switch starts from the tab's default each time. */}
-      {account && guard(<AccountNotes key={account.id} account={account} tab={tab} />)}
+      {account &&
+        guard(<AccountNotes key={account.id} account={account} tab={tab} subTab={subTab} />)}
       {confirm}
     </Dialog>
   );
 }
 
-function AccountNotes({ account, tab }: { account: NotesAccount; tab: NoteTab }) {
+function AccountNotes({
+  account,
+  tab,
+  subTab,
+}: {
+  account: NotesAccount;
+  tab: NoteTab;
+  subTab?: string | null;
+}) {
   const [allTabs, setAllTabs] = useState(tab === "GENERAL");
   // The account's own notes: ones on a single Pokémon belong to that Pokémon.
-  const notes = account.notes.filter((n) => !n.ownedPokemonId && (allTabs || n.tab === tab));
+  const notes = account.notes.filter((n) =>
+    allTabs ? !n.ownedPokemonId : noteOnPage(n, tab, subTab),
+  );
   return (
     <div className="flex flex-col gap-4">
-      <AddNoteForm accountId={account.id} tab={tab} />
+      <AddNoteForm accountId={account.id} tab={tab} subTab={subTab} />
       <label className="flex w-fit items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -654,7 +786,8 @@ function AccountNotes({ account, tab }: { account: NotesAccount; tab: NoteTab })
       {notes.length > 0 ? (
         <ul className="flex flex-col gap-2" aria-label="Notes">
           {notes.map((note) => (
-            <NoteItem key={note.id} note={note} showTab={allTabs} />
+            // On a page holding several sub-tabs (the Battle Parties grid), each note says which.
+            <NoteItem key={note.id} note={note} showTab={allTabs || (!subTab && !!note.subTab)} />
           ))}
         </ul>
       ) : (

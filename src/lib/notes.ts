@@ -2,6 +2,7 @@
 // note can carry several of the owner's tags and a due date ("Finish by").
 
 import { z } from "zod";
+import { PARTY_TYPES, partyTypeFromSlug, partyTypeLabel, partyTypeSlug } from "./battle";
 import { contrastRatio } from "./contrast";
 import { cleanName } from "./names";
 
@@ -28,6 +29,89 @@ export const NOTE_TAB_INFO: Record<NoteTab, { label: string; href: string }> = {
   MEDALS: { label: "Medals", href: "/medals" },
   GYMS: { label: "Gyms", href: "/gyms" },
 };
+
+/**
+ * The parts of a tab a note can be on (its sub-tab): a party type on Battle Parties, Bulk on the
+ * Outbox. Tabs missing here have none. A Battle note on a type can also be on one Pokémon of
+ * that party (`ownedPokemonId`).
+ */
+export const NOTE_SUB_TABS: Partial<Record<NoteTab, readonly { value: string; label: string }[]>> =
+  {
+    BATTLE: PARTY_TYPES.map((t) => ({ value: t, label: partyTypeLabel(t) })),
+    TRADE: [{ value: "BULK", label: "Bulk" }],
+  };
+
+/** The Outbox's Bulk page as a sub-tab. */
+export const BULK_SUB_TAB = "BULK";
+
+/** Whether `subTab` is one of `tab`'s sub-tabs. */
+export const isNoteSubTab = (tab: NoteTab, subTab: string) =>
+  !!NOTE_SUB_TABS[tab]?.some((s) => s.value === subTab);
+
+/** A sub-tab's name ("Fire", "Bulk"), or null if it isn't one of `tab`'s. */
+export const subTabLabel = (tab: NoteTab, subTab: string | null | undefined): string | null =>
+  (subTab && NOTE_SUB_TABS[tab]?.find((s) => s.value === subTab)?.label) || null;
+
+/** The page for a tab and sub-tab: "/battle", "/battle/fire", "/outbox/bulk". */
+export function subTabHref(tab: NoteTab, subTab: string | null | undefined): string {
+  const base = NOTE_TAB_INFO[tab].href;
+  if (!subTab || !isNoteSubTab(tab, subTab)) return base;
+  if (tab === "BATTLE") {
+    const type = partyTypeFromSlug(subTab);
+    return type ? `${base}/${partyTypeSlug(type)}` : base;
+  }
+  return `${base}/${subTab.toLowerCase()}`;
+}
+
+type LocatedNote = {
+  accountId: string;
+  tab: NoteTab;
+  subTab?: string | null;
+  ownedPokemonId?: string | null;
+};
+
+/**
+ * Where a note is, as breadcrumb links for its account: "Battle Parties" → /battle/<account>,
+ * "Fire" → /battle/fire/<account>, then the Pokémon (named `pokemonName`) →
+ * /battle/fire/<account>?pokemon=<id>, which opens its details.
+ */
+export function noteLinks(
+  note: LocatedNote,
+  pokemonName?: string | null,
+): { label: string; href: string }[] {
+  const scoped = (href: string) => `${href}/${note.accountId}`;
+  const links = [
+    { label: NOTE_TAB_INFO[note.tab].label, href: scoped(NOTE_TAB_INFO[note.tab].href) },
+  ];
+  const sub = subTabLabel(note.tab, note.subTab);
+  if (!sub) return links;
+  const subHref = scoped(subTabHref(note.tab, note.subTab));
+  links.push({ label: sub, href: subHref });
+  if (note.tab === "BATTLE" && note.ownedPokemonId && pokemonName) {
+    links.push({
+      label: pokemonName,
+      href: `${subHref}?pokemon=${encodeURIComponent(note.ownedPokemonId)}`,
+    });
+  }
+  return links;
+}
+
+/**
+ * Whether a page's notes dialog and note count include this account-level note: one of `tab`'s,
+ * and on `subTab` exactly when a sub-tab page asks. Unasked (`subTab` undefined), Battle Parties
+ * takes every Battle note (its grid holds every type), while the main Outbox page takes only
+ * notes on no sub-tab (Bulk is a page beside it). Notes on one Pokémon are never included: they
+ * show with that Pokémon.
+ */
+export function noteOnPage(
+  note: { tab: NoteTab; subTab?: string | null; ownedPokemonId?: string | null },
+  tab: NoteTab,
+  subTab?: string | null,
+): boolean {
+  if (note.tab !== tab || note.ownedPokemonId) return false;
+  if (subTab !== undefined) return (note.subTab ?? null) === subTab;
+  return tab === "BATTLE" || !note.subTab;
+}
 
 export const NOTE_PRIORITIES = ["HIGH", "NORMAL"] as const;
 export type NotePriority = (typeof NOTE_PRIORITIES)[number];

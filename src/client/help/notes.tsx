@@ -8,9 +8,9 @@ export const notesHelp: HelpTopic = {
   body: (
     <>
       <p>
-        One account&apos;s notes for the tab you opened them from: reminders of what to do on it.
-        Everything saves as you go. Open notes also show on Home, and the Accounts tab&apos;s feed
-        lists every note.
+        One account&apos;s notes for the tab (or part of a tab, like Outbox › Bulk) you opened them
+        from: reminders of what to do on it. Everything saves as you go. Open notes also show on
+        Home, and the Accounts tab&apos;s feed lists every note.
       </p>
 
       <HelpSection title="Writing">
@@ -52,8 +52,18 @@ export const notesHelp: HelpTopic = {
           <li>Click its tags to add or remove some.</li>
           <li>
             Its <InlineIcon icon={EllipsisVertical} /> menu has <Ui>Edit</Ui> (the text, due date
-            and which tab it&apos;s on), <Ui>Mark High Priority</Ui> / <Ui>Mark Normal Priority</Ui>
-            , and <Ui>Delete</Ui>, which asks first and can&apos;t be undone.
+            and where it is), <Ui>Mark High Priority</Ui> / <Ui>Mark Normal Priority</Ui>, and{" "}
+            <Ui>Delete</Ui>, which asks first and can&apos;t be undone.
+          </li>
+          <li>
+            Where it is: <Ui>Tab</Ui>, then <Ui>Sub-Tab</Ui> on Battle Parties (a party type) and
+            the Outbox (Bulk), then <Ui>Pokémon</Ui> for one Pokémon in that party. A note gets
+            these from where it&apos;s written; a new tab clears the sub-tab, and a new sub-tab
+            clears the Pokémon.
+          </li>
+          <li>
+            Where it is shows as links, such as “Battle Parties › Fire › Charizard”: each goes to
+            that page for the note&apos;s account, and the Pokémon also opens its details.
           </li>
         </HelpList>
         <p>

@@ -182,6 +182,7 @@ function PokemonEditor({
           variables: {
             accountId: target.account.id,
             tab: "BATTLE",
+            subTab: target.type,
             text: noteText.data,
             priority: note.high ? "HIGH" : "NORMAL",
             ...draftExtras(note),
@@ -263,7 +264,12 @@ function PokemonEditor({
           <h3 id="pokemon-notes-heading" className="text-sm font-medium">
             Notes
           </h3>
-          <AddNoteForm accountId={target.account.id} tab="BATTLE" ownedPokemonId={draft.id} />
+          <AddNoteForm
+            accountId={target.account.id}
+            tab="BATTLE"
+            subTab={target.type}
+            ownedPokemonId={draft.id}
+          />
           {ownNotes.length > 0 ? (
             <ul className="flex flex-col gap-2" aria-label="Notes">
               {ownNotes.map((note) => (

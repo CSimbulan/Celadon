@@ -94,5 +94,5 @@ test("mark letters per kind, see them in Any, and add an Unown note", async ({
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Unown.*event this weekend/]);
   await feed.getByRole("link", { name: "Unown" }).click();
-  await expect(page).toHaveURL(/\/unown$/);
+  await expect(page).toHaveURL(/\/unown\/[0-9a-f]{24}$/);
 });

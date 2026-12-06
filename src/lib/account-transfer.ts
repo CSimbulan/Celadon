@@ -49,6 +49,8 @@ const noteSchema = z.object({
   done: z.boolean().default(false),
   /** The kept Pokémon (in a battle party) it's about, by that Pokémon's id in this file. */
   ownedPokemonId: z.string().max(100).nullable().default(null),
+  /** The part of its tab it's on (a party type, BULK), or null. Missing in older files. */
+  subTab: z.string().max(30).nullable().default(null),
   createdAt: isoDate.nullable().default(null),
 });
 

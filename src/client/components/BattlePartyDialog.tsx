@@ -14,6 +14,7 @@ import {
   type PartyType,
 } from "@/lib/battle";
 import { BATTLE_FLAGS, ownedPokemon, PARTY_FLAGS } from "@/lib/owned-pokemon";
+import { noteOnPage } from "@/lib/notes";
 import { SetBattlePartyMutation } from "../operations";
 import { editPartyHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
@@ -135,8 +136,8 @@ function PartyEditor({
   const full = members.length >= PARTY_MAX;
   const typeLabel = partyTypeLabel(target.type);
   const searchType = onlyType ? pickerType(target.type) : undefined;
-  // Notes on one Pokémon live in that Pokémon's details, not with the account's.
-  const accountNotes = target.notes.filter((n) => !n.ownedPokemonId);
+  // This party's notes (its type's sub-tab). Notes on one Pokémon live in that Pokémon's details.
+  const accountNotes = target.notes.filter((n) => noteOnPage(n, "BATTLE", target.type));
 
   const replace = (i: number, next: Member) => {
     setMembers((ms) => ms.map((m, j) => (j === i ? next : m)));
@@ -337,7 +338,7 @@ function PartyEditor({
         <h3 id="party-notes-heading" className="text-sm font-medium">
           Notes
         </h3>
-        <AddNoteForm accountId={target.account.id} tab="BATTLE" />
+        <AddNoteForm accountId={target.account.id} tab="BATTLE" subTab={target.type} />
         {accountNotes.length > 0 ? (
           <ul className="flex flex-col gap-2" aria-label="Notes">
             {accountNotes.map((note) => (
@@ -345,7 +346,7 @@ function PartyEditor({
             ))}
           </ul>
         ) : (
-          <p className="text-muted text-sm">No notes on this tab yet.</p>
+          <p className="text-muted text-sm">No notes on this party yet.</p>
         )}
       </section>
     </div>

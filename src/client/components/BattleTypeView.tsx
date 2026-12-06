@@ -20,6 +20,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { BattlePartiesQuery as BattlePartiesData } from "@/gql/graphql";
 import {
@@ -32,6 +33,7 @@ import {
   type PartyType,
 } from "@/lib/battle";
 import { BATTLE_FLAGS } from "@/lib/owned-pokemon";
+import { noteOnPage } from "@/lib/notes";
 import { BattlePartiesQuery, SetBattlePartyMutation } from "../operations";
 import { battleTypeHelp } from "../help/battle";
 import { HeadingRow } from "./Help";
@@ -84,6 +86,21 @@ function rankValue(account: Account, type: PartyType) {
   return rating ? BATTLE_RATINGS.length - BATTLE_RATINGS.indexOf(rating) : 0;
 }
 
+/** Which account and slot of `type`'s parties holds the Pokémon with id `pokemonId`. */
+function linkedSlot(
+  accounts: Account[] | undefined,
+  type: PartyType,
+  pokemonId: string | null,
+): { accountId: string; index: number } | null {
+  if (!pokemonId || !accounts) return null;
+  for (const a of accounts) {
+    const members = a.battleParties.find((p) => p.type === type)?.members ?? [];
+    const index = members.findIndex((m) => m.id === pokemonId);
+    if (index >= 0) return { accountId: a.id, index };
+  }
+  return null;
+}
+
 function partyOf(account: Account, type: PartyType): PartyTarget {
   const saved = account.battleParties.find((p) => p.type === type);
   return {
@@ -101,16 +118,39 @@ function partyOf(account: Account, type: PartyType): PartyTarget {
  * picks accounts (account, group and team chips) and Pokémon (tag and text chips): accounts whose
  * party has no matching Pokémon are left out unless picked, and the other Pokémon fade. With
  * `scopeId` (/battle/fire/<id>, from the side nav) it shows only that account or group, and the
- * type links keep it.
+ * type links keep it. `openPokemon` (a party Pokémon's id, from a note's link) opens that Pokémon's
+ * details once the parties load.
  */
-export function BattleTypeView({ type, scopeId }: { type: PartyType; scopeId?: string }) {
+export function BattleTypeView({
+  type,
+  scopeId,
+  openPokemon,
+}: {
+  type: PartyType;
+  scopeId?: string;
+  openPokemon?: string;
+}) {
   const { data, loading, error } = useQuery(BattlePartiesQuery);
+  const router = useRouter();
+  const pathname = usePathname();
   const [editing, setEditing] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<{ accountId: string; index: number } | null>(null);
+  const [picked, setPicked] = useState<{ accountId: string; index: number } | null>(null);
+  // The Pokémon a note's link asked for, until its dialog is closed.
+  const [linkedId, setLinkedId] = useState(openPokemon ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const [filter, setFilter] = useState(NO_GROUP_FILTER);
 
   const me = data?.me;
+  const linked = linkedSlot(me?.accounts, type, linkedId);
+  const viewing = picked ?? linked;
+  const setViewing = (next: typeof picked) => {
+    setPicked(next);
+    if (!next && linkedId) {
+      // Drop ?pokemon, so a reload doesn't open it again.
+      setLinkedId(null);
+      router.replace(pathname, { scroll: false });
+    }
+  };
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const bulk = useBulkFilter("battleType", me?.accounts ?? NONE);
   const pageScope = usePageScope({
@@ -301,10 +341,8 @@ function AccountCard({
   );
   const members = pendingMembers ?? keyedMembers;
   const slots = Array.from({ length: PARTY_MAX }, (_, i) => members[i] ?? null);
-  // The account's own Battle notes: notes on one Pokémon count on that Pokémon's card instead.
-  const openNotes = account.notes.filter(
-    (n) => n.tab === "BATTLE" && !n.done && !n.ownedPokemonId,
-  ).length;
+  // This party's notes: notes on one Pokémon count on that Pokémon's card instead.
+  const openNotes = account.notes.filter((n) => noteOnPage(n, "BATTLE", type) && !n.done).length;
 
   const slotSensors = useSensors(
     useSensor(MouseSensor, MOUSE),

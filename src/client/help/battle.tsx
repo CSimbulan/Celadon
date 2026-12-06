@@ -128,7 +128,7 @@ export const battlePartiesHelp: HelpTopic = {
 
       <NotesButtonHelp
         tab="Battle Parties"
-        extra="They belong to the account, not to one party: every party of that account shows the same notes."
+        extra="Here they're all the account's Battle notes, each showing its party type; one written here is on no type. A party's own notes are in Edit Party."
       />
 
       <BulkAccountsHelp />
@@ -262,9 +262,9 @@ export const editPartyHelp: HelpTopic = {
 
       <HelpSection title="Notes">
         <p>
-          The account&apos;s Battle Parties notes, the same in every party. Notes save as soon as
-          you add or change them, apart from Save. Notes on one Pokémon are kept with that Pokémon
-          instead.
+          This party&apos;s notes: one written here is on its type (Battle Parties › Fire), and the
+          pencil&apos;s count is of these. Notes save as soon as you add or change them, apart from
+          Save. Notes on one Pokémon are kept with that Pokémon instead.
         </p>
       </HelpSection>
     </>

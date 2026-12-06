@@ -214,5 +214,5 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   const feed = page.getByRole("list", { name: "Notes feed" });
   await expect(feed.getByRole("listitem")).toHaveText([/Misty.*Battle Parties.*Water team/]);
   await feed.getByRole("link", { name: "Battle Parties" }).click();
-  await expect(page).toHaveURL(/\/battle$/);
+  await expect(page).toHaveURL(/\/battle\/[0-9a-f]{24}$/);
 });

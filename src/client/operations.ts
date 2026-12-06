@@ -76,6 +76,16 @@ export const NoteFields = graphql(`
     }
     dueAt
     ownedPokemonId
+    subTab
+    ownedPokemon {
+      id
+      pokemonId
+      pokemon {
+        id
+        name
+        form
+      }
+    }
     done
     createdAt
   }
@@ -387,6 +397,7 @@ export const CreateNoteMutation = graphql(`
     $tagIds: [ID!]
     $dueAt: String
     $ownedPokemonId: String
+    $subTab: String
   ) {
     createNote(
       accountId: $accountId
@@ -396,6 +407,7 @@ export const CreateNoteMutation = graphql(`
       tagIds: $tagIds
       dueAt: $dueAt
       ownedPokemonId: $ownedPokemonId
+      subTab: $subTab
     ) {
       ...NoteChangeFields
     }
@@ -410,6 +422,8 @@ export const UpdateNoteMutation = graphql(`
     $tagIds: [ID!]
     $dueAt: String
     $tab: NoteTab
+    $subTab: String
+    $ownedPokemonId: String
     $done: Boolean
   ) {
     updateNote(
@@ -419,6 +433,8 @@ export const UpdateNoteMutation = graphql(`
       tagIds: $tagIds
       dueAt: $dueAt
       tab: $tab
+      subTab: $subTab
+      ownedPokemonId: $ownedPokemonId
       done: $done
     ) {
       ...NoteChangeFields

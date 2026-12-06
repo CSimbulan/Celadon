@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 export const dynamic = "force-dynamic";
 
 /** Bump when the text changes in substance (shown under the title). */
-const UPDATED = "December 5, 2026";
+const UPDATED = "December 6, 2026";
 
 /**
  * What Celadon stores, why, who else handles it, and people's rights under Canada's PIPEDA.
@@ -38,11 +38,12 @@ export default function PrivacyPage() {
         trainer names, teams, levels, friend codes, referral codes, item counts (and when you last
         changed them), whether each is a bulk account or a favorite and which is your main account,
         the groups you put them in (with their names, tags, colors and favorites), your notes (with
-        their due dates and the tags you put on them, which have the names and colors you choose)
-        and your tracker entries, including the gyms you record (their map coordinates, the names
-        you give them and when your Pokémon went in). We also keep your Home settings: which
-        sections, tabs and tags your Home page shows. Celadon never asks for your Pokémon GO
-        passwords; please don&apos;t put them in notes.
+        their due dates, where each one is, such as a tab, a party type or one Pokémon, and the tags
+        you put on them, which have the names and colors you choose) and your tracker entries,
+        including the gyms you record (their map coordinates, the names you give them and when your
+        Pokémon went in). We also keep your Home settings: which sections, tabs and tags your Home
+        page shows. Celadon never asks for your Pokémon GO passwords; please don&apos;t put them in
+        notes.
       </p>
       <p>
         <strong>Feedback you send.</strong> When you use Send Feedback, what you write is emailed to

@@ -58,8 +58,9 @@ export const homeHelp: HelpTopic = {
           </li>
         </HelpList>
         <p>
-          Tick a note&apos;s box to mark it done. Its tab name takes you to that tab, and its menu
-          edits, reprioritizes or deletes it.
+          Tick a note&apos;s box to mark it done. Where it is (“Battle Parties › Fire › Charizard”,
+          “Outbox › Bulk”) links to each part for its account; a Pokémon&apos;s name also opens its
+          details. Its menu edits, reprioritizes or deletes it.
         </p>
       </HelpSection>
 

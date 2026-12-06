@@ -23,7 +23,8 @@ export function outboxHelp(bulk: boolean): HelpTopic {
             ? "Throwaway Pokémon each account will send to your main account, kept apart from the Outbox so they don't crowd it. They show nowhere else."
             : "What each account (usually an alt) will send to your main account in trades."}{" "}
           The <Ui>Outbox</Ui> / <Ui>Bulk</Ui> buttons above the heading switch between the two
-          pages, which share their account order, notes, view and sort.
+          pages, which share their account order, view and sort. Each keeps its own notes: one
+          written on Bulk is on Outbox › Bulk.
         </p>
 
         <HelpSection title="Pokémon">
