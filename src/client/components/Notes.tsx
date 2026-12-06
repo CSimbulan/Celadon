@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@apollo/client/react";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { EllipsisVertical, Flag } from "lucide-react";
+import { EllipsisVertical, Flag, Plus, X } from "lucide-react";
 import Link from "next/link";
 import {
   createContext,
@@ -40,7 +40,7 @@ import {
 } from "../operations";
 import { notesHelp } from "../help/notes";
 import { ConfirmDelete, Dialog } from "./Dialog";
-import { TagPicker } from "./NoteTags";
+import { TagChip, TagPicker, useNoteTags } from "./NoteTags";
 import { baseName } from "./OwnedPokemon";
 import { Alert, button, CharCount, selectClass, textareaClass } from "./ui";
 
@@ -81,6 +81,19 @@ export function useReportUnsaved(unsaved: boolean) {
 }
 
 /**
+ * Collects what the note boxes inside `guard` report with `useReportUnsaved`: `anyUnsaved()` says
+ * whether any holds something not saved yet. For a dialog with its own "Discard Changes?" (Add
+ * Account); others use `useUnsavedNotesGuard`.
+ */
+export function useUnsavedNotes() {
+  const [registry] = useState(newUnsavedRegistry);
+  const guard = (children: ReactNode) => (
+    <UnsavedNotesContext value={registry}>{children}</UnsavedNotesContext>
+  );
+  return { guard, anyUnsaved: registry.any };
+}
+
+/**
  * Keeps a dialog from throwing away a note that isn't saved yet (a new note typed but not added,
  * or an open edit with changes), or anything else that reports itself with `useReportUnsaved`.
  * Wrap the dialog's content in `guard`, close through `requestClose`, and put `confirm` inside the
@@ -90,15 +103,12 @@ export function useUnsavedNotesGuard(
   onClose: () => void,
   message = "A note you were writing hasn't been saved. It will be lost if you leave.",
 ) {
-  const [registry] = useState(newUnsavedRegistry);
+  const { guard, anyUnsaved } = useUnsavedNotes();
   const [confirming, setConfirming] = useState(false);
   const requestClose = useCallback(() => {
-    if (registry.any()) setConfirming(true);
+    if (anyUnsaved()) setConfirming(true);
     else onClose();
-  }, [registry, onClose]);
-  const guard = (children: ReactNode) => (
-    <UnsavedNotesContext value={registry}>{children}</UnsavedNotesContext>
-  );
+  }, [anyUnsaved, onClose]);
   const confirm = (
     <Dialog
       open={confirming}
@@ -205,137 +215,302 @@ export const draftExtras = (draft: NoteDraft) => ({
   dueAt: draft.due ? dueFromParts(draft.due) : null,
 });
 
-/**
- * The fields of a new note (text, High priority, Tags, Due Date), controlled by the caller.
- * `action` sits at the end of the last row (AddNoteForm's Add Note button).
- */
-export function NoteDraftFields({
+/** A draft emptied for the next note: the tags stay, for writing several of the same kind. */
+const nextDraft = (draft: NoteDraft): NoteDraft => ({ ...draft, text: "", high: false, due: null });
+
+/** The note's text checked, or why it can't be saved. */
+function checkedText(draft: NoteDraft): { text: string } | { problem: string } {
+  const parsed = noteTextSchema.safeParse(draft.text);
+  return parsed.success
+    ? { text: parsed.data }
+    : { problem: parsed.error.issues[0]?.message ?? "Check the note" };
+}
+
+/** The fields of a new note (text, High priority, Tags, Due Date), controlled by the caller. */
+function NoteDraftFields({
   id,
   draft,
   onChange,
-  problem,
-  action,
 }: {
   id: string;
   draft: NoteDraft;
   onChange: (next: NoteDraft) => void;
-  problem?: string | null;
-  action?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-sm font-medium">
-        New Note
+        Note
       </label>
       <textarea
         id={id}
         value={draft.text}
         onChange={(e) => onChange({ ...draft, text: e.target.value })}
-        rows={3}
+        rows={4}
         maxLength={NOTE_MAX}
         placeholder="e.g. Work on this account first"
         aria-describedby={`${id}-count`}
+        autoFocus
         className={textareaClass}
       />
       <CharCount id={`${id}-count`} length={draft.text.length} max={NOTE_MAX} />
-      {problem && <Alert tone="error">{problem}</Alert>}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={draft.high}
-              onChange={(e) => onChange({ ...draft, high: e.target.checked })}
-              className="size-4"
-            />
-            High priority
-          </label>
-          <div className="flex items-center gap-2 text-sm">
-            <label htmlFor={`${id}-tags`}>Tags</label>
-            <TagPicker
-              id={`${id}-tags`}
-              value={draft.tagIds}
-              onChange={(tagIds) => onChange({ ...draft, tagIds })}
-            />
-          </div>
-          <DueDateFields
-            id={`${id}-due`}
-            value={draft.due}
-            onChange={(due) => onChange({ ...draft, due })}
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={draft.high}
+            onChange={(e) => onChange({ ...draft, high: e.target.checked })}
+            className="size-4"
+          />
+          High priority
+        </label>
+        <div className="flex items-center gap-2 text-sm">
+          <label htmlFor={`${id}-tags`}>Tags</label>
+          <TagPicker
+            id={`${id}-tags`}
+            value={draft.tagIds}
+            onChange={(tagIds) => onChange({ ...draft, tagIds })}
           />
         </div>
-        {action}
       </div>
+      <DueDateFields
+        id={`${id}-due`}
+        value={draft.due}
+        onChange={(due) => onChange({ ...draft, due })}
+      />
     </div>
   );
 }
 
-/** A form to write a new note on `accountId` for `tab` (and `subTab`: a party type, Bulk), or
- * on one Pokémon of that party if `ownedPokemonId` is given. */
-export function AddNoteForm({
+/**
+ * The Add Note dialog, on top of the dialog it's opened from: the note's fields, `hint` (when the
+ * note saves differently from the dialog around it), and Cancel / Save. A click outside, Escape or
+ * Cancel only closes it: the draft is the caller's, so reopening shows what was typed.
+ */
+function AddNoteDialog({
+  open,
+  draft,
+  onChange,
+  onSave,
+  onClose,
+  hint,
+  problem,
+  saving,
+}: {
+  open: boolean;
+  draft: NoteDraft;
+  onChange: (next: NoteDraft) => void;
+  onSave: () => void;
+  onClose: () => void;
+  hint?: ReactNode;
+  problem: string | null;
+  saving?: boolean;
+}) {
+  const id = useId();
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Add Note"
+      help={notesHelp}
+      actions={
+        <>
+          <button type="button" className={button.cancel} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" form={`${id}-form`} className={button.save} disabled={saving}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <form
+        id={`${id}-form`}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          // React passes a submit up through the dialog's portal: keep it from submitting a form
+          // around the Add Note button (Add Account).
+          event.stopPropagation();
+          onSave();
+        }}
+        className="flex flex-col gap-3"
+      >
+        <NoteDraftFields id={`${id}-note`} draft={draft} onChange={onChange} />
+        {problem && <Alert tone="error">{problem}</Alert>}
+        {hint && <p className="text-muted text-xs">{hint}</p>}
+      </form>
+    </Dialog>
+  );
+}
+
+function AddNoteOpener({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className={`${button.cancel} w-fit`} onClick={onClick}>
+      <Plus size={16} aria-hidden />
+      Add Note
+    </button>
+  );
+}
+
+/**
+ * An Add Note button that opens the Add Note dialog, to write a note on `accountId` for `tab`
+ * (and `subTab`: a party type, Bulk), or on one Pokémon of that party if `ownedPokemonId` is
+ * given. Save creates it straight away; `hint` says so where the dialog around it has its own Save.
+ */
+export function AddNoteButton({
   accountId,
   tab,
   subTab,
   ownedPokemonId,
+  hint,
 }: {
   accountId: string;
   tab: NoteTab;
   subTab?: string | null;
   ownedPokemonId?: string;
+  hint?: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(emptyNoteDraft);
   const [problem, setProblem] = useState<string | null>(null);
   const [create, { loading }] = useMutation(CreateNoteMutation);
   useReportUnsaved(draftUnsaved(draft));
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const parsed = noteTextSchema.safeParse(draft.text);
-    if (!parsed.success) {
-      setProblem(parsed.error.issues[0]?.message ?? "Check the note");
+  async function save() {
+    if (loading) return;
+    const checked = checkedText(draft);
+    if ("problem" in checked) {
+      setProblem(checked.problem);
       return;
     }
     setProblem(null);
-    const sent = draft;
-    // Clear straight away, so the next note can be typed while this one saves (clearing after
-    // the save would wipe it). If the save fails, the note comes back unless something new was
-    // typed meanwhile. The tags stay, for writing several of the same kind.
-    setDraft((d) => ({ ...d, text: "", high: false, due: null }));
     try {
       await create({
         variables: {
           accountId,
           tab,
-          text: parsed.data,
-          priority: sent.high ? "HIGH" : "NORMAL",
-          ...draftExtras(sent),
+          text: checked.text,
+          priority: draft.high ? "HIGH" : "NORMAL",
+          ...draftExtras(draft),
           subTab: subTab ?? null,
           ownedPokemonId: ownedPokemonId ?? null,
         },
       });
     } catch (err) {
-      setDraft((current) => (current.text ? current : sent));
       setProblem((err as Error).message);
+      return;
     }
+    setDraft(nextDraft);
+    setOpen(false);
   }
 
   return (
-    <form onSubmit={submit} noValidate>
-      <NoteDraftFields
-        id={`note-${accountId}-${tab}${subTab ? `-${subTab}` : ""}`}
+    <>
+      <AddNoteOpener onClick={() => setOpen(true)} />
+      <AddNoteDialog
+        open={open}
         draft={draft}
         onChange={(next) => {
           setDraft(next);
           if (problem) setProblem(null);
         }}
+        onSave={() => void save()}
+        onClose={() => setOpen(false)}
+        hint={hint}
         problem={problem}
-        action={
-          <button type="submit" className={button.save} disabled={loading}>
-            Add Note
-          </button>
-        }
+        saving={loading}
       />
-    </form>
+    </>
+  );
+}
+
+/**
+ * Notes written while something new is being made (an account, a Pokémon) and created along with
+ * it: an Add Note button whose dialog adds each to a small list, with Remove on each. `hint` says
+ * when they're saved.
+ */
+export function PendingNotes({
+  notes,
+  onChange,
+  hint,
+}: {
+  notes: NoteDraft[];
+  onChange: (next: NoteDraft[]) => void;
+  hint: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(emptyNoteDraft);
+  const [problem, setProblem] = useState<string | null>(null);
+  const tags = useNoteTags();
+  useReportUnsaved(draftUnsaved(draft));
+
+  function save() {
+    const checked = checkedText(draft);
+    if ("problem" in checked) {
+      setProblem(checked.problem);
+      return;
+    }
+    onChange([...notes, { ...draft, text: checked.text }]);
+    setDraft(nextDraft);
+    setOpen(false);
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <AddNoteOpener onClick={() => setOpen(true)} />
+      {notes.length > 0 && (
+        <ul className="flex flex-col gap-2" aria-label="Notes to Add">
+          {notes.map((note, i) => (
+            <li key={i} className="border-border flex items-start gap-2 rounded-lg border p-2">
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-sm break-words whitespace-pre-wrap">{note.text}</p>
+                {(note.high || note.tagIds.length > 0 || note.due) && (
+                  <div className="text-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                    {tags
+                      .filter((t) => note.tagIds.includes(t.id))
+                      .map((t) => (
+                        <TagChip key={t.id} tag={t} />
+                      ))}
+                    {note.due && (
+                      <span className="text-foreground">
+                        Finish by: {formatDueDate(dueFromParts(note.due))}
+                      </span>
+                    )}
+                    {note.high && (
+                      <span className="text-danger-text inline-flex items-center gap-1 font-semibold">
+                        <Flag size={12} aria-hidden />
+                        High priority
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="Remove Note"
+                title="Remove Note"
+                onClick={() => onChange(notes.filter((_, j) => j !== i))}
+                className="text-muted hover:text-foreground hover:bg-highlight grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors"
+              >
+                <X size={15} aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <AddNoteDialog
+        open={open}
+        draft={draft}
+        onChange={(next) => {
+          setDraft(next);
+          if (problem) setProblem(null);
+        }}
+        onSave={save}
+        onClose={() => setOpen(false)}
+        hint={hint}
+        problem={problem}
+      />
+    </div>
   );
 }
 
@@ -771,16 +946,18 @@ function AccountNotes({
   const notes = allTabs ? account.notes : account.notes.filter((n) => noteOnPage(n, tab, subTab));
   return (
     <div className="flex flex-col gap-4">
-      <AddNoteForm accountId={account.id} tab={tab} subTab={subTab} />
-      <label className="flex w-fit items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={allTabs}
-          onChange={(e) => setAllTabs(e.target.checked)}
-          className="accent-celadon-blue size-4"
-        />
-        Show notes from every tab
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex w-fit items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={allTabs}
+            onChange={(e) => setAllTabs(e.target.checked)}
+            className="accent-celadon-blue size-4"
+          />
+          Show notes from every tab
+        </label>
+        <AddNoteButton accountId={account.id} tab={tab} subTab={subTab} />
+      </div>
       {notes.length > 0 ? (
         <ul className="flex flex-col gap-2" aria-label="Notes">
           {notes.map((note) => (

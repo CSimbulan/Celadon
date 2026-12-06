@@ -3,7 +3,6 @@
 import { useMutation } from "@apollo/client/react";
 import { useState, type FormEvent } from "react";
 import { COUNT_MAX, fieldError, LEVEL, NAME_MAX, newAccountSchema } from "@/lib/accounts";
-import { noteTextSchema } from "@/lib/notes";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { CreateAccountMutation } from "../operations";
 import { addAccountHelp } from "../help/accounts";
@@ -16,7 +15,7 @@ import {
   newGroupProblem as groupProblemIn,
 } from "./GroupChoice";
 import type { Group } from "./Groups";
-import { draftExtras, emptyNoteDraft, NoteDraftFields, type NoteDraft } from "./Notes";
+import { draftExtras, PendingNotes, useUnsavedNotes, type NoteDraft } from "./Notes";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
 
@@ -44,12 +43,12 @@ function toInput(draft: Draft) {
   return { ...draft, ...numbers };
 }
 
-type Problems = Partial<Record<keyof Draft | "newGroupName" | "note", string>>;
+type Problems = Partial<Record<keyof Draft | "newGroupName", string>>;
 
 /**
  * Add Account: every field at once, plus a group (an existing one, or a new one named here and
- * created with the account) and a General note. Escape, a click outside or Cancel with something
- * typed asks "Discard Changes?" first.
+ * created with the account) and General notes (written in Add Note, created with the account).
+ * Escape, a click outside or Cancel with something typed asks "Discard Changes?" first.
  */
 export function AddAccountDialog({
   open,
@@ -63,7 +62,9 @@ export function AddAccountDialog({
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [group, setGroup] = useState("");
   const [newGroupName, setNewGroupName] = useState("");
-  const [note, setNote] = useState<NoteDraft>(emptyNoteDraft);
+  const [notes, setNotes] = useState<NoteDraft[]>([]);
+  // A note typed in Add Note but not saved to the list yet.
+  const { guard, anyUnsaved } = useUnsavedNotes();
   const [bulk, setBulk] = useState(false);
   const [errors, setErrors] = useState<Problems>({});
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -74,13 +75,13 @@ export function AddAccountDialog({
     group !== "" ||
     bulk ||
     newGroupName.trim() !== "" ||
-    note.text.trim() !== "";
+    notes.length > 0;
 
   function reset() {
     setDraft(EMPTY);
     setGroup("");
     setNewGroupName("");
-    setNote(emptyNoteDraft());
+    setNotes([]);
     setBulk(false);
     setErrors({});
     setConfirmDiscard(false);
@@ -89,7 +90,7 @@ export function AddAccountDialog({
   const newGroupProblem = (name: string) => groupProblemIn(name, groups);
 
   function requestClose() {
-    if (dirty) setConfirmDiscard(true);
+    if (dirty || anyUnsaved()) setConfirmDiscard(true);
     else {
       reset();
       onClose();
@@ -101,16 +102,13 @@ export function AddAccountDialog({
     const parsed = newAccountSchema.safeParse(toInput(draft));
     const making = group === NEW_GROUP;
     const groupProblem = making ? newGroupProblem(newGroupName) : null;
-    // A blank note is no note; anything typed must be a valid one.
-    const noteText = note.text.trim() ? noteTextSchema.safeParse(note.text) : null;
-    if (!parsed.success || groupProblem || (noteText && !noteText.success)) {
+    if (!parsed.success || groupProblem) {
       const next: Problems = {};
       for (const issue of parsed.error?.issues ?? []) {
         const key = issue.path[0] as keyof Draft;
         next[key] ??= issue.message;
       }
       if (groupProblem) next.newGroupName = groupProblem;
-      if (noteText && !noteText.success) next.note = noteText.error.issues[0]?.message;
       setErrors(next);
       // The dialog scrolls on phones: bring the first problem into view.
       const form = event.currentTarget as HTMLFormElement;
@@ -124,13 +122,12 @@ export function AddAccountDialog({
         variables: {
           input: { ...parsed.data, bulk },
           ...groupVariables(group, newGroupName),
-          note: noteText?.success
-            ? {
-                text: noteText.data,
-                priority: note.high ? "HIGH" : "NORMAL",
-                ...draftExtras(note),
-              }
-            : null,
+          // Each was checked when Add Note saved it.
+          notes: notes.map((note) => ({
+            text: note.text,
+            priority: note.high ? "HIGH" : "NORMAL",
+            ...draftExtras(note),
+          })),
         },
       });
     } catch {
@@ -201,92 +198,97 @@ export function AddAccountDialog({
         )
       }
     >
-      {confirmDiscard ? (
+      {confirmDiscard && (
         <p className="text-muted text-sm">What you typed for this account will be lost.</p>
-      ) : (
-        <form id="add-account" onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2">
-          {error && (
-            <Alert tone="error" className="sm:col-span-2">
-              {error.message}
-            </Alert>
-          )}
-          <div className="sm:col-span-2">
-            {field("name", "Name", {
-              autoFocus: true,
-              placeholder: "Trainer name",
-              maxLength: NAME_MAX,
-            })}
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="add-account-team" className="text-sm font-medium">
-              Team
-            </label>
-            <select
-              id="add-account-team"
-              value={draft.team}
-              onChange={(e) => setDraft((d) => ({ ...d, team: e.target.value as Team }))}
-              className={selectClass}
-            >
-              {TEAMS.map((team) => (
-                <option key={team} value={team}>
-                  {TEAM_INFO[team].label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <GroupChoiceFields
-            id="add-account-group"
-            groups={groups}
-            group={group}
-            onGroup={(next) => {
-              setGroup(next);
-              if (errors.newGroupName) setErrors((x) => ({ ...x, newGroupName: undefined }));
-            }}
-            newGroupName={newGroupName}
-            onNewGroupName={(name) => {
-              setNewGroupName(name);
-              if (errors.newGroupName && !newGroupProblem(name)) {
-                setErrors((x) => ({ ...x, newGroupName: undefined }));
-              }
-            }}
-            problem={errors.newGroupName}
-            help="The group is created along with the account."
-          />
-          {field("level", "Level", { inputMode: "numeric", min: LEVEL.min, max: LEVEL.max })}
-          {field("friendCode", "Friend Code", {
-            inputMode: "numeric",
-            placeholder: "1234 5678 9012",
-          })}
-          {field("referralCode", "Referral Code", { autoCapitalize: "characters" })}
-          {field("raidPasses", "Raid Passes", { inputMode: "numeric", max: COUNT_MAX })}
-          {field("remoteRaidPasses", "Remote Raid Passes", { inputMode: "numeric" })}
-          {field("maxParticles", "Max Particles", { inputMode: "numeric" })}
-          {field("coins", "Coins", { inputMode: "numeric" })}
-          <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
-            <input
-              type="checkbox"
-              checked={bulk}
-              onChange={(e) => setBulk(e.target.checked)}
-              className="size-4"
-            />
-            Bulk Account
-            <span className="text-muted font-normal">
-              (hidden on every page unless Show bulk accounts is on)
-            </span>
-          </label>
-          <div className="border-border border-t pt-3 sm:col-span-2">
-            <NoteDraftFields
-              id="add-account-note"
-              draft={note}
-              onChange={(next) => {
-                setNote(next);
-                if (errors.note) setErrors((x) => ({ ...x, note: undefined }));
-              }}
-              problem={errors.note}
-            />
-          </div>
-        </form>
       )}
+      {/* Hidden rather than unmounted while asking, so Keep Editing finds a half-written note. */}
+      <form
+        id="add-account"
+        onSubmit={submit}
+        noValidate
+        hidden={confirmDiscard}
+        className="grid gap-3 sm:grid-cols-2"
+      >
+        {error && (
+          <Alert tone="error" className="sm:col-span-2">
+            {error.message}
+          </Alert>
+        )}
+        <div className="sm:col-span-2">
+          {field("name", "Name", {
+            autoFocus: true,
+            placeholder: "Trainer name",
+            maxLength: NAME_MAX,
+          })}
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="add-account-team" className="text-sm font-medium">
+            Team
+          </label>
+          <select
+            id="add-account-team"
+            value={draft.team}
+            onChange={(e) => setDraft((d) => ({ ...d, team: e.target.value as Team }))}
+            className={selectClass}
+          >
+            {TEAMS.map((team) => (
+              <option key={team} value={team}>
+                {TEAM_INFO[team].label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <GroupChoiceFields
+          id="add-account-group"
+          groups={groups}
+          group={group}
+          onGroup={(next) => {
+            setGroup(next);
+            if (errors.newGroupName) setErrors((x) => ({ ...x, newGroupName: undefined }));
+          }}
+          newGroupName={newGroupName}
+          onNewGroupName={(name) => {
+            setNewGroupName(name);
+            if (errors.newGroupName && !newGroupProblem(name)) {
+              setErrors((x) => ({ ...x, newGroupName: undefined }));
+            }
+          }}
+          problem={errors.newGroupName}
+          help="The group is created along with the account."
+        />
+        {field("level", "Level", { inputMode: "numeric", min: LEVEL.min, max: LEVEL.max })}
+        {field("friendCode", "Friend Code", {
+          inputMode: "numeric",
+          placeholder: "1234 5678 9012",
+        })}
+        {field("referralCode", "Referral Code", { autoCapitalize: "characters" })}
+        {field("raidPasses", "Raid Passes", { inputMode: "numeric", max: COUNT_MAX })}
+        {field("remoteRaidPasses", "Remote Raid Passes", { inputMode: "numeric" })}
+        {field("maxParticles", "Max Particles", { inputMode: "numeric" })}
+        {field("coins", "Coins", { inputMode: "numeric" })}
+        <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
+          <input
+            type="checkbox"
+            checked={bulk}
+            onChange={(e) => setBulk(e.target.checked)}
+            className="size-4"
+          />
+          Bulk Account
+          <span className="text-muted font-normal">
+            (hidden on every page unless Show bulk accounts is on)
+          </span>
+        </label>
+        <div className="border-border flex flex-col gap-2 border-t pt-3 sm:col-span-2">
+          <h3 className="text-sm font-medium">Notes</h3>
+          {guard(
+            <PendingNotes
+              notes={notes}
+              onChange={setNotes}
+              hint="Saved when you click Add Account."
+            />,
+          )}
+        </div>
+      </form>
     </Dialog>
   );
 }

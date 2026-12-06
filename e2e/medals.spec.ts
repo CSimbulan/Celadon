@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addNote } from "./notes";
 import { openTab } from "./tabs";
 
 // The Medal tracker: accounts against medals, the same table on desktop and phones. A cell opens
@@ -185,8 +186,7 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   // A Medal note shows in the Accounts tab's feed, linked back here.
   await page.getByRole("button", { name: "Medal notes for Ash" }).click();
   const notes = page.getByRole("dialog", { name: "Ash Notes · Medals" });
-  await notes.getByLabel("New Note").fill("Walk 9 km for Jogger");
-  await notes.getByRole("button", { name: "Add Note" }).click();
+  await addNote(page, notes, "Walk 9 km for Jogger");
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 

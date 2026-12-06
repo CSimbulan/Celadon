@@ -1387,23 +1387,29 @@ function buildSchema() {
         type: UserRef,
         description:
           "Add an account at the end of the owner's order, optionally in a group (an existing " +
-          "one, `groupId`, or a new one named `newGroupName`) and with a General note. " +
+          "one, `groupId`, or a new one named `newGroupName`) and with General notes. " +
           "Everything is checked before anything is saved. Returns the owner.",
         args: {
           input: t.arg({ type: AccountInput, required: true }),
           groupId: t.arg.id(),
           newGroupName: t.arg.string({ description: "Create a group with this name for it." }),
-          note: t.arg({ type: NewAccountNoteInput }),
+          notes: t.arg({ type: [NewAccountNoteInput], description: "General notes, in order." }),
         },
-        resolve: async (_root, { input, groupId, newGroupName, note }, ctx) => {
+        resolve: async (_root, { input, groupId, newGroupName, notes }, ctx) => {
           const ownerId = requireUserId(ctx);
           const fields = parse(newAccountSchema, given(input));
           const groupFor = await groupChoice(ctx, groupId, newGroupName);
-          const noteText = note ? parse(noteTextSchema, note.text) : null;
-          const noteTagIds = note?.tagIds ? await ownedTagIds(ctx, note.tagIds) : [];
-          const noteDue = note?.dueAt ? parse(dueAtSchema, note.dueAt) : null;
+          const newNotes = [];
+          for (const note of notes ?? []) {
+            newNotes.push({
+              text: parse(noteTextSchema, note.text),
+              priority: (note.priority ?? "NORMAL") as NotePriority,
+              tagIds: note.tagIds ? await ownedTagIds(ctx, note.tagIds) : [],
+              dueAt: note.dueAt ? parse(dueAtSchema, note.dueAt) : null,
+            });
+          }
           await checkAccountNameFree(ownerId, fields.name);
-          await checkRoom(ownerId, { accounts: 1, notes: noteText ? 1 : 0 });
+          await checkRoom(ownerId, { accounts: 1, notes: newNotes.length });
 
           const group = await groupFor();
           const last = (await accountsOf(ownerId)).at(-1);
@@ -1424,17 +1430,18 @@ function buildSchema() {
             groupId: group?._id ?? null,
             positions: { GENERAL: position },
           });
-          if (note && noteText) {
-            await NoteModel.create({
-              ownerId,
-              accountId: account._id,
-              tab: "GENERAL",
-              text: noteText,
-              priority: (note.priority ?? "NORMAL") as NotePriority,
-              tagIds: noteTagIds,
-              dueAt: noteDue,
-              ownedPokemonId: null,
-            });
+          if (newNotes.length > 0) {
+            // A millisecond apart, so they list newest first as if added one at a time.
+            await NoteModel.create(
+              newNotes.map((note, i) => ({
+                ...note,
+                ownerId,
+                accountId: account._id,
+                tab: "GENERAL" as const,
+                ownedPokemonId: null,
+                createdAt: new Date(now.getTime() + i),
+              })),
+            );
           }
           return me(ctx);
         },

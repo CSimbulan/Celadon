@@ -167,9 +167,9 @@ describe("accounts", () => {
     expect(await names(ann)).toEqual(["ASH KETCHUM", "Misty"]);
   });
 
-  describe("created with a group and a note", () => {
-    const CREATE = `mutation ($input: AccountInput!, $groupId: ID, $newGroupName: String, $note: NewAccountNoteInput) {
-      createAccount(input: $input, groupId: $groupId, newGroupName: $newGroupName, note: $note) {
+  describe("created with a group and notes", () => {
+    const CREATE = `mutation ($input: AccountInput!, $groupId: ID, $newGroupName: String, $notes: [NewAccountNoteInput!]) {
+      createAccount(input: $input, groupId: $groupId, newGroupName: $newGroupName, notes: $notes) {
         groups { id name }
         accounts { name groupId notes { tab text priority dueAt tags { name } } }
         notes { text }
@@ -186,18 +186,22 @@ describe("accounts", () => {
         )
       ).createGroup.groups.find((g: { name: string }) => g.name === name).id as string;
 
-    it("join an existing group and get a General note", async () => {
+    it("join an existing group and get General notes, newest first", async () => {
       const raids = await groupId(ann, "Raids");
       const trade = await tagId(ann, "Trade");
       const data = await run(ann, CREATE, {
         input: { name: "Ash" },
         groupId: raids,
-        note: {
-          text: " Trade the Shinies ",
-          priority: "HIGH",
-          tagIds: [trade],
-          dueAt: "2026-08-08T19:00:00.000Z",
-        },
+        notes: [
+          {
+            text: " Trade the Shinies ",
+            priority: "HIGH",
+            tagIds: [trade],
+            dueAt: "2026-08-08T19:00:00.000Z",
+          },
+          { text: "Walk 5 km" },
+          { text: "Spin stops" },
+        ],
       });
       const ash = data.createAccount.accounts[0];
       expect(ash.groupId).toBe(raids);
@@ -209,8 +213,10 @@ describe("accounts", () => {
           dueAt: "2026-08-08T19:00:00.000Z",
           tags: [{ name: "Trade" }],
         },
+        { tab: "GENERAL", text: "Spin stops", priority: "NORMAL", dueAt: null, tags: [] },
+        { tab: "GENERAL", text: "Walk 5 km", priority: "NORMAL", dueAt: null, tags: [] },
       ]);
-      expect(data.createAccount.notes).toEqual([{ text: "Trade the Shinies" }]);
+      expect(data.createAccount.notes).toHaveLength(3);
     });
 
     it("make a new group named for them", async () => {
@@ -229,8 +235,8 @@ describe("accounts", () => {
         { input: { name: "Ash" }, newGroupName: " " },
         { input: { name: "Ash" }, newGroupName: "x".repeat(31) },
         { input: { name: "Ash" }, groupId: raids, newGroupName: "Other" },
-        { input: { name: "Ash" }, note: { text: "  " } },
-        { input: { name: "" }, newGroupName: "Fresh", note: { text: "hi" } },
+        { input: { name: "Ash" }, notes: [{ text: "Fine" }, { text: "  " }] },
+        { input: { name: "" }, newGroupName: "Fresh", notes: [{ text: "hi" }] },
       ];
       for (const variables of bad) {
         expect(await errorCode(ann, CREATE, variables)).toBe("BAD_USER_INPUT");

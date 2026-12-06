@@ -14,9 +14,13 @@ export const notesHelp: HelpTopic = {
       </p>
 
       <HelpSection title="Writing">
+        <p>
+          <Ui>Add Note</Ui> opens a dialog with the note&apos;s fields. Clicking outside it, Escape
+          or <Ui>Cancel</Ui> closes it and keeps what you typed for next time.
+        </p>
         <HelpList>
           <li>
-            <Ui>New Note</Ui>: up to 500 characters.
+            <Ui>Note</Ui>: up to 500 characters.
           </li>
           <li>
             <Ui>High priority</Ui> puts it first, with a red flag and edge.
@@ -30,8 +34,9 @@ export const notesHelp: HelpTopic = {
             red once it&apos;s overdue, and Home lists notes due soon. <Ui>Clear</Ui> removes it.
           </li>
           <li>
-            <Ui>Add Note</Ui> saves it. The tags stay picked, so several notes in a row can share
-            them.
+            <Ui>Save</Ui> adds it. Where the dialog behind has its own Save (an Edit Party or a
+            Pokémon&apos;s details), the note is saved straight away without it. The tags stay
+            picked, so several notes in a row can share them.
           </li>
         </HelpList>
       </HelpSection>

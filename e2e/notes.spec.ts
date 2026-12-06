@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addNote, openAddNote } from "./notes";
 
 // Note tags (the Tags page), due dates and moving a note to another tab, on dev:memory. Each test
 // signs in as a fresh dev user, who starts with the default tags.
@@ -64,16 +65,20 @@ test("make a tag, put tags and a due date on a note, move it, filter and delete"
   await page.goto("/accounts");
   await page.getByRole("button", { name: "Notes for Ash" }).click();
   const dialog = page.getByRole("dialog", { name: "Ash Notes · Accounts" });
-  await dialog.getByLabel("New Note").fill("Raid with the group");
-  await dialog.getByLabel("Tags").click();
+  const adding = await openAddNote(page, dialog);
+  // Nothing outside says Save is needed: the Notes dialog saves as you go.
+  await expect(adding.getByText("right away")).toHaveCount(0);
+  await adding.getByLabel("Note", { exact: true }).fill("Raid with the group");
+  await adding.getByLabel("Tags").click();
   // The open tag list (the feed's Filter by tag has the same names).
   const tagList = page.getByRole("listbox", { name: "Tags" });
   await tagList.getByRole("option", { name: "Raids" }).click();
   await tagList.getByRole("option", { name: "Trade", exact: true }).click();
   await page.keyboard.press("Escape");
-  await dialog.getByLabel("Due Date").fill("2030-08-08");
-  await dialog.getByLabel("Due Hour").selectOption({ label: "7 PM" });
-  await dialog.getByRole("button", { name: "Add Note" }).click();
+  await adding.getByLabel("Due Date").fill("2030-08-08");
+  await adding.getByLabel("Due Hour").selectOption({ label: "7 PM" });
+  await adding.getByRole("button", { name: "Save" }).click();
+  await expect(adding).toBeHidden();
   const note = dialog.getByRole("listitem").filter({ hasText: "Raid with the group" });
   await expect(note).toContainText("Finish by: Aug 8, 2030 7:00 PM");
   await expect(note.getByRole("button", { name: "Tags" })).toHaveText("TradeRaids");
@@ -121,17 +126,25 @@ test("other tabs show only their own notes at first; an unsaved note asks before
   // A General note.
   await page.getByRole("button", { name: "Notes for Misty" }).click();
   let dialog = page.getByRole("dialog", { name: "Misty Notes · Accounts" });
-  await dialog.getByLabel("New Note").fill("Walk the buddy");
-  await dialog.getByRole("button", { name: "Add Note" }).click();
+  await addNote(page, dialog, "Walk the buddy");
   await expect(dialog.getByRole("listitem")).toHaveCount(1);
 
-  // Typed but not added: Exit asks; Keep Editing keeps it, Discard throws it away.
-  await dialog.getByLabel("New Note").fill("Half written");
+  // Typed but not saved: Escape closes Add Note and keeps it for next time.
+  let adding = await openAddNote(page, dialog);
+  await adding.getByLabel("Note", { exact: true }).fill("Half written");
+  await page.keyboard.press("Escape");
+  await expect(adding).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Exit" })).toBeVisible();
+  adding = await openAddNote(page, dialog);
+  await expect(adding.getByLabel("Note", { exact: true })).toHaveValue("Half written");
+  await adding.getByRole("button", { name: "Cancel" }).click();
+  await expect(adding).toBeHidden();
+
+  // Leaving the Notes dialog asks; Keep Editing keeps it, Discard throws it away.
   await dialog.getByRole("button", { name: "Exit" }).click();
   let discard = page.getByRole("dialog", { name: "Discard Changes?" });
   await discard.getByRole("button", { name: "Keep Editing" }).click();
   await expect(discard).toBeHidden();
-  await expect(dialog.getByLabel("New Note")).toHaveValue("Half written");
   await page.keyboard.press("Escape");
   discard = page.getByRole("dialog", { name: "Discard Changes?" });
   await discard.getByRole("button", { name: "Discard" }).click();

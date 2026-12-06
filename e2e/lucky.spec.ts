@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addNote } from "./notes";
 import { openTab } from "./tabs";
 
 // The Lucky Chart's Table view: a grid on desktop, one account's list on phones. Both use the same
@@ -69,8 +70,7 @@ test("mark pairs lucky, see them from both sides, and add a Lucky note", async (
   // A Lucky note shows in the Accounts tab's feed, linked back here.
   await page.getByRole("button", { name: "Lucky notes for Misty" }).click();
   const dialog = page.getByRole("dialog", { name: "Misty Notes · Lucky Chart" });
-  await dialog.getByLabel("New Note").fill("Trade the shiny once lucky again");
-  await dialog.getByRole("button", { name: "Add Note" }).click();
+  await addNote(page, dialog, "Trade the shiny once lucky again");
   await expect(dialog.getByRole("listitem")).toHaveCount(1);
   await dialog.getByRole("button", { name: "Exit" }).click();
 

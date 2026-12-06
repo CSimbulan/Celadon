@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { addNote } from "./notes";
 
 // Export Accounts and Import Accounts on General, on dev:memory: one dev user exports, another
 // imports the file. (Named "transfer" so an "accounts" filter doesn't also pick it.)
@@ -17,7 +18,7 @@ async function addAccount(page: Page, name: string) {
   await page.getByRole("button", { name: "Add Account" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Add Account" });
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByLabel("New Note").fill(`${name}'s note`);
+  await addNote(page, dialog, `${name}'s note`);
   await dialog.getByRole("button", { name: "Add Account" }).click();
   await expect(dialog).toBeHidden();
 }

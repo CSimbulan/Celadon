@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addNote } from "./notes";
 import { openTab } from "./tabs";
 
 // The Outbox's Bulk page: its own Pokémon (shown nowhere else), a Level box up front and a Show
@@ -107,8 +108,7 @@ test("notes on the Bulk page stay there and link back to it", async ({ page }, t
   const ash = page.getByRole("region", { name: "Ash" });
   await ash.getByRole("button", { name: "Outbox notes for Ash" }).click();
   const notes = page.getByRole("dialog", { name: "Ash Notes · Outbox › Bulk" });
-  await notes.getByLabel("New Note").fill("Send the bulk Pidgeys");
-  await notes.getByRole("button", { name: "Add Note" }).click();
+  await addNote(page, notes, "Send the bulk Pidgeys");
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
   await expect(ash.getByRole("button", { name: "Outbox notes for Ash (1 open)" })).toBeVisible();

@@ -188,10 +188,12 @@ export const addAccountHelp: HelpTopic = {
         </HelpList>
         <p>Counts above 0 are recorded as updated now (hover a count in the table to see when).</p>
       </HelpSection>
-      <HelpSection title="Note">
+      <HelpSection title="Notes">
         <p>
-          Optionally write a first note for the account, with High priority, tags and a due date. It
-          goes on the Accounts tab. Leave it blank for no note.
+          Optionally write notes for the account: <Ui>Add Note</Ui> opens a dialog for the text,
+          High priority, tags and a due date, and its <Ui>Save</Ui> puts the note in a list here
+          (the X removes one). They&apos;re created on the Accounts tab when you click{" "}
+          <Ui>Add Account</Ui>.
         </p>
       </HelpSection>
       <HelpSection title="Leaving">

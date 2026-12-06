@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { slowNextOperation } from "./slow-operation";
+import { addNote } from "./notes";
 import { openTab } from "./tabs";
 
 // The Outbox (stored as Trade Fodder): a list grouped by account, or account cards; the same on
@@ -162,8 +163,7 @@ test("add, combine, change, filter and delete Outbox Pokémon, and add an Outbox
   // An Outbox note shows in the Accounts tab's feed, linked back here.
   await misty.getByRole("button", { name: "Outbox notes for Misty" }).click();
   const notes = page.getByRole("dialog", { name: "Misty Notes · Outbox" });
-  await notes.getByLabel("New Note").fill("Find more lucky Eevees");
-  await notes.getByRole("button", { name: "Add Note" }).click();
+  await addNote(page, notes, "Find more lucky Eevees");
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 

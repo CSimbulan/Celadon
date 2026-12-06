@@ -263,9 +263,10 @@ export const editPartyHelp: HelpTopic = {
       <HelpSection title="Notes">
         <p>
           This party&apos;s notes: one written here is on its type (Battle Parties › Fire), and the
-          pencil&apos;s count is of these. Notes save as soon as you add or change them, apart from
-          Save. Notes on one Pokémon in this party are listed and counted here too, each naming its
-          Pokémon, and also show on that Pokémon&apos;s card.
+          pencil&apos;s count is of these. <Ui>Add Note</Ui> opens a dialog to write one. Notes save
+          as soon as you add or change them, without the party&apos;s Save. Notes on one Pokémon in
+          this party are listed and counted here too, each naming its Pokémon, and also show on that
+          Pokémon&apos;s card.
         </p>
       </HelpSection>
     </>
@@ -335,8 +336,8 @@ export function pokemonDetailsHelp(adding: boolean): HelpTopic {
         <HelpSection title="Notes">
           <p>
             {adding
-              ? "A note written here is saved with the Pokémon when you press Save."
-              : "Notes on this one Pokémon, which save as soon as you add or change them. Its card shows how many are open."}{" "}
+              ? "Add Note opens a dialog to write one; its Save puts it in a list here (the X removes one). They're created with the Pokémon when you press Save."
+              : "Notes on this one Pokémon. Add Note opens a dialog to write one. They save as soon as you add or change them, without the details' Save. Its card shows how many are open."}{" "}
             To remove the Pokémon from the party, use <Ui>Edit Party</Ui>.
           </p>
         </HelpSection>

@@ -4,20 +4,18 @@ import { useMutation } from "@apollo/client/react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
 import { partyTypeLabel, pickerType, type BattleRating, type PartyType } from "@/lib/battle";
-import { noteTextSchema } from "@/lib/notes";
 import { ownedPokemon, PARTY_FLAGS } from "@/lib/owned-pokemon";
 import { CreateNoteMutation, SetBattlePartyMutation } from "../operations";
 import { pokemonDetailsHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
 import {
-  AddNoteForm,
+  AddNoteButton,
   draftExtras,
-  emptyNoteDraft,
-  NoteDraftFields,
-  draftUnsaved,
   NoteItem,
+  PendingNotes,
   useReportUnsaved,
   useUnsavedNotesGuard,
+  type NoteDraft,
 } from "./Notes";
 import {
   baseName,
@@ -119,13 +117,14 @@ function PokemonEditor({
   // Every Pokémon can be picked; the checkbox narrows the search to the party's type.
   const [onlyType, setOnlyType] = useState(false);
   const searchType = onlyType ? pickerType(target.type) : undefined;
-  // A note written while adding a new Pokémon, created once the Pokémon is saved.
-  const [note, setNote] = useState(emptyNoteDraft);
+  // Notes written while adding a new Pokémon, created once the Pokémon is saved. Each one leaves
+  // the list as it's created, so a failure leaves only the rest to retry.
+  const [notes, setNotes] = useState<NoteDraft[]>([]);
   // Set once a new Pokémon is in the party, so retrying a failed note doesn't add it twice.
   const [added, setAdded] = useState(false);
   const [save, { loading }] = useMutation(SetBattlePartyMutation);
   const [createNote, { loading: creatingNote }] = useMutation(CreateNoteMutation);
-  useReportUnsaved(!pokemon && draftUnsaved(note));
+  useReportUnsaved(!pokemon && notes.length > 0);
 
   function saveMembers(members: OwnedPokemonView[]) {
     return save({
@@ -159,11 +158,6 @@ function PokemonEditor({
       setProblem(issue);
       return;
     }
-    const noteText = note.text.trim() ? noteTextSchema.safeParse(note.text) : null;
-    if (noteText && !noteText.success) {
-      setProblem(`Note: ${noteText.error.issues[0]?.message}`);
-      return;
-    }
     const members = pokemon
       ? target.members.map((m, i) => (i === target.index ? draft : m))
       : [...target.members, draft];
@@ -176,25 +170,33 @@ function PokemonEditor({
       setProblem(`Couldn't save: ${(err as Error).message}`);
       return;
     }
-    if (!pokemon && noteText?.success && draft.id) {
-      try {
-        await createNote({
-          variables: {
-            accountId: target.account.id,
-            tab: "BATTLE",
-            subTab: target.type,
-            text: noteText.data,
-            priority: note.high ? "HIGH" : "NORMAL",
-            ...draftExtras(note),
-            ownedPokemonId: draft.id,
-          },
-        });
-      } catch (err) {
-        setProblem(`Added the Pokémon, but couldn't save the note: ${(err as Error).message}`);
-        return;
+    if (!pokemon && draft.id) {
+      // Each was checked when Add Note saved it.
+      for (const [i, note] of notes.entries()) {
+        try {
+          await createNote({
+            variables: {
+              accountId: target.account.id,
+              tab: "BATTLE",
+              subTab: target.type,
+              text: note.text,
+              priority: note.high ? "HIGH" : "NORMAL",
+              ...draftExtras(note),
+              ownedPokemonId: draft.id,
+            },
+          });
+        } catch (err) {
+          const left = notes.length - i;
+          setNotes(notes.slice(i));
+          setProblem(
+            `Added the Pokémon, but couldn't save ${left === 1 ? "a note" : `${left} notes`}: ` +
+              (err as Error).message,
+          );
+          return;
+        }
       }
     }
-    // A new Pokémon's note was just saved with it; an existing one's note box may still hold
+    // A new Pokémon's notes were just saved with it; an existing one's Add Note may still hold
     // an unsaved note, so that close asks first.
     if (pokemon) onClose();
     else onSaved();
@@ -253,23 +255,25 @@ function PokemonEditor({
           <h3 id="pokemon-notes-heading" className="text-sm font-medium">
             Notes
           </h3>
-          <NoteDraftFields id="new-pokemon-note" draft={note} onChange={setNote} />
-          <p className="text-muted text-xs">Saved with the Pokémon.</p>
+          <PendingNotes notes={notes} onChange={setNotes} hint="Saved with the Pokémon." />
         </section>
       )}
       {problem && <Alert tone="error">{problem}</Alert>}
 
       {pokemon && draft?.id && (
         <section className="flex flex-col gap-3" aria-labelledby="pokemon-notes-heading">
-          <h3 id="pokemon-notes-heading" className="text-sm font-medium">
-            Notes
-          </h3>
-          <AddNoteForm
-            accountId={target.account.id}
-            tab="BATTLE"
-            subTab={target.type}
-            ownedPokemonId={draft.id}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="pokemon-notes-heading" className="text-sm font-medium">
+              Notes
+            </h3>
+            <AddNoteButton
+              accountId={target.account.id}
+              tab="BATTLE"
+              subTab={target.type}
+              ownedPokemonId={draft.id}
+              hint={`Saved to ${baseName(draft)} right away. You don't need to click Save on its details.`}
+            />
+          </div>
           {ownNotes.length > 0 ? (
             <ul className="flex flex-col gap-2" aria-label="Notes">
               {ownNotes.map((note) => (

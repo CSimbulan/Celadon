@@ -342,7 +342,7 @@ type Mutation {
   addWishlistColumn(count: Int = 1, pokemon: OwnedPokemonInput!): User!
 
   """
-  Add an account at the end of the owner's order, optionally in a group (an existing one, `groupId`, or a new one named `newGroupName`) and with a General note. Everything is checked before anything is saved. Returns the owner.
+  Add an account at the end of the owner's order, optionally in a group (an existing one, `groupId`, or a new one named `newGroupName`) and with General notes. Everything is checked before anything is saved. Returns the owner.
   """
   createAccount(
     groupId: ID
@@ -350,7 +350,9 @@ type Mutation {
 
     """Create a group with this name for it."""
     newGroupName: String
-    note: NewAccountNoteInput
+
+    """General notes, in order."""
+    notes: [NewAccountNoteInput!]
   ): User!
 
   """

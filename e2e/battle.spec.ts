@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addNote, openAddNote } from "./notes";
 import { openTab } from "./tabs";
 
 // Battle Parties: a heatmap on desktop, one account's list on phones. Both name each party's
@@ -175,6 +176,28 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
     "Empty",
     "Empty",
   ]);
+  // A note on one Pokémon saves straight away, without the details' Save (the dialog says so).
+  await ashCard.getByRole("button", { name: /^Charizard's details for Ash/ }).click();
+  const details = page.getByRole("dialog", { name: "Charizard" });
+  const adding = await openAddNote(page, details);
+  await expect(adding.getByText("You don't need to click Save on its details.")).toBeVisible();
+  await adding.getByLabel("Note", { exact: true }).fill("Check its moves");
+  await adding.getByRole("button", { name: "Save" }).click();
+  await expect(adding).toBeHidden();
+  await details.getByRole("button", { name: "Cancel" }).click();
+  await expect(details).toBeHidden();
+  await ashCard
+    .getByRole("button", { name: /^Charizard's details for Ash \(1 open notes\)/ })
+    .click();
+  const charizardNote = details.getByRole("listitem").filter({ hasText: "Check its moves" });
+  await charizardNote.getByRole("button", { name: "Note actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete Note?" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(details.getByText("No notes on this Pokémon yet.")).toBeVisible();
+  await details.getByRole("button", { name: "Cancel" }).click();
   const mistyCard = page.getByRole("listitem", { name: "Misty", exact: true });
   await expect(mistyCard.getByRole("listitem", { name: "Empty slot" })).toHaveCount(6);
   // The search here too: an account chip, then a Pokémon no party has.
@@ -205,8 +228,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   if (isMobile) await page.getByLabel("Account", { exact: true }).selectOption({ label: "Misty" });
   await page.getByRole("button", { name: "Battle notes for Misty" }).click();
   const notes = page.getByRole("dialog", { name: "Misty Notes · Battle Parties" });
-  await notes.getByLabel("New Note").fill("Power up a Water team");
-  await notes.getByRole("button", { name: "Add Note" }).click();
+  await addNote(page, notes, "Power up a Water team");
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 

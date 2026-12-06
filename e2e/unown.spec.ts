@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addNote } from "./notes";
 import { openTab } from "./tabs";
 
 // The Unown tracker: a grid on desktop, one account's letters on phones. Both name each letter's
@@ -85,8 +86,7 @@ test("mark letters per kind, see them in Any, and add an Unown note", async ({
     await page.getByLabel("Account", { exact: true }).selectOption({ label: "Misty (28 missing)" });
   await page.getByRole("button", { name: "Unown notes for Misty" }).click();
   const notes = page.getByRole("dialog", { name: "Misty Notes · Unown" });
-  await notes.getByLabel("New Note").fill("Unown event this weekend");
-  await notes.getByRole("button", { name: "Add Note" }).click();
+  await addNote(page, notes, "Unown event this weekend");
   await expect(notes.getByRole("listitem")).toHaveCount(1);
   await notes.getByRole("button", { name: "Exit" }).click();
 

@@ -18,7 +18,7 @@ import { noteOnPage } from "@/lib/notes";
 import { SetBattlePartyMutation } from "../operations";
 import { editPartyHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
-import { AddNoteForm, NoteItem, useReportUnsaved, useUnsavedNotesGuard } from "./Notes";
+import { AddNoteButton, NoteItem, useReportUnsaved, useUnsavedNotesGuard } from "./Notes";
 import {
   baseName,
   FlagToggles,
@@ -335,10 +335,17 @@ function PartyEditor({
       {problem && <Alert tone="error">{problem}</Alert>}
 
       <section className="flex flex-col gap-3" aria-labelledby="party-notes-heading">
-        <h3 id="party-notes-heading" className="text-sm font-medium">
-          Notes
-        </h3>
-        <AddNoteForm accountId={target.account.id} tab="BATTLE" subTab={target.type} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="party-notes-heading" className="text-sm font-medium">
+            Notes
+          </h3>
+          <AddNoteButton
+            accountId={target.account.id}
+            tab="BATTLE"
+            subTab={target.type}
+            hint="Saved to this party right away. You don't need to click the party's Save."
+          />
+        </div>
         {accountNotes.length > 0 ? (
           <ul className="flex flex-col gap-2" aria-label="Notes">
             {accountNotes.map((note) => (

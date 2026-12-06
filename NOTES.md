@@ -241,10 +241,11 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   search stays, without group chips. Lucky Chart filters rows only (every account stays a
   column); General's notes feed shows only the picked accounts' notes.
 - Note categories became tags (see Notes and tags). Adding a Pokémon from an empty battle slot can
-  include a note (`NoteDraftFields`), created right after the Pokémon is saved. Add Account can
-  pick a group or name a new one, and write a General note: one `createAccount` call (`groupId` /
-  `newGroupName` / `note`) checks all of it before saving anything, so a bad note or taken group
-  name leaves no half-made account or empty group.
+  include notes (`PendingNotes`), created one by one right after the Pokémon is saved (each leaves
+  the list once created, so a retry sends only the rest). Add Account can pick a group or name a
+  new one, and write General notes: one `createAccount` call (`groupId` / `newGroupName` /
+  `notes`) checks all of it before saving anything, so a bad note or taken group name leaves no
+  half-made account or empty group. The notes get `createdAt` 1 ms apart to keep their order.
 - Bulk accounts (`GoAccount.bulk`): throwaway accounts, hidden on every page until that page's
   "Show bulk accounts" switch is on (`useBulkFilter` in `BulkToggle.tsx`, per device as
   `celadon.showBulk.<page>`; only shown when there are bulk accounts). It filters before sorting
@@ -389,8 +390,16 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   reset each open (inner `AccountNotes` keyed by account). Notes on one Pokémon show there too.
 - Unsaved notes: `useUnsavedNotesGuard(onClose)` gives a dialog `guard` (context wrapper),
   `requestClose` and a "Discard Changes?" `confirm`; note boxes call `useReportUnsaved(dirty)`
-  (`AddNoteForm`: `draftUnsaved`; `NoteItem`: an edit with changes). Used by `NotesDialog`,
-  `BattlePartyDialog` and `PokemonDetailsDialog`; boxes outside a guard report to nothing.
+  (`AddNoteButton` / `PendingNotes`: `draftUnsaved`; `NoteItem`: an edit with changes). Used by
+  `NotesDialog`, `BattlePartyDialog` and `PokemonDetailsDialog`; boxes outside a guard report to
+  nothing. `useUnsavedNotes()` is the bare registry (`guard`, `anyUnsaved`), for Add Account's own
+  Discard Changes.
+- Writing a note: `AddNoteButton` (lists that save as you go) and `PendingNotes` (create forms:
+  a list created with the account / Pokémon) both open `AddNoteDialog`, a nested dialog with Cancel
+  / Save. Closing it keeps the draft (held by the button), and the outer dialog's guard still
+  counts it. `hint` says when the note saves differently from the dialog behind (Edit Party and
+  Pokémon details: straight away, without their Save). The dialog's form stops its submit event,
+  since React passes it up through the portal to Add Account's form.
 
 ## Home
 

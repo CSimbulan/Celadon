@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addNote } from "./notes";
 
 // Account groups on dev:memory: made on the General tab, shown as boxes on the battle type pages.
 
@@ -132,8 +133,18 @@ test("add accounts straight into a new or existing group, with a note", async ({
   await dialog.getByRole("button", { name: "Add Account" }).click();
   await expect(dialog.getByText("Enter a name")).toBeVisible();
   await dialog.getByLabel("New Group Name").fill("Raid Team");
-  await dialog.getByLabel("New Note").fill("Save passes for Mewtwo");
-  await dialog.getByLabel("High priority").check();
+  // Two notes queued, one removed: only the other is created with the account.
+  await addNote(page, dialog, "Save passes for Mewtwo", { high: true });
+  await addNote(page, dialog, "Changed my mind");
+  const queued = dialog.getByRole("list", { name: "Notes to Add" });
+  await expect(queued.getByRole("listitem")).toHaveCount(2);
+  await queued
+    .getByRole("listitem")
+    .filter({ hasText: "Changed my mind" })
+    .getByRole("button", { name: "Remove Note" })
+    .click();
+  await expect(queued.getByRole("listitem")).toHaveCount(1);
+  await expect(queued).toContainText("High priority");
   await dialog.getByRole("button", { name: "Add Account" }).click();
   await expect(dialog).toBeHidden();
   await expectGroup(page, "Ash", "Raid Team");

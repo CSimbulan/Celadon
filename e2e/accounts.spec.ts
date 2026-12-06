@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addNote, openAddNote } from "./notes";
 
 // The General tab on dev:memory: each test signs in as a fresh dev user, so it starts empty.
 
@@ -174,14 +175,14 @@ test("notes on an account show in the feed, High first, done hidden", async ({ p
 
   await page.getByRole("button", { name: "Notes for Brock" }).click();
   const dialog = page.getByRole("dialog", { name: "Brock Notes · Accounts" });
-  await dialog.getByRole("button", { name: "Add Note" }).click();
-  await expect(dialog.getByText("Write something first")).toBeVisible();
+  const adding = await openAddNote(page, dialog);
+  await adding.getByRole("button", { name: "Save" }).click();
+  await expect(adding.getByText("Write something first")).toBeVisible();
+  await adding.getByLabel("Note", { exact: true }).fill("Spend remote passes");
+  await adding.getByRole("button", { name: "Save" }).click();
+  await expect(adding).toBeHidden();
 
-  await dialog.getByLabel("New Note").fill("Spend remote passes");
-  await dialog.getByRole("button", { name: "Add Note" }).click();
-  await dialog.getByLabel("New Note").fill("Catch more Unown");
-  await dialog.getByLabel("High priority").check();
-  await dialog.getByRole("button", { name: "Add Note" }).click();
+  await addNote(page, dialog, "Catch more Unown", { high: true });
   await expect(dialog.getByRole("listitem")).toHaveCount(2);
   await dialog.getByRole("button", { name: "Exit" }).click();
 

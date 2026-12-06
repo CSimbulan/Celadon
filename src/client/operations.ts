@@ -187,9 +187,9 @@ export const CreateAccountMutation = graphql(`
     $input: AccountInput!
     $groupId: ID
     $newGroupName: String
-    $note: NewAccountNoteInput
+    $notes: [NewAccountNoteInput!]
   ) {
-    createAccount(input: $input, groupId: $groupId, newGroupName: $newGroupName, note: $note) {
+    createAccount(input: $input, groupId: $groupId, newGroupName: $newGroupName, notes: $notes) {
       id
       groups {
         ...GroupFields

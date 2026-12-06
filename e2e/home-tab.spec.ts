@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openAddNote } from "./notes";
 import { openTab } from "./tabs";
 
 // Home (signed in) on dev:memory: what needs doing, grouped, and Customize Home. Each test signs
@@ -39,10 +40,11 @@ async function addNote(
 ) {
   await page.getByRole("button", { name: `Notes for ${account}` }).click();
   const dialog = page.getByRole("dialog", { name: `${account} Notes · Accounts` });
-  await dialog.getByLabel("New Note").fill(text);
-  if (options.high) await dialog.getByLabel("High priority").check();
+  const adding = await openAddNote(page, dialog);
+  await adding.getByLabel("Note", { exact: true }).fill(text);
+  if (options.high) await adding.getByLabel("High priority").check();
   if (options.tag) {
-    await dialog.locator("form").getByRole("button", { name: "Tags" }).click();
+    await adding.getByRole("button", { name: "Tags" }).click();
     await page
       .getByRole("listbox", { name: "Tags" })
       .getByRole("option", { name: options.tag, exact: true })
@@ -50,10 +52,11 @@ async function addNote(
     await page.keyboard.press("Escape");
   }
   if (options.due !== undefined) {
-    await dialog.getByLabel("Due Date").fill(localDate(options.due));
-    await dialog.getByLabel("Due Hour").selectOption({ label: "12 AM" });
+    await adding.getByLabel("Due Date").fill(localDate(options.due));
+    await adding.getByLabel("Due Hour").selectOption({ label: "12 AM" });
   }
-  await dialog.getByRole("button", { name: "Add Note" }).click();
+  await adding.getByRole("button", { name: "Save" }).click();
+  await expect(adding).toBeHidden();
   await expect(dialog.getByRole("listitem").filter({ hasText: text })).toBeVisible();
   await dialog.getByRole("button", { name: "Exit" }).click();
   await expect(dialog).toBeHidden();
