@@ -35,6 +35,41 @@ running.
 e2e waits 20 seconds for each page or element (`expect.timeout`), locally as on CI: six workers
 signing in at once on a dev server that is still compiling can take longer than 5.
 
+## Production (celadon.one)
+
+Live since 2026-12-06 at https://celadon.one (Vercel Hobby). `www.celadon.one` and `http://`
+redirect there with a 308; HTTPS certificates are Vercel's (Let's Encrypt, renewed by Vercel).
+
+- **Deploys**: every push to `main` deploys production; every PR gets a preview deployment. The
+  "Protect main" ruleset means only commits that passed CI reach `main`. Rollback: Vercel →
+  Deployments → an older good one → Promote to Production, then fix forward with a PR.
+- **Settings** (Vercel → Settings → Environment Variables; they apply only to new deployments, so
+  Redeploy after changing one). Production: `MONGODB_URI` (database `celadon`), `AUTH_SECRET`,
+  `AUTH_URL` (`https://celadon.one`), `BREVO_API_KEY` (key `celadon-vercel`), `EMAIL_FROM`,
+  `FEEDBACK_EMAIL_FROM`, `CONTACT_EMAIL` (contact@celadon.one), `POKEMON_API_URL`,
+  `POKEMON_API_KEY`, `AUTH_GOOGLE_ID`/`SECRET`. Preview: its own `MONGODB_URI` (database
+  `celadon-preview`) and `AUTH_SECRET`, no `AUTH_URL` (links use `VERCEL_URL`) and no Google
+  (Google needs exact callback addresses; previews show email sign-in only). Never
+  `AUTH_DEV_LOGIN`.
+- **Database**: Atlas project "Celadon Production", M0 cluster `celadon-prod-cluster` on AWS
+  us-east-1, next to Vercel's `iad1` function region. Users `celadon-prod` (readWrite on
+  `celadon`) and `celadon-preview` (readWrite on `celadon-preview`); Network Access `0.0.0.0/0`
+  (Vercel has no fixed IPs). M0 has **no backups** yet (open follow-up). The local dev database is
+  a separate Atlas project ("Celadon").
+- **Google**: OAuth client "Celadon Production" (origin `https://celadon.one`, redirect
+  `https://celadon.one/api/auth/callback/google`). The consent screen stays in Testing: apps asking
+  only for openid/email/profile let anyone sign in without publishing.
+- **Email**: Brevo with celadon.one authenticated (brevo-code TXT, DKIM CNAMEs `brevo1`/`brevo2`,
+  DMARC `p=none`); "Block unknown IP addresses" must stay off or Brevo refuses Vercel. DNS is at
+  Namecheap, which also forwards contact@. At launch Gmail put the emails in spam (new domain; SPF
+  doesn't include `spf.brevo.com` yet): open follow-up.
+- **Pokémon data**: pokemon-go-api sleeps on Render's free tier (about 30 s to wake). After a
+  `CACHE_ID` change or an empty `PokemonCache`, do one Pokémon search on the live site so the list
+  is saved.
+- **Checks from outside**: `GET /api/health` (`{"ok":true}`, or 503 naming missing settings or the
+  database); `GET /api/auth/providers` lists the callback addresses. Don't `HEAD` `/api/auth/*`
+  (Auth.js logs `UnknownAction`).
+
 ## Theme
 
 - Nine choices on the Settings page (`ThemePicker.tsx`), saved per device: System, Celadon

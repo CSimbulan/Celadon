@@ -7,6 +7,8 @@ to send to your main (Outbox), Unown letters and medals, with per-account notes.
 Built with Next.js (App Router), GraphQL, MongoDB and Tailwind CSS. Pokémon data comes from
 [pokemon-go-api](https://github.com/CSimbulan/pokemon-go-api).
 
+Live at [celadon.one](https://celadon.one) (Vercel + MongoDB Atlas); see `NOTES.md`, Production.
+
 ## Getting started
 
 Requires Node 22.

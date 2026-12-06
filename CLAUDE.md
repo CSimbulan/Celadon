@@ -44,7 +44,7 @@ npm run clean          # delete Next's .next cache (stop everything first); fixe
 
 ## Detailed notes
 
-`NOTES.md` has the detail per area: dev servers and tests, theme colors, sign-in, accounts /
+`NOTES.md` has the detail per area: production (celadon.one), dev servers and tests, theme colors, sign-in, accounts /
 sorting / groups, battle parties, and Pokémon data. Read the section before changing that area.
 
 ## Layout
