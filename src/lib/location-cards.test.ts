@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  currentLocationCard,
+  isLocationCard,
   LOCATION_CARDS,
   locationCardLabel,
   locationCardMatches,
   locationCardUrl,
 } from "./location-cards";
+import { ownedPokemon, ownedPokemonSchema } from "./owned-pokemon";
 
 describe("location card search", () => {
   it("finds a background by its name, with or without spaces", () => {
@@ -48,11 +51,31 @@ describe("location card names", () => {
     ["sb_2024_decemberCdRecap", "December Community Day Recap 2024"],
     ["sb_Season18_MightAndMastery", "Season 18 Might and Mastery"],
     ["sb_GoTour2026_x", "GO Tour 2026 X"],
+    ["sb_GOWA2026_GLOBAL", "GO Wild Area 2026 Global"],
+    ["lc_2026_jp_jetblue", "Japan JetBlue 2026"],
+    ["lc_pokelid_gunma", "Poké Lid Gunma"],
+    ["sb_duolingo_2026", "Duolingo 2026"],
+    ["sb_champions_2026", "Champions 2026"],
+    ["sb_gofest2026_global_2", "GO Fest 2026 Global"],
   ])("%s → %s", (name, label) => {
     expect(locationCardLabel(name)).toBe(label);
   });
 
   it("gives every background a name with no leftover underscores", () => {
     for (const name of LOCATION_CARDS) expect(locationCardLabel(name)).toMatch(/^[^_]+$/);
+  });
+});
+
+describe("replaced backgrounds", () => {
+  it("show and save as their new version", () => {
+    expect(isLocationCard("sb_GoFest2026_global")).toBe(false);
+    expect(currentLocationCard("sb_GoFest2026_global")).toBe("sb_gofest2026_global_2");
+    expect(locationCardLabel("sb_GoFest2026_global")).toBe("GO Fest 2026 Global");
+    expect(locationCardUrl("sb_GoFest2026_global", 240)).toContain("/sb_gofest2026_global_2.png");
+    const saved = ownedPokemonSchema.parse({
+      ...ownedPokemon("PIKACHU"),
+      locationCard: "sb_GoFest2026_global",
+    });
+    expect(saved.locationCard).toBe("sb_gofest2026_global_2");
   });
 });

@@ -14,6 +14,7 @@ export const LOCATION_CARDS = [
   "lc_2026_gowa_mexicocity",
   "lc_2026_gowa_sendai",
   "lc_2026_jp_green",
+  "lc_2026_jp_jetblue",
   "lc_2026_jp_red",
   "lc_2026_NPB_belluna",
   "lc_2026_NPB_chunichiDragons",
@@ -172,6 +173,7 @@ export const LOCATION_CARDS = [
   "lc_pokelid_fukuoka",
   "lc_pokelid_fukushima",
   "lc_pokelid_gifu",
+  "lc_pokelid_gunma",
   "lc_pokelid_hokkaido",
   "lc_pokelid_hyogo",
   "lc_pokelid_ibaraki",
@@ -230,9 +232,11 @@ export const LOCATION_CARDS = [
   "sb_9thAnniversary",
   "sb_arraia_2026",
   "sb_black",
+  "sb_champions_2026",
   "sb_Community_2026",
   "sb_Concierge2025",
   "sb_DiaDeMuertos_2026",
+  "sb_duolingo_2026",
   "sb_FestivalofColors_2026",
   "sb_GoFest2024_radiance",
   "sb_GoFest2024_umbra",
@@ -241,7 +245,7 @@ export const LOCATION_CARDS = [
   "sb_GoFest2024_wormhole_sun",
   "sb_GoFest2025",
   "sb_GoFest2025_Eternatus",
-  "sb_GoFest2026_global",
+  "sb_gofest2026_global_2",
   "sb_GoFest2026_mewtwo",
   "sb_GoTour2025_black",
   "sb_GoTour2025_black_white",
@@ -258,6 +262,7 @@ export const LOCATION_CARDS = [
   "sb_GoTour2026_y",
   "sb_GOWA_fukuoka",
   "sb_GOWA2025_Global",
+  "sb_GOWA2026_GLOBAL",
   "sb_lego_2026",
   "sb_MidAutumn",
   "sb_ObservatoryExhibitionTour",
@@ -273,6 +278,17 @@ export const LOCATION_CARDS = [
   "sb_WorldSpecial_Blue",
 ] as const;
 export type LocationCard = (typeof LOCATION_CARDS)[number];
+
+/**
+ * Backgrounds replaced by a new version (the old file stays in Cloudinary): a Pokémon saved with
+ * the old name shows the new one, and is saved with it next time.
+ */
+const REPLACED: Record<string, LocationCard> = {
+  sb_GoFest2026_global: "sb_gofest2026_global_2",
+};
+
+/** A saved background's current name (the new version of a replaced one). */
+export const currentLocationCard = (name: string): string => REPLACED[name] ?? name;
 
 export const isLocationCard = (name: string): name is LocationCard =>
   (LOCATION_CARDS as readonly string[]).includes(name);
@@ -290,6 +306,7 @@ const WORDS: Record<string, string> = {
   esa: "ESA",
   fc: "FC",
   festivalofcolors: "Festival of Colors",
+  global: "Global",
   gofest: "GO Fest",
   golab: "GO Lab",
   gotour: "GO Tour",
@@ -297,6 +314,7 @@ const WORDS: Record<string, string> = {
   hongkong: "Hong Kong",
   id: "Indonesia",
   jerseycity: "Jersey City",
+  jetblue: "JetBlue",
   jp: "Japan",
   kr: "Korea",
   la: "LA",
@@ -312,6 +330,12 @@ const WORDS: Record<string, string> = {
   tpc30th: "Pokémon 30th Anniversary",
   wcs: "World Championships",
   whitesox: "White Sox",
+};
+
+/** Names the rules below get wrong, written out. */
+const LABELS: Partial<Record<LocationCard, string>> = {
+  // A new version of GO Fest 2026 Global, not a second background.
+  sb_gofest2026_global_2: "GO Fest 2026 Global",
 };
 
 /** Joining words that stay lower case inside a name. */
@@ -355,6 +379,9 @@ function words(piece: string): string[] {
  * 2025 #1". A leading year moves to the end; a repeated year shows once.
  */
 export function locationCardLabel(name: string): string {
+  name = currentLocationCard(name);
+  const fixed = LABELS[name as LocationCard];
+  if (fixed) return fixed;
   const pieces = name.replace(/^(lc|sb)_/, "").split("_");
   let sequence: string | null = null;
   if (pieces.length > 1 && /^0\d+$/.test(pieces.at(-1)!)) {
@@ -473,6 +500,7 @@ const SCENE_HEIGHT: Partial<Record<LocationCard, number>> = {
 
 /** The background's image in Cloudinary, `width` CSS pixels wide, without any empty strip. */
 export function locationCardUrl(name: string, width: number): string {
+  name = currentLocationCard(name);
   const height = SCENE_HEIGHT[name as LocationCard];
   return gameImage(`Pokemon-Go-Assets/location-cards/${name}.png`, {
     width,

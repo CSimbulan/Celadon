@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import { isLevel } from "./cp";
-import { isLocationCard } from "./location-cards";
+import { currentLocationCard, isLocationCard } from "./location-cards";
 
 /** The tags a Pokémon can have, in the order they're shown. */
 export const OWNED_POKEMON_FLAGS = [
@@ -192,6 +192,8 @@ export const detailsShape = {
   chargedMove2: move,
   locationCard: z
     .string()
+    // A replaced background is saved as its new version.
+    .overwrite(currentLocationCard)
     .refine(isLocationCard, "Pick a background from the list")
     .nullable()
     .default(null),

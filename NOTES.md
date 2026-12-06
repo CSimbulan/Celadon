@@ -609,7 +609,11 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   (Scanner, Defense Battles Won, Route, Route Maker) are left out, though their pictures are uploaded.
 - Special backgrounds: `src/lib/location-cards.ts` lists every location card ("lc_…") and
   special background ("sb_…") uploaded to Cloudinary's `Pokemon-Go-Assets/location-cards`, and
-  `locationCardLabel` turns a file name into a display name (add odd words to `WORDS`). The game
+  `locationCardLabel` turns a file name into a display name (add odd words to `WORDS`, whole
+  names it gets wrong to `LABELS`). A new version of a background replaces the old name in the
+  list and goes in `REPLACED` (old → new): saved Pokémon show the new one, and `ownedPokemonSchema`
+  saves them with it (`sb_GoFest2026_global` → `sb_gofest2026_global_2`). To find newly uploaded
+  files, list the Cloudinary folder with the API keys in `.env.local` and compare with the list. The game
   data doesn't say which Pokémon can have which background, so the details editor's Background
   search box (`BackgroundPicker`) offers all of them; picking one also turns on the Background tag. Stored as the
   owned Pokémon's `locationCard`, and shown on its battle card behind the picture (the top band
