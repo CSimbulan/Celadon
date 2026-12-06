@@ -657,7 +657,7 @@ export function NoteItem({
       <Menu>
         <MenuButton
           aria-label="Note actions"
-          className="text-muted hover:text-foreground grid size-7 shrink-0 place-items-center rounded-md"
+          className="text-muted hover:text-foreground hover:bg-highlight data-open:bg-highlight data-open:text-foreground grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors"
         >
           <EllipsisVertical size={16} aria-hidden />
         </MenuButton>
