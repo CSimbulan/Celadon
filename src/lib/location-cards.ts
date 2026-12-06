@@ -508,6 +508,8 @@ const SCENE_HEIGHT: Partial<Record<LocationCard, number | { width: number; heigh
   sb_Concierge2025: 444,
   sb_GoFest2025: 366,
   sb_GoFest2025_Eternatus: 402,
+  // 1290 square; its black band has ink splatter, so the 97% rule missed it (measured by eye).
+  sb_gofest2026_global_2: { width: 1290, height: 984 },
   sb_GoTour2025_black_white: 446,
   sb_GoTour2025_enigma: 446,
   sb_GoTour2025_white: 482,
