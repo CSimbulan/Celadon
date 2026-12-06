@@ -17,7 +17,7 @@ import { medalHelp, medalProgressHelp, medalsHelp } from "./medals";
 import { notesHelp } from "./notes";
 import { outboxHelp, outboxPokemonHelp } from "./outbox";
 import type { HelpTopic } from "./parts";
-import { feedbackHelp, settingsHelp, tagsHelp } from "./profile";
+import { deleteUserHelp, feedbackHelp, settingsHelp, tagsHelp } from "./profile";
 import { unownHelp, unownLetterHelp } from "./unown";
 import { wishlistColumnsHelp, wishlistHelp } from "./wishlist";
 
@@ -58,6 +58,7 @@ const TOPICS: HelpTopic[] = [
   gymHelp(true),
   tagsHelp,
   settingsHelp,
+  deleteUserHelp,
   feedbackHelp,
 ];
 

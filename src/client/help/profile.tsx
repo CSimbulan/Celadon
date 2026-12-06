@@ -91,8 +91,15 @@ export const settingsHelp: HelpTopic = {
 
       <HelpSection title="Your Data">
         <p>
-          The email to write to if you want to know what&apos;s stored about you or to delete your
-          account. The Privacy Policy says what&apos;s stored.
+          The email to write to if you want to know what&apos;s stored about you. The Privacy Policy
+          says what&apos;s stored.
+        </p>
+      </HelpSection>
+
+      <HelpSection title="Delete Account">
+        <p>
+          Deletes your Celadon account and everything in it, then signs you out. It asks you to type
+          your email first, and it can&apos;t be undone.
         </p>
       </HelpSection>
     </>
@@ -140,6 +147,32 @@ export const feedbackHelp: HelpTopic = {
           from and the app version are added, with your name, email and the time.
         </p>
       </HelpSection>
+    </>
+  ),
+};
+
+export const deleteUserHelp: HelpTopic = {
+  title: "Delete Your Account",
+  body: (
+    <>
+      <p>
+        Deletes your Celadon account: your Pokémon GO accounts with their notes and tracker data,
+        your tags, groups, Wishlist columns and your own medals. You&apos;re signed out afterwards,
+        and nothing can be brought back.
+      </p>
+      <HelpList>
+        <li>
+          Type your email in <Ui>Your Email</Ui> exactly as shown; <Ui>Delete</Ui> works once it
+          matches.
+        </li>
+        <li>
+          To keep a copy, use <Ui>Export Accounts</Ui> on the Accounts page first. You can import
+          that file into a new account later.
+        </li>
+        <li>
+          Signing in again with Google or the same email afterwards starts a new, empty account.
+        </li>
+      </HelpList>
     </>
   ),
 };

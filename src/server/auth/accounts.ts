@@ -35,7 +35,11 @@ const LIFETIME: Record<EmailTokenKind, number> = {
 const RESEND_AFTER_MS = 60 * 1000;
 
 export const emailSchema = z.email("Enter a valid email address").transform((e) => e.toLowerCase());
-export const nameSchema = z.string().trim().min(1, "Enter your name").max(100);
+export const nameSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter your name")
+  .max(100, "Use at most 100 characters for your name");
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
@@ -114,14 +118,28 @@ export type SignUpResult =
   /** The email already signs in with Google; a set-password link was emailed. */
   | { status: "check-inbox"; email: EmailOutcome };
 
-export async function signUp(
-  input: { name: unknown; email: unknown; password: unknown },
-  baseUrl: string,
-): Promise<SignUpResult> {
+type SignUpInput = { name: unknown; email: unknown; password: unknown };
+
+/**
+ * The sign-up fields, checked; throws an AccountError for the first one that's wrong. The sign-up
+ * form checks this before counting the attempt toward its limit, so typos don't use it up.
+ */
+export function checkSignUp(input: SignUpInput) {
+  return {
+    name: parse(nameSchema, input.name),
+    email: parse(emailSchema, input.email),
+    password: parse(passwordSchema, input.password),
+  };
+}
+
+/** The email for Forgot Password, checked (see checkSignUp). */
+export function checkEmail(email: unknown): string {
+  return parse(emailSchema, email);
+}
+
+export async function signUp(input: SignUpInput, baseUrl: string): Promise<SignUpResult> {
+  const { name, email, password } = checkSignUp(input);
   await connectDb();
-  const name = parse(nameSchema, input.name);
-  const email = parse(emailSchema, input.email);
-  const password = parse(passwordSchema, input.password);
 
   const existing = await UserModel.findOne({ email }).lean<UserDoc>();
   if (existing?.passwordHash) {
@@ -184,10 +202,9 @@ export async function verifyEmail(token: string): Promise<string | null> {
  * can't be used to find out who has an account.
  */
 export async function requestPasswordEmail(email: unknown, baseUrl: string): Promise<void> {
+  const address = checkEmail(email);
   await connectDb();
-  const parsed = emailSchema.safeParse(email);
-  if (!parsed.success) throw new AccountError("Enter a valid email address");
-  const user = await UserModel.findOne({ email: parsed.data }).lean<UserDoc>();
+  const user = await UserModel.findOne({ email: address }).lean<UserDoc>();
   // A failed send is logged but not reported: the answer must not depend on whether the account
   // exists.
   if (user) await emailLink(user, "password", baseUrl);
@@ -227,8 +244,10 @@ export async function changePassword(userId: string, current: unknown, next: unk
   const password = parse(passwordSchema, next);
   const user = await UserModel.findById(userId).lean<UserDoc>();
   if (!user?.passwordHash) throw new AccountError("This account has no password yet");
-  if (typeof current !== "string" || !(await verifyPassword(current, user.passwordHash))) {
-    throw new AccountError("Your current password is wrong");
+  // Counted with Sign In's wrong passwords (SIGN_IN_LIMIT), so a signed-in browser left open
+  // can't be used to guess the password either.
+  if (!(await checkPassword(user.email, current))) {
+    throw new AccountError("Your current password is wrong.");
   }
   await UserModel.updateOne(
     { _id: user._id },

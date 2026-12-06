@@ -82,7 +82,9 @@ test("Home groups open notes, marks them done in place and customizes what shows
   await expect(tile(page, "Due This Week")).toContainText("1");
   await expect(tile(page, "High Priority")).toContainText("1");
   await expect(tile(page, "Open Notes")).toContainText("4");
-  await expect(tile(page, "Stale Counts")).toContainText("1");
+  // Ash was only just added, so its counts aren't stale yet.
+  await expect(tile(page, "Stale Counts")).toContainText("0");
+  await expect(page.getByText("Every account's counts changed in the last 14 days.")).toBeVisible();
 
   await expect(page.getByRole("list", { name: "Overdue notes" })).toContainText("Late raid");
   await expect(page.getByRole("list", { name: "Notes due soon" })).toContainText("Evolve soon");
@@ -90,9 +92,6 @@ test("Home groups open notes, marks them done in place and customizes what shows
     "Power up Dragonite",
   );
   await expect(page.getByRole("list", { name: "Trade notes" })).toContainText("Evolve soon");
-  await expect(page.getByRole("list", { name: "Stale counts" })).toContainText(
-    "Counts never updated",
-  );
 
   // Done from Home: it leaves every list.
   await page
@@ -126,6 +125,14 @@ test("Home groups open notes, marks them done in place and customizes what shows
   // The hidden tag can still be shown for this visit.
   await page.getByLabel(/Show hidden tags/).check();
   await expect(page.getByRole("list", { name: "Trade notes" })).toBeVisible();
+
+  // Fifteen days on, Ash's never-updated counts are stale.
+  await page.clock.setFixedTime(Date.now() + 15 * 24 * 60 * 60 * 1000);
+  await page.reload();
+  await expect(tile(page, "Stale Counts")).toContainText("1");
+  await expect(page.getByRole("list", { name: "Stale counts" })).toContainText(
+    "Counts never updated",
+  );
 
   // Filtered to one account: Stale Counts links to it on Accounts; the Home tab keeps the filter.
   await page.getByRole("list", { name: "Stale counts" }).getByRole("link", { name: "Ash" }).click();

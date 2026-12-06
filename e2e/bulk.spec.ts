@@ -52,7 +52,7 @@ test("create bulk accounts, hidden until each page's switch is on", async ({ pag
   await dialog.getByRole("button", { name: "Create Accounts" }).click();
   await expect(dialog.getByText("Created 2 bulk accounts.")).toBeVisible();
   await expect(dialog.getByText("zz01", { exact: true })).toBeVisible(); // skipped
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.getByRole("button", { name: "Exit" }).click();
   await expect(dialog).toBeHidden();
 
   // General hides them; the switch shows them, and it's remembered after a reload.
@@ -72,7 +72,8 @@ test("create bulk accounts, hidden until each page's switch is on", async ({ pag
 
   // Another page has its own switch, off at first.
   await page.goto("/lucky");
-  await expect(inMain(page, "Ash").first()).toBeAttached();
+  // zz03 (no longer bulk) is a row on desktop and a friend in Ash's list on phones.
+  await expect(inMain(page, "zz03").first()).toBeAttached();
   await expect(inMain(page, "zz02")).toHaveCount(0);
   await expect(showBulk(page)).not.toBeChecked();
   await showBulk(page).check();

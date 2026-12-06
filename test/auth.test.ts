@@ -4,7 +4,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import {
   AccountError,
   changePassword,
+  checkEmail,
   checkPassword,
+  checkSignUp,
   currentSessionState,
   recordSignIn,
   requestPasswordEmail,
@@ -97,6 +99,11 @@ describe("signing up with email and password", () => {
     await expect(signUp({ ...SIGN_UP, password: "short" }, BASE)).rejects.toThrow(AccountError);
     await expect(signUp({ ...SIGN_UP, email: "nope" }, BASE)).rejects.toThrow(AccountError);
     await expect(signUp({ ...SIGN_UP, name: "  " }, BASE)).rejects.toThrow("Enter your name");
+    // Plain words, not Zod's "Too big: expected string to have <=100 characters".
+    expect(() => checkSignUp({ ...SIGN_UP, name: "x".repeat(101) })).toThrow(
+      "Use at most 100 characters for your name",
+    );
+    expect(() => checkEmail("nope")).toThrow("Enter a valid email address");
     await signUp(SIGN_UP, BASE);
     await expect(signUp(SIGN_UP, BASE)).rejects.toThrow("already uses this email");
   });
@@ -260,6 +267,20 @@ describe("the Settings page", () => {
     await changePassword(_id.toString(), "correct horse", "next password");
     expect(await checkPassword("ann@example.com", "next password")).not.toBeNull();
     expect((await userByEmail("ann@example.com")).sessionVersion).toBe((sessionVersion ?? 0) + 1);
+  });
+
+  it("counts wrong current passwords toward the sign-in lockout", async () => {
+    await signUp(SIGN_UP, BASE);
+    const id = (await userByEmail("ann@example.com"))._id.toString();
+    for (let i = 0; i < SIGN_IN_LIMIT.failures; i++) {
+      await expect(changePassword(id, `wrong ${i}!`, "next password")).rejects.toThrow(
+        "current password is wrong",
+      );
+    }
+    // Locked: even the right one is refused now, so guessing can't go on here.
+    await expect(changePassword(id, "correct horse", "next password")).rejects.toThrow(
+      TooManySignInAttempts,
+    );
   });
 
   it("sets a first password for a Google user only once", async () => {

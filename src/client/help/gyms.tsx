@@ -84,11 +84,12 @@ export function gymHelp(editing: boolean): HelpTopic {
 
         <HelpSection title="Coordinates">
           <p>
-            Type or paste the coordinates (“43.6532, -79.3832”, with a comma or spaces), or paste a
-            full Google Maps link from the browser&apos;s address bar: the place&apos;s pin is used
-            if the link has one, otherwise the spot it points to or the map&apos;s center. A link to
-            a named place also fills an empty <Ui>Gym Name</Ui>. The line under the box shows the
-            coordinates it found.
+            Type or paste the coordinates (“43.6532, -79.3832”, with a comma or spaces; “43.6532° N,
+            79.3832° W” and Google Maps&apos; 43°39&apos;11.5&quot;N 79°22&apos;59.5&quot;W work
+            too), or paste a full Google Maps link from the browser&apos;s address bar: the
+            place&apos;s pin is used if the link has one, otherwise the spot it points to or the
+            map&apos;s center. A link to a named place also fills an empty <Ui>Gym Name</Ui>. The
+            line under the box shows the coordinates it found.
           </p>
           <p>
             Short share links (maps.app.goo.gl) don&apos;t contain the coordinates: open one first

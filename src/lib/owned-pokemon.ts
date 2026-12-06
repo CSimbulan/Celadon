@@ -155,7 +155,7 @@ export function ownedKey(p: OwnedPokemon): string {
 }
 
 const iv = z
-  .number()
+  .number({ error: "IVs go from 0 to 15" })
   .int("IVs are whole numbers")
   .min(0, "IVs go from 0 to 15")
   .max(IV_MAX, "IVs go from 0 to 15")
@@ -173,12 +173,12 @@ const move = z
 /** The details' rules, shared by the forms and the server. */
 export const detailsShape = {
   level: z
-    .number()
+    .number({ error: "Levels go from 1 to 51 in half steps" })
     .refine(isLevel, "Levels go from 1 to 51 in half steps")
     .nullable()
     .default(null),
   cp: z
-    .number()
+    .number({ error: "CP is a whole number" })
     .int("CP is a whole number")
     .min(10, "CP starts at 10")
     .max(CP_LIMIT, "That CP is too high")

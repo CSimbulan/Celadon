@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Terms of Use" };
 export const dynamic = "force-dynamic";
 
 /** Bump when the text changes in substance (shown under the title). */
-const UPDATED = "November 30, 2026";
+const UPDATED = "December 5, 2026";
 
 export default function TermsPage() {
   const email = contactEmail();
@@ -67,8 +67,8 @@ export default function TermsPage() {
       <LegalHeading>Changes and ending</LegalHeading>
       <p>
         We may change these terms or the service. We&apos;ll update the date above when we do, and
-        tell you about significant changes. You can stop using Celadon at any time and ask us to
-        delete your account.
+        tell you about significant changes. You can stop using Celadon at any time and delete your
+        account on the Settings page, or ask us to.
       </p>
 
       <LegalHeading>Contact</LegalHeading>

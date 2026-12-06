@@ -137,8 +137,11 @@ function PartyEditor({
   // Notes on one Pokémon live in that Pokémon's details, not with the account's.
   const accountNotes = target.notes.filter((n) => !n.ownedPokemonId);
 
-  const replace = (i: number, next: Member) =>
+  const replace = (i: number, next: Member) => {
     setMembers((ms) => ms.map((m, j) => (j === i ? next : m)));
+    // An edit clears the last save's complaint; the next Save checks again.
+    setProblem(null);
+  };
   const move = (i: number, by: number) =>
     setMembers((ms) => {
       const next = [...ms];

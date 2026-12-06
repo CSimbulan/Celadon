@@ -3,6 +3,7 @@
 import { useMutation } from "@apollo/client/react";
 import { useState, type FormEvent } from "react";
 import { BULK_DIGITS, BULK_MAX, bulkAccountsSchema, bulkNames } from "@/lib/accounts";
+import { nameKey } from "@/lib/names";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { CreateBulkAccountsMutation } from "../operations";
 import { bulkAccountsHelp } from "../help/accounts";
@@ -65,7 +66,7 @@ export function BulkAccountsDialog({
   // Following the prefix onto a group that already exists (a second batch of "aaa"): use it.
   const sameNameGroup =
     group === NEW_GROUP && typedGroupName === null
-      ? groups.find((g) => g.name.toLowerCase() === newGroupName.toLowerCase())
+      ? groups.find((g) => nameKey(g.name) === nameKey(newGroupName))
       : undefined;
 
   function close() {
@@ -153,7 +154,7 @@ export function BulkAccountsDialog({
       actions={
         result ? (
           <button type="button" className={button.cancel} onClick={close}>
-            Close
+            Exit
           </button>
         ) : (
           <>

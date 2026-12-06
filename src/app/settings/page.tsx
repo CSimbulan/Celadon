@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppShell, PageTitle } from "@/client/components/AppShell";
-import { NameForm, SavePasswordForm } from "@/client/components/AuthForms";
+import { DeleteUserSection, NameForm, SavePasswordForm } from "@/client/components/AuthForms";
 import { ThemePicker } from "@/client/components/ThemePicker";
 import { Alert } from "@/client/components/ui";
 import { settingsHelp } from "@/client/help/profile";
@@ -80,7 +80,7 @@ export default async function SettingsPage({
 
         <Section title="Your Data">
           <p className="text-muted text-sm">
-            To ask what we store about you or to delete your account, write to{" "}
+            To ask what we store about you, write to{" "}
             <a href={`mailto:${email}`} className="underline">
               {email}
             </a>
@@ -90,6 +90,10 @@ export default async function SettingsPage({
             </Link>
             .
           </p>
+        </Section>
+
+        <Section title="Delete Account">
+          <DeleteUserSection email={user.email} />
         </Section>
       </div>
     </AppShell>

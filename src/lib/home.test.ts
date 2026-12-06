@@ -106,12 +106,14 @@ describe("account summary", () => {
     const older = account("older", {}, { coinsUpdatedAt: at(-60) });
     const never = account("never", {});
     const bulk = account("bulk", {}, {}, true);
+    const added = { ...account("added", {}), createdAt: at(-3) };
+    const addedLongAgo = { ...account("addedLongAgo", {}), createdAt: at(-90) };
     expect(lastCountUpdate(fresh)).toBe(NOW - DAY);
-    expect(staleAccounts([fresh, old, older, never, bulk], NOW).map((s) => s.account.id)).toEqual([
-      "never",
-      "older",
-      "old",
-    ]);
+    expect(
+      staleAccounts([fresh, old, older, never, bulk, added, addedLongAgo], NOW).map(
+        (s) => s.account.id,
+      ),
+    ).toEqual(["never", "addedLongAgo", "older", "old"]);
   });
 });
 

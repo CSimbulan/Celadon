@@ -69,13 +69,49 @@ const NO_COORDINATES_IN_LINK =
   "That link has no coordinates in it. Use a full Google Maps link or the coordinates.";
 
 const NUM = String.raw`[-+]?\d{1,3}(?:\.\d+)?`;
-const PAIR = new RegExp(String.raw`^\(?\s*(${NUM})\s*°?\s*(?:,\s*|\s+)(${NUM})\s*°?\s*\)?$`);
+/** Minutes or seconds of a degree. */
+const SIXTIETHS = String.raw`\d{1,2}(?:\.\d+)?`;
+/**
+ * One coordinate: degrees, optionally with minutes and seconds (43°39'11.5"), then optionally N, S,
+ * E or W.
+ */
+const PART = String.raw`(${NUM})\s*°?\s*(?:(${SIXTIETHS})\s*['′]\s*(?:(${SIXTIETHS})\s*(?:["″]|'')\s*)?)?([NSEW])?`;
+const PAIR = new RegExp(String.raw`^\(?\s*${PART}\s*(?:,\s*|\s+)${PART}\s*\)?$`, "i");
 
-/** "43.6532, -79.3832" (a comma, spaces or both between; "°" allowed), else null. */
+/** Longer than any real coordinates; checking it first keeps PAIR quick on pasted junk. */
+const PAIR_MAX = 60;
+/** Longer than any Google Maps link; anything longer is refused before it's parsed. */
+export const GYM_LOCATION_MAX = 2000;
+
+type Part = { value: number; letter: string };
+
+/** One coordinate's groups from PAIR as a number of degrees and its N/S/E/W letter (or ""). */
+function part(degrees: string, minutes?: string, seconds?: string, letter?: string): Part | null {
+  const m = Number(minutes ?? 0);
+  const sec = Number(seconds ?? 0);
+  if (m >= 60 || sec >= 60) return null;
+  const size = Math.abs(Number(degrees)) + m / 60 + sec / 3600;
+  const L = (letter ?? "").toUpperCase();
+  const negative = L === "S" || L === "W" || (!L && degrees.startsWith("-"));
+  return { value: negative ? -size : size, letter: L };
+}
+
+/**
+ * Coordinates as typed or copied: "43.6532, -79.3832" (a comma, spaces or both between; "°"
+ * allowed), "43.6532° N, 79.3832° W" or Google Maps' 43°39'11.5"N 79°22'59.5"W. Else null.
+ */
 function parsePair(text: string): { latitude: number; longitude: number } | null {
-  const m = PAIR.exec(text.trim());
+  const pair = text.trim().replace(/\s+/g, " ");
+  if (pair.length > PAIR_MAX) return null;
+  const m = PAIR.exec(pair);
   if (!m) return null;
-  return { latitude: Number(m[1]), longitude: Number(m[2]) };
+  let a = part(m[1], m[2], m[3], m[4]);
+  let b = part(m[5], m[6], m[7], m[8]);
+  if (!a || !b) return null;
+  // Longitude written first ("79.38 W, 43.65 N"): swap them.
+  if ("EW".includes(a.letter || "-") && "NS".includes(b.letter || "-")) [a, b] = [b, a];
+  if ("EW".includes(a.letter || "-") || "NS".includes(b.letter || "-")) return null;
+  return { latitude: a.value, longitude: b.value };
 }
 
 function inRange(p: { latitude: number; longitude: number }): string | null {
@@ -141,7 +177,8 @@ function parseMapsLink(url: URL): ParsedLocation {
 /** What was typed or pasted in the dialog: decimal coordinates or a full Google Maps link. */
 export function parseGymLocation(text: string): ParsedLocation {
   const trimmed = text.trim();
-  if (!trimmed) return { ok: false, error: NOT_COORDINATES_ERROR };
+  if (!trimmed || trimmed.length > GYM_LOCATION_MAX)
+    return { ok: false, error: NOT_COORDINATES_ERROR };
   const pair = parsePair(trimmed);
   if (pair) {
     const rangeError = inRange(pair);

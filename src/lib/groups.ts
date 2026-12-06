@@ -3,11 +3,14 @@
 // contrast with their text (tested in groups.test.ts).
 
 import { z } from "zod";
+import { cleanName } from "./names";
 import type { Team } from "./teams";
 
 export const GROUP_NAME_MAX = 30;
 export const GROUP_TAG_MAX = 20;
 export const GROUP_TAGS_MAX = 10;
+/** The most groups one person can have. */
+export const GROUP_LIMIT = 100;
 
 export const GROUP_COLORS = [
   "BLUE",
@@ -62,7 +65,7 @@ export function cleanTags(tags: readonly string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of tags) {
-    const tag = raw.trim();
+    const tag = cleanName(raw);
     const key = tag.toLowerCase();
     if (!tag || seen.has(key)) continue;
     seen.add(key);
@@ -84,7 +87,7 @@ const tagsSchema = z
 export const groupPatchSchema = z.object({
   name: z
     .string()
-    .trim()
+    .overwrite(cleanName)
     .min(1, "Enter a name")
     .max(GROUP_NAME_MAX, `Use at most ${GROUP_NAME_MAX} characters`)
     .optional(),

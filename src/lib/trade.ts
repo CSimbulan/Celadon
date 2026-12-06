@@ -8,6 +8,8 @@ import { TRADE_FLAGS, type OwnedPokemonFlag } from "./owned-pokemon";
 
 export const QUANTITY_MAX = 9999;
 export const TRADE_NOTE_MAX = 500;
+/** The most Outbox entries (Outbox and Bulk together) one person can have. */
+export const OUTBOX_ENTRY_LIMIT = 5000;
 
 export const quantitySchema = z
   .number({ error: "Enter a number" })

@@ -1,8 +1,9 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import {
+  deleteUserAction,
   forgotPasswordAction,
   resendVerificationAction,
   resetPasswordAction,
@@ -12,6 +13,8 @@ import {
   updateNameAction,
 } from "@/app/auth-actions";
 import type { FormState } from "@/app/form-data";
+import { deleteUserHelp } from "../help/profile";
+import { Dialog } from "./Dialog";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
 
@@ -111,6 +114,11 @@ export function ForgotPasswordForm() {
 
 export function ResetPasswordForm({ token }: { token: string }) {
   const [state, action, pending] = useActionState(resetPasswordAction.bind(null, token), null);
+  // The form holds the token now: take it out of the address bar, so it isn't kept in the
+  // browser's history or sent along when the form posts.
+  useEffect(() => {
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, []);
   return (
     <form action={action} className="flex flex-col gap-3">
       <Feedback state={state} />
@@ -215,5 +223,71 @@ export function ConfirmEmailBanner({ email }: { email: string }) {
         <X size={16} aria-hidden />
       </button>
     </div>
+  );
+}
+
+/**
+ * The Settings page's Delete Account: a dialog that deletes the person's Celadon account and
+ * everything in it once they've typed their email, then signs them out.
+ */
+export function DeleteUserSection({ email }: { email: string }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [state, action, pending] = useActionState(deleteUserAction, null);
+  const matches = typed.trim().toLowerCase() === email.toLowerCase();
+
+  function close() {
+    setOpen(false);
+    setTyped("");
+  }
+
+  return (
+    <>
+      <p className="text-muted mb-3 text-sm">
+        Deletes your Celadon account and everything in it: your Pokémon GO accounts, notes, tags,
+        groups and every tracker. This can&apos;t be undone.
+      </p>
+      <button type="button" className={button.danger} onClick={() => setOpen(true)}>
+        Delete Account
+      </button>
+      <Dialog
+        open={open}
+        onClose={close}
+        title="Delete Your Account?"
+        help={deleteUserHelp}
+        actions={
+          <>
+            <button type="button" className={button.cancel} onClick={close}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="delete-user"
+              className={button.danger}
+              disabled={!matches || pending}
+            >
+              Delete
+            </button>
+          </>
+        }
+      >
+        <form id="delete-user" action={action} className="flex flex-col gap-3">
+          <Feedback state={state} />
+          <p className="text-muted text-sm">
+            Everything you&apos;ve saved in Celadon is deleted for good, and you&apos;re signed out.
+            Export your accounts first (Accounts, Export Accounts) if you might want them back.
+          </p>
+          <TextField
+            name="confirm"
+            label="Your Email"
+            help={`Type ${email} to confirm.`}
+            autoComplete="off"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            required
+          />
+        </form>
+      </Dialog>
+    </>
   );
 }

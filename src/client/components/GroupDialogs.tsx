@@ -18,6 +18,7 @@ import {
   sortGroups,
   type GroupColor,
 } from "@/lib/groups";
+import { nameKey } from "@/lib/names";
 import {
   CreateGroupMutation,
   DeleteGroupMutation,
@@ -132,9 +133,7 @@ export function NewGroupDialog({
     if (error) return setProblem(error);
     try {
       const { data } = await createGroup({ variables: { input: { name: name.trim() } } });
-      const created = data?.createGroup.groups.find(
-        (g) => g.name.toLowerCase() === name.trim().toLowerCase(),
-      );
+      const created = data?.createGroup.groups.find((g) => nameKey(g.name) === nameKey(name));
       if (account && created) {
         await setGroup({ variables: { accountId: account.id, groupId: created.id } });
       }

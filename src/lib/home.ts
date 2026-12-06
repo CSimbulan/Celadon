@@ -129,15 +129,17 @@ export function lastCountUpdate(account: SummaryAccount): number | null {
 
 /**
  * The accounts (not bulk ones) none of whose counts changed in STALE_DAYS, longest ago first
- * (never-updated ones first of all), with when they last changed.
+ * (never-updated ones first of all), with when they last changed. An account added in the last
+ * STALE_DAYS isn't stale yet, even if its counts were never changed.
  */
-export function staleAccounts<A extends SummaryAccount>(
+export function staleAccounts<A extends SummaryAccount & { createdAt?: string | Date | null }>(
   accounts: readonly A[],
   now: number,
 ): { account: A; lastUpdate: number | null }[] {
+  const since = now - STALE_DAYS * DAY;
   return accounts
-    .filter((a) => !a.bulk)
+    .filter((a) => !a.bulk && !(a.createdAt && time(a.createdAt) >= since))
     .map((account) => ({ account, lastUpdate: lastCountUpdate(account) }))
-    .filter(({ lastUpdate }) => lastUpdate === null || lastUpdate < now - STALE_DAYS * DAY)
+    .filter(({ lastUpdate }) => lastUpdate === null || lastUpdate < since)
     .sort((a, b) => (a.lastUpdate ?? 0) - (b.lastUpdate ?? 0));
 }

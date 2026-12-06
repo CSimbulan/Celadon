@@ -47,13 +47,19 @@ export type Expr = { term: string } | { op: "and" | "or"; left: Expr; right: Exp
 /** Whether the text uses , & or brackets (and so is one combined chip). */
 export const isExpression = (text: string) => /[(),&]/.test(text);
 
+/** Longest search text read (longer text is cut), and deepest brackets (deeper "(" are ignored). */
+export const EXPR_LIMITS = { length: 1000, depth: 20 } as const;
+
 /**
  * Reads "a, b & (c, d)" left to right. Forgiving, since it runs on every keystroke: empty parts
  * ("a &", "a,,b") are skipped, an unclosed bracket closes at the end and a stray ")" is ignored.
- * Null when no part is left.
+ * Null when no part is left. EXPR_LIMITS keep pasted junk from running out of stack.
  */
 export function parseExpr(text: string): Expr | null {
-  const tokens = text.split(/([(),&])/).filter((t) => t !== "");
+  const tokens = text
+    .slice(0, EXPR_LIMITS.length)
+    .split(/([(),&])/)
+    .filter((t) => t !== "");
   function sequence(i: number, depth: number): [Expr | null, number] {
     let result: Expr | null = null;
     let op: "and" | "or" = "or";
@@ -70,6 +76,10 @@ export function parseExpr(text: string): Expr | null {
         continue;
       }
       let operand: Expr | null;
+      if (token === "(" && depth >= EXPR_LIMITS.depth) {
+        i++;
+        continue;
+      }
       if (token === "(") {
         [operand, i] = sequence(i + 1, depth + 1);
       } else {

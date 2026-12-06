@@ -1,6 +1,7 @@
 "use client";
 
 import { GROUP_NAME_MAX, groupNameError, sortGroups } from "@/lib/groups";
+import { nameKey } from "@/lib/names";
 import type { Group } from "./Groups";
 import { TextField } from "./TextField";
 
@@ -15,8 +16,8 @@ export const dialogSelectClass =
 export function newGroupProblem(name: string, groups: readonly Group[]): string | null {
   const problem = groupNameError(name);
   if (problem) return problem;
-  const key = name.trim().toLowerCase();
-  return groups.some((g) => g.name.toLowerCase() === key)
+  const key = nameKey(name);
+  return groups.some((g) => nameKey(g.name) === key)
     ? "A group with that name already exists"
     : null;
 }

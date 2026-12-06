@@ -35,11 +35,12 @@ type Draft = typeof EMPTY;
 
 const NUMBER_FIELDS = ["level", "raidPasses", "remoteRaidPasses", "maxParticles", "coins"] as const;
 
+/** A typed count ("1,500" is fine, like the table's cells); not a number, or blank, is NaN. */
+const typedNumber = (raw: string) => (raw.trim() === "" ? NaN : Number(raw.replace(/,/g, "")));
+
 /** The typed values as an account input; numbers that aren't numbers stay NaN, so Zod says so. */
 function toInput(draft: Draft) {
-  const numbers = Object.fromEntries(
-    NUMBER_FIELDS.map((key) => [key, draft[key].trim() === "" ? NaN : Number(draft[key])]),
-  );
+  const numbers = Object.fromEntries(NUMBER_FIELDS.map((key) => [key, typedNumber(draft[key])]));
   return { ...draft, ...numbers };
 }
 
@@ -145,7 +146,7 @@ export function AddAccountDialog({
     // Clear a field's error as soon as it's fixed.
     if (errors[key]) {
       const numeric = (NUMBER_FIELDS as readonly string[]).includes(key);
-      const value2 = numeric ? (value.trim() === "" ? NaN : Number(value)) : value;
+      const value2 = numeric ? typedNumber(value) : value;
       if (!fieldError(key, value2)) setErrors((e) => ({ ...e, [key]: undefined }));
     }
   };

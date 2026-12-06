@@ -59,6 +59,14 @@ export const luckyChartHelp: HelpTopic = {
         </p>
       </HelpSection>
 
+      <HelpSection title="Many Accounts">
+        <p>
+          With a lot of accounts (more than about 60 rows of 60), the table would be too big to draw
+          quickly, so larger screens show one account at a time too. Search for fewer accounts to
+          get the table back.
+        </p>
+      </HelpSection>
+
       <SortByHelp
         own="Lucky Order"
         ownDefault={false}

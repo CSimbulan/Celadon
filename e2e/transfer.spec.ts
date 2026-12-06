@@ -57,7 +57,7 @@ test("export accounts to a file and import them into another login", async ({ pa
   await expect(dialog.getByText("Skips 1 you already have:")).toBeVisible();
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await expect(dialog.getByText("Imported 1 account.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.getByRole("button", { name: "Exit" }).click();
 
   // Ash is in the table, with the note.
   await expect(page.getByRole("button", { name: /^Notes for Ash/ })).toBeVisible();

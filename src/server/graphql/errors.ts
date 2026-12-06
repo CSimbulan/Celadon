@@ -19,10 +19,13 @@ export const pokemonUnavailable = () =>
 export const badInput = (message: string) =>
   new GraphQLError(message, { extensions: { code: "BAD_USER_INPUT" } });
 
-/** Validate with zod, turning failures into a BAD_USER_INPUT GraphQL error. */
+/**
+ * Validate with zod, turning a failure into a BAD_USER_INPUT GraphQL error whose message is the
+ * first problem's own text (the same words the forms show).
+ */
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
-  if (!result.success) throw badInput(z.prettifyError(result.error));
+  if (!result.success) throw badInput(result.error.issues[0]?.message ?? "Check what you entered");
   return result.data;
 }
 

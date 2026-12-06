@@ -18,6 +18,7 @@ export const AccountFields = graphql(`
     remoteRaidPassesUpdatedAt
     maxParticlesUpdatedAt
     coinsUpdatedAt
+    createdAt
     groupId
     bulk
     favorite

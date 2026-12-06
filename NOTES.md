@@ -89,8 +89,19 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   most one email a minute). `email.ts` sends through Brevo; without `BREVO_API_KEY` it logs the
   email and keeps it in an in-memory outbox that tests and the dev-only `/api/dev/last-email`
   read.
-- Limits: 10 wrong passwords per email per 15 minutes (`SignInFailure`); 5 sign-ups and 5
-  password emails per hour per IP (`hitLimit`, `RateLimit`; no limit locally without an IP).
+- Limits: 10 wrong passwords per email per 15 minutes (`SignInFailure`), counting wrong current
+  passwords on Settings' Change Password (`changePassword` goes through `checkPassword`); 5
+  sign-ups and 5 password emails per hour per IP (`hitLimit`, `RateLimit`; no limit locally
+  without an IP). Only a form that passes its checks counts (`checkSignUp`, `checkEmail` run
+  first), so typos don't use up the hour.
+- The reset-password page takes the token out of the address bar once the form has it
+  (`ResetPasswordForm`), so it isn't kept in history. The verify-email page says "already
+  confirmed" when a used link is opened by someone signed in and confirmed.
+- **Delete Account** (Settings, `DeleteUserSection`): typing the account's email enables Delete;
+  `deleteUserAction` checks it again on the server, then `deleteUser` (`src/server/delete-user.ts`)
+  deletes every document with an `ownerId` (so new tracker models are covered without changes),
+  their emailed links, wrong-password count and feedback count, then the user, and signs out to
+  `/?deleted=1`. Tested in `graphql.test.ts`.
 - `[auth][error] CredentialsSignin` in the log after a wrong password is harmless noise.
 - A session cookie can outlive its user (another database locally, a deleted account) for up to
   five minutes. Pages that send signed-in people away (`/`, Sign In, Create Account) use
@@ -99,6 +110,24 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   ignored with one short log line (`src/server/auth/log.ts`).
 - The account menu's Sign Out calls the server action directly: a `<form>` inside a Headless UI
   menu item is unmounted before it submits.
+
+## GraphQL limits (`src/server/graphql/limits.ts`, `yoga.ts`)
+
+- `queryLimitsRule` refuses (`QUERY_TOO_LARGE`) an operation deeper than 10 fields, with more than
+  300 fields (fragments counted each use) or 10 aliases, or with a list of one type inside a list of
+  the same type (`me.notes → account → notes`: without it a few levels over a few notes took 88 s).
+  `test/graphql-limits.test.ts` runs every operation in `operations.ts` through it: a new operation
+  that trips it needs reshaping, not a higher limit.
+- The Yoga server refuses POSTs that aren't JSON (415), so a form on another site can't run a
+  mutation with someone's cookie, answers no CORS request (`cors: false`; Yoga's default allowed
+  any origin with cookies), and turns introspection and GraphiQL off in production. Errors carry
+  only the first Zod message (`parse` in `errors.ts`), not Zod's "✖ … → at" summary.
+- Per-person caps (`checkRoom` in `schema.ts`): `ACCOUNT_LIMIT` 1,000, `GROUP_LIMIT` 100,
+  `NOTE_LIMIT` 5,000, `OUTBOX_ENTRY_LIMIT` 5,000 (wishlist columns already had `COLUMN_LIMIT`).
+  Every mutation that adds one checks, including bulk accounts and import (counted from the file
+  before anything is saved).
+- Vitest inlines Pothos, Yoga, Envelop and graphql-tools (`vitest.config.mts`) so they share one
+  copy of graphql; otherwise Yoga fails with "another module or realm".
 
 ## Accounts, sorting and groups
 
@@ -136,6 +165,10 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - Cells edit in place (`EditableCell`): Enter or leaving saves, Escape cancels, an invalid value
   stays open with its error shown inside the cell (a floating one was clipped by the table's
   sideways scroll).
+- Names (accounts, groups, group tags, note tags) are stored trimmed with runs of spaces made one
+  (`cleanName` in `src/lib/names.ts`, via `.overwrite` in their Zod schemas) and compared ignoring
+  case (`nameKey`). No two of an owner's accounts share a name that way (`checkAccountNameFree` on
+  create and rename), since Import and Create Bulk Accounts skip by it.
 - Account groups (`src/lib/groups.ts`, `AccountGroup` model, `GoAccount.groupId`): an account is in
   at most one group; names are unique per owner ignoring case (`nameKey`). Groups are edited only on
   the General tab (the Group section of each row's ⋮ menu, `GroupDialogs.tsx`); deleting one leaves its accounts in no group.
@@ -199,7 +232,9 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   are lucky friends, unique per owner by `pairKey` ("<id>:<id>", sorted). Don't put a unique index
   on the `accountIds` array: that would allow only one lucky friend per account. Table view:
   wider screens show a grid (Headers switch: Horizontal, Diagonal, Vertical), phones one
-  account's list; both use the same "Ash and Misty" toggle buttons. Cards view (all widths):
+  account's list; both use the same "Ash and Misty" toggle buttons. Past
+  `LUCKY_TABLE_MAX_CELLS` (rows × columns, 3,600) wide screens get the one-account list too, with a
+  note to search (300 accounts as a table took ~35 s and 560k elements; the list loads in ~2 s). Cards view (all widths):
   each account's lucky friends with a remove button and a count of open Lucky notes (no notes
   button). Hide duplicates (off by default, not saved) lists a pair only on the earlier card in
   the current order, hides cards left empty and turns dragging off. View and Headers are saved
@@ -317,7 +352,8 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 - Count tiles (Overdue, Due This Week, High Priority, Open Notes, Stale Counts) jump to their
   section. Sections: Overdue and Due Soon (`DUE_SOON_DAYS` 7), High Priority (High notes not already
   above), By Tag (a card per tag with open notes), Account Summary (count totals without bulk
-  accounts; accounts none of whose counts changed in `STALE_DAYS` 14). Grouping is pure, in
+  accounts; accounts none of whose counts changed in `STALE_DAYS` 14, leaving out ones added in
+  that time). Grouping is pure, in
   `src/lib/home.ts` (tested).
 - Tracker sections (`HomeTrackers.tsx`, summaries in `src/lib/home-trackers.ts`, tested), in tab
   order before Account Summary, each its own `HOME_SECTIONS` value: Lucky Friends (not lucky with

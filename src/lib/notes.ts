@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { contrastRatio } from "./contrast";
+import { cleanName } from "./names";
 
 /** Which tab a note belongs to (in the order the tabs appear). */
 export const NOTE_TABS = [
@@ -71,7 +72,7 @@ export const DEFAULT_TAG_COLOR = "#3b82f6";
 
 export const noteTagNameSchema = z
   .string()
-  .trim()
+  .overwrite(cleanName)
   .min(1, "Name the tag")
   .max(NOTE_TAG_NAME_MAX, `Use at most ${NOTE_TAG_NAME_MAX} characters`);
 
@@ -82,6 +83,8 @@ export const hexColorSchema = z
   .transform((c) => c.toLowerCase());
 
 export const NOTE_MAX = 500;
+/** The most notes one person can have, on all their accounts together (done ones included). */
+export const NOTE_LIMIT = 5000;
 
 export const noteTextSchema = z
   .string()

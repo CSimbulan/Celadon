@@ -28,7 +28,14 @@ describe("party types", () => {
     expect(pickerType("GENERIC")).toBeUndefined();
   });
 });
-import { flagsOf, ownedKey, ownedPokemon, ownedPokemonSchema, setFlag } from "./owned-pokemon";
+import {
+  detailsShape,
+  flagsOf,
+  ownedKey,
+  ownedPokemon,
+  ownedPokemonSchema,
+  setFlag,
+} from "./owned-pokemon";
 
 describe("owned Pokémon", () => {
   it("starts with no tags", () => {
@@ -60,6 +67,15 @@ describe("owned Pokémon", () => {
     expect(ownedKey(setFlag(setFlag(ownedPokemon("EEVEE"), "shiny", true), "lucky", true))).toBe(
       ownedKey(p),
     );
+  });
+
+  it("says what a number box needs when it holds something that isn't a number", () => {
+    const message = (field: "level" | "cp" | "ivAttack", value: unknown) =>
+      detailsShape[field].safeParse(value).error?.issues[0]?.message;
+    expect(message("cp", NaN)).toBe("CP is a whole number");
+    expect(message("level", NaN)).toBe("Levels go from 1 to 51 in half steps");
+    expect(message("ivAttack", NaN)).toBe("IVs go from 0 to 15");
+    expect(message("cp", 1500)).toBeUndefined();
   });
 
   it("validates ids and refuses clashing tags", () => {

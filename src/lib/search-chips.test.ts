@@ -5,6 +5,7 @@ import {
   matchesAccount,
   matchesChips,
   matchesPokemon,
+  EXPR_LIMITS,
   parseExpr,
   searchesPokemon,
   suggest,
@@ -100,6 +101,16 @@ describe("parseExpr", () => {
     expect(parseExpr("a)&b")).toEqual(parseExpr("a&b"));
     expect(parseExpr("a&(")).toEqual({ term: "a" });
     expect(parseExpr(" , & ( ) ")).toBeNull();
+  });
+
+  it("copes with pasted junk without running out of stack", () => {
+    expect(parseExpr("(".repeat(EXPR_LIMITS.length - 1) + "a")).toEqual({ term: "a" });
+    expect(parseExpr("(".repeat(100_000) + "a")).toBeNull();
+    const many = Array.from({ length: 50_000 }, (_, i) => `t${i}`).join(",");
+    const expr = parseExpr(many)!;
+    expect(evalExpr(expr, (t) => t === "t1")).toBe(true);
+    // Text past EXPR_LIMITS.length is left out.
+    expect(evalExpr(expr, (t) => t === "t49999")).toBe(false);
   });
 });
 

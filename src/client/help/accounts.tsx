@@ -9,7 +9,8 @@ function LimitsList() {
   return (
     <HelpList>
       <li>
-        <Ui>Name</Ui>: up to 15 characters, Pokémon GO&apos;s trainer name limit.
+        <Ui>Name</Ui>: up to 15 characters, Pokémon GO&apos;s trainer name limit. Each account needs
+        its own name (capitals and extra spaces don&apos;t make a different one).
       </li>
       <li>
         <Ui>Level</Ui>: 1 to 80.

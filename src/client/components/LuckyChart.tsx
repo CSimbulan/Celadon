@@ -21,6 +21,7 @@ import {
 } from "./Groups";
 import { useAccountsOnlySearch } from "./AccountSearch";
 import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
+import { useMediaQuery } from "../media";
 import { useBulkFilter } from "./BulkToggle";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
@@ -31,6 +32,13 @@ const NONE: never[] = [];
 
 /** Table: every account against every other (a list on phones). Cards: each account's friends. */
 const VIEWS = ["table", "cards"] as const;
+
+/**
+ * The most cells (rows × columns) the wide screens' table draws. It grows with the square of the
+ * accounts (300 accounts took over half a minute to draw), so past this wide screens get the
+ * phones' one-account-at-a-time list until a search picks fewer rows.
+ */
+export const LUCKY_TABLE_MAX_CELLS = 60 * 60;
 type View = (typeof VIEWS)[number];
 const VIEW_LABELS: Record<View, string> = { table: "Table", cards: "Cards" };
 /** A card's list is 15rem; plus the shell's padding (0.75rem) and border (2px). */
@@ -109,12 +117,23 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
   const infoOf = (a: { groupId: string | null }) =>
     a.groupId ? groupInfo.get(a.groupId) : undefined;
-  const lucky = new Set(
-    (me?.luckyPairs ?? []).map((p) => pairKey(p.accountIds[0]!, p.accountIds[1]!)),
+  const lucky = useMemo(
+    () => new Set((me?.luckyPairs ?? []).map((p) => pairKey(p.accountIds[0]!, p.accountIds[1]!))),
+    [me?.luckyPairs],
   );
   const isLucky = (a: string, b: string) => lucky.has(pairKey(a, b));
-  const countFor = (id: string) =>
-    (me?.accounts ?? []).filter((o) => o.id !== id && isLucky(id, o.id)).length;
+  // Each account's number of lucky friends among its accounts, counted once.
+  const luckyCounts = useMemo(() => {
+    const ids = new Set((me?.accounts ?? []).map((a) => a.id));
+    const counts = new Map<string, number>();
+    for (const [a, b] of (me?.luckyPairs ?? []).map((p) => p.accountIds)) {
+      if (!a || !b || a === b || !ids.has(a) || !ids.has(b)) continue;
+      counts.set(a, (counts.get(a) ?? 0) + 1);
+      counts.set(b, (counts.get(b) ?? 0) + 1);
+    }
+    return counts;
+  }, [me?.accounts, me?.luckyPairs]);
+  const countFor = (id: string) => luckyCounts.get(id) ?? 0;
   const bulk = useBulkFilter("lucky", me?.accounts ?? NONE);
   const pageScope = usePageScope({
     scopeId,
@@ -175,6 +194,11 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
     ? (me?.luckyPairs ?? []).filter((p) => p.accountIds.some((id) => scopedIds.has(id))).length
     : lucky.size;
   const selected = accounts.find((a) => a.id === selectedId) ?? accounts[0];
+  // Only the layout in use is drawn: the table on wide screens while it isn't too big, else one
+  // account at a time.
+  const wide = useMediaQuery("(min-width: 768px)");
+  const tableTooBig = accounts.length * columns.length > LUCKY_TABLE_MAX_CELLS;
+  const showTable = wide && !tableTooBig;
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
   function toggle(a: { id: string; name: string }, b: { id: string; name: string }) {
@@ -348,7 +372,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
             <div
               className={
                 "hidden items-center gap-2 text-sm font-medium " +
-                (view === "table" ? "md:flex" : "")
+                (view === "table" && showTable ? "md:flex" : "")
               }
             >
               <span id="lucky-headers-label">Headers</span>
@@ -406,90 +430,93 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
             </>
           ) : (
             <>
+              {wide && tableTooBig && accounts.length > 0 && (
+                <p className="text-muted text-sm">
+                  Too many accounts to show in a table at once, so they&apos;re shown one at a time.
+                  Search for fewer accounts to see the table.
+                </p>
+              )}
               {/* Wider screens: every account against every other. */}
-              <div
-                className={
-                  "border-border bg-surface hidden w-fit max-w-full overflow-x-auto rounded-xl border " +
-                  (accounts.length ? "md:block" : "")
-                }
-              >
-                <TableDragContext drag={drag}>
-                  <table className="border-collapse text-sm">
-                    <thead>
-                      <tr>
-                        <th className="bg-surface sticky left-0 z-[1]" />
-                        {columns.map((col) => (
-                          <th
-                            key={col.id}
-                            scope="col"
-                            className={`group relative ${headers.th}`}
-                            style={groupStripStyle(infoOf(col), "top")}
-                          >
-                            <span className={headers.label}>{col.name}</span>
-                            {/* The full name, shown straight away on hover (screen readers already
-                            get it from the label, which is only cut short visually). */}
-                            <span
-                              aria-hidden
-                              className="bg-surface border-border text-foreground pointer-events-none absolute bottom-1 left-1/2 z-10 hidden w-max -translate-x-1/2 rounded-md border px-2 py-1 text-xs font-semibold shadow-md group-hover:block"
-                            >
-                              {nameWithGroup(col.name, infoOf(col))}
-                            </span>
-                          </th>
-                        ))}
-                        <th scope="col" className={headers.luckyTh}>
-                          <span className={headers.luckyLabel}>Lucky</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <GroupedRows
-                      drag={drag}
-                      colSpan={columns.length + 2}
-                      renderRow={(row, sortable) => (
-                        <tr
-                          ref={sortable.setNode}
-                          style={sortable.style}
-                          className="border-border border-t"
-                        >
-                          <th
-                            scope="row"
-                            style={groupStripStyle(infoOf(row))}
-                            className={`${sortable.cellBg} sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap`}
-                          >
-                            <span className="flex items-center gap-2">
-                              {sortable.grip}
-                              <TeamEmblem team={row.team} />
-                              <span className="max-w-40 truncate">{row.name}</span>
-                              {notesButton({ account: row })}
-                            </span>
-                          </th>
+              {showTable && accounts.length > 0 && (
+                <div className="border-border bg-surface w-fit max-w-full overflow-x-auto rounded-xl border">
+                  <TableDragContext drag={drag}>
+                    <table className="border-collapse text-sm">
+                      <thead>
+                        <tr>
+                          <th className="bg-surface sticky left-0 z-[1]" />
                           {columns.map((col) => (
-                            <td key={col.id} className="px-1 py-1.5 text-center">
-                              {col.id === row.id ? (
-                                <span aria-hidden className="text-muted">
-                                  —
-                                </span>
-                              ) : (
-                                toggleButton({
-                                  a: row,
-                                  b: col,
-                                  className: `grid ${headers.cell} place-items-center rounded-lg border transition-colors`,
-                                })
-                              )}
-                            </td>
+                            <th
+                              key={col.id}
+                              scope="col"
+                              className={`group relative ${headers.th}`}
+                              style={groupStripStyle(infoOf(col), "top")}
+                            >
+                              <span className={headers.label}>{col.name}</span>
+                              {/* The full name, shown straight away on hover (screen readers already
+                            get it from the label, which is only cut short visually). */}
+                              <span
+                                aria-hidden
+                                className="bg-surface border-border text-foreground pointer-events-none absolute bottom-1 left-1/2 z-10 hidden w-max -translate-x-1/2 rounded-md border px-2 py-1 text-xs font-semibold shadow-md group-hover:block"
+                              >
+                                {nameWithGroup(col.name, infoOf(col))}
+                              </span>
+                            </th>
                           ))}
-                          <td className="px-3 text-left tabular-nums">{countFor(row.id)}</td>
+                          <th scope="col" className={headers.luckyTh}>
+                            <span className={headers.luckyLabel}>Lucky</span>
+                          </th>
                         </tr>
-                      )}
-                    />
-                  </table>
-                </TableDragContext>
-              </div>
+                      </thead>
+                      <GroupedRows
+                        drag={drag}
+                        colSpan={columns.length + 2}
+                        renderRow={(row, sortable) => (
+                          <tr
+                            ref={sortable.setNode}
+                            style={sortable.style}
+                            className="border-border border-t"
+                          >
+                            <th
+                              scope="row"
+                              style={groupStripStyle(infoOf(row))}
+                              className={`${sortable.cellBg} sticky left-0 z-[1] px-3 py-1.5 text-left font-medium whitespace-nowrap`}
+                            >
+                              <span className="flex items-center gap-2">
+                                {sortable.grip}
+                                <TeamEmblem team={row.team} />
+                                <span className="max-w-40 truncate">{row.name}</span>
+                                {notesButton({ account: row })}
+                              </span>
+                            </th>
+                            {columns.map((col) => (
+                              <td key={col.id} className="px-1 py-1.5 text-center">
+                                {col.id === row.id ? (
+                                  <span aria-hidden className="text-muted">
+                                    —
+                                  </span>
+                                ) : (
+                                  toggleButton({
+                                    a: row,
+                                    b: col,
+                                    className: `grid ${headers.cell} place-items-center rounded-lg border transition-colors`,
+                                  })
+                                )}
+                              </td>
+                            ))}
+                            <td className="px-3 text-left tabular-nums">{countFor(row.id)}</td>
+                          </tr>
+                        )}
+                      />
+                    </table>
+                  </TableDragContext>
+                </div>
+              )}
 
-              {/* Phones: one account's friends at a time. */}
-              {selected && (
-                <div className="flex flex-col gap-3 md:hidden">
+              {/* Phones, and too many accounts for the table: one account's friends at a time. */}
+              {!showTable && selected && (
+                <div className="flex max-w-xl flex-col gap-3">
                   <div className="flex items-end gap-2">
-                    <div className="flex flex-1 flex-col gap-1">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <label htmlFor="lucky-account" className="text-sm font-medium">
                         Account
                       </label>
@@ -497,7 +524,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
                         id="lucky-account"
                         value={selected.id}
                         onChange={(e) => setSelectedId(e.target.value)}
-                        className="border-border bg-surface rounded-lg border px-3 py-2.5 text-base"
+                        className="border-border bg-surface w-full min-w-0 rounded-lg border px-3 py-2.5 text-base"
                       >
                         {accounts.map((a) => (
                           <option key={a.id} value={a.id}>

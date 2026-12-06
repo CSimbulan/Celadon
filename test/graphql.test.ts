@@ -2,9 +2,18 @@ import { graphql, type ExecutionResult } from "graphql";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ACCOUNT_LIMIT } from "../src/lib/accounts";
+import { GROUP_LIMIT } from "../src/lib/groups";
+import { NOTE_LIMIT } from "../src/lib/notes";
+import { positionsAfter } from "../src/lib/position";
+import { OUTBOX_ENTRY_LIMIT } from "../src/lib/trade";
 import { connectDb } from "../src/server/db/connect";
+import { deleteUser } from "../src/server/delete-user";
 import {
   AccountGroupModel,
+  EmailTokenModel,
+  RateLimitModel,
+  SignInFailureModel,
   BattlePartyModel,
   GoAccountModel,
   GymModel,
@@ -134,6 +143,28 @@ describe("accounts", () => {
       "BAD_USER_INPUT",
     );
     expect(await GoAccountModel.countDocuments()).toBe(0);
+  });
+
+  it("squeeze extra spaces and refuse a name another account has, ignoring case", async () => {
+    const create = `mutation ($input: AccountInput!) { createAccount(input: $input) { id } }`;
+    const ash = await addAccount(ann, { name: "  Ash   Ketchum " });
+    expect(ash.name).toBe("Ash Ketchum");
+    const misty = await addAccount(ann, { name: "Misty" });
+    // Import and Create Bulk Accounts treat these as the same account, so they can't both exist.
+    for (const name of ["ash ketchum", "ASH  KETCHUM"]) {
+      const result = await exec(ann, create, { input: { name } });
+      expect(result.errors?.[0]?.message).toBe(
+        `You already have an account called "${name.replace(/ +/g, " ")}"`,
+      );
+    }
+    const rename = `mutation ($id: ID!, $input: AccountInput!) { updateAccount(id: $id, input: $input) { name } }`;
+    expect(await errorCode(ann, rename, { id: misty.id, input: { name: "Ash ketchum" } })).toBe(
+      "BAD_USER_INPUT",
+    );
+    // Its own name in another case is fine, and Bob can have the same name.
+    await run(ann, rename, { id: ash.id, input: { name: "ASH KETCHUM" } });
+    await addAccount(bob, { name: "Ash Ketchum" });
+    expect(await names(ann)).toEqual(["ASH KETCHUM", "Misty"]);
   });
 
   describe("created with a group and a note", () => {
@@ -600,13 +631,13 @@ describe("groups", () => {
     await addGroup(ann, { name: "Zeta" });
     const raid = await addGroup(ann, {
       name: " Raid Team ",
-      tags: [" raids ", "Raids", "", "alts"],
+      tags: [" raids ", "Raids", "", "alts", "big   raids", "Big Raids"],
       favorite: true,
       color: "TEAL",
     });
     expect(raid).toMatchObject({
       name: "Raid Team",
-      tags: ["raids", "alts"],
+      tags: ["raids", "alts", "big raids"],
       favorite: true,
       color: "TEAL",
     });
@@ -615,6 +646,8 @@ describe("groups", () => {
     expect(list.map((g: { name: string }) => g.name)).toEqual(["Raid Team", "Alpha", "Zeta"]);
 
     expect(await errorCode(ann, CREATE, { input: { name: "raid team" } })).toBe("BAD_USER_INPUT");
+    // Extra spaces inside don't make a different name.
+    expect(await errorCode(ann, CREATE, { input: { name: "Raid   Team" } })).toBe("BAD_USER_INPUT");
     expect(await errorCode(ann, CREATE, { input: { name: "" } })).toBe("BAD_USER_INPUT");
     expect(await errorCode(ann, CREATE, { input: { name: "x".repeat(31) } })).toBe(
       "BAD_USER_INPUT",
@@ -2215,5 +2248,119 @@ describe("account export and import", () => {
   it("needs sign-in", async () => {
     expect(await errorCode(null, `{ accountExport }`)).toBe("UNAUTHENTICATED");
     expect(await errorCode(null, PREVIEW, { data: "{}" })).toBe("UNAUTHENTICATED");
+  });
+});
+
+describe("limits per person", () => {
+  const owner = () => new mongoose.Types.ObjectId(ann);
+  /** Fills Ann up to `n` documents of a model without going through the API. */
+  const fill = (n: number, make: (i: number) => object) =>
+    Array.from({ length: n }, (_, i) => ({ ownerId: owner(), ...make(i) }));
+
+  it("stops adding accounts past ACCOUNT_LIMIT, one at a time, in bulk or by import", async () => {
+    const keys = positionsAfter(null, ACCOUNT_LIMIT - 1);
+    await GoAccountModel.insertMany(
+      fill(ACCOUNT_LIMIT - 1, (i) => ({ name: `A${i}`, positions: { GENERAL: keys[i] } })),
+    );
+    await addAccount(ann, { name: "Last" });
+    const result = await exec(
+      ann,
+      `mutation { createAccount(input: { name: "One Too Many" }) { accounts { id } } }`,
+    );
+    expect(result.errors?.[0]?.extensions?.code).toBe("BAD_USER_INPUT");
+    expect(result.errors?.[0]?.message).toBe(`You can have at most 1,000 accounts`);
+    const bulk = await exec(
+      ann,
+      `mutation { createBulkAccounts(prefix: "b", last: 1, digits: 1, startAt: 1) { created } }`,
+    );
+    expect(bulk.errors?.[0]?.extensions?.code).toBe("BAD_USER_INPUT");
+    const file = { format: "celadon-accounts", version: 1, accounts: [{ name: "Imported" }] };
+    const imported = await exec(
+      ann,
+      `mutation ($data: String!) { importAccounts(data: $data) { me { id } } }`,
+      { data: JSON.stringify(file) },
+    );
+    expect(imported.errors?.[0]?.message).toBe(`You can have at most 1,000 accounts`);
+    expect(await GoAccountModel.countDocuments({ ownerId: ann })).toBe(ACCOUNT_LIMIT);
+    // Bob has his own room.
+    await addAccount(bob, { name: "Brock" });
+  });
+
+  it("stops adding groups, notes and Outbox entries past their limits", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const accountId = new mongoose.Types.ObjectId(ash.id);
+    await AccountGroupModel.insertMany(
+      fill(GROUP_LIMIT, (i) => ({ name: `G${i}`, nameKey: `g${i}`, color: "PINK" })),
+    );
+    expect(
+      await errorCode(ann, `mutation { createGroup(input: { name: "More" }) { groups { id } } }`),
+    ).toBe("BAD_USER_INPUT");
+
+    await NoteModel.insertMany(fill(NOTE_LIMIT, () => ({ accountId, tab: "GENERAL", text: "x" })));
+    expect(
+      await errorCode(
+        ann,
+        `mutation ($id: ID!) { createNote(accountId: $id, tab: GENERAL, text: "y") { me { id } } }`,
+        { id: ash.id },
+      ),
+    ).toBe("BAD_USER_INPUT");
+
+    await TradeFodderModel.insertMany(
+      fill(OUTBOX_ENTRY_LIMIT, (i) => ({
+        accountId,
+        pokemon: { pokemonId: "EEVEE" },
+        key: `k${i}`,
+      })),
+    );
+    const ADD = `mutation ($a: ID!, $p: OwnedPokemonInput!) {
+      addTradeFodder(accountId: $a, pokemon: $p) { tradeFodder { quantity } } }`;
+    expect(await errorCode(ann, ADD, { a: ash.id, p: { pokemonId: "MEWTWO" } })).toBe(
+      "BAD_USER_INPUT",
+    );
+  });
+});
+
+describe("deleteUser", () => {
+  it("deletes the user and everything of theirs, leaving others alone", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    await run(
+      ann,
+      `mutation ($id: ID!) { createNote(accountId: $id, tab: GENERAL, text: "hi") { me { id } } }`,
+      { id: ash.id },
+    );
+    await run(ann, `mutation { createGroup(input: { name: "Team" }) { groups { id } } }`);
+    await tagId(ann, "Trade"); // the default tags
+    const owner = new mongoose.Types.ObjectId(ann);
+    await EmailTokenModel.create({
+      userId: owner,
+      kind: "verify",
+      tokenHash: "hash",
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    await SignInFailureModel.create({
+      email: "ann@example.com",
+      count: 2,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    await RateLimitModel.create({
+      key: `feedback:${ann}`,
+      count: 1,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    const brock = await addAccount(bob, { name: "Brock" });
+
+    expect(await deleteUser(ann)).toBe(true);
+    for (const model of Object.values(mongoose.models)) {
+      if (model.schema.path("ownerId")) {
+        expect(await model.countDocuments({ ownerId: owner }), model.modelName).toBe(0);
+      }
+    }
+    expect(await UserModel.exists({ _id: owner })).toBeNull();
+    expect(await EmailTokenModel.countDocuments({ userId: owner })).toBe(0);
+    expect(await SignInFailureModel.countDocuments({ email: "ann@example.com" })).toBe(0);
+    expect(await RateLimitModel.countDocuments({ key: `feedback:${ann}` })).toBe(0);
+    expect(await names(bob)).toEqual([brock.name]);
+    expect(await deleteUser(ann)).toBe(false);
+    expect(await deleteUser("not an id")).toBe(false);
   });
 });

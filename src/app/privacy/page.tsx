@@ -121,17 +121,18 @@ export default function PrivacyPage() {
 
       <LegalHeading>How long we keep it</LegalHeading>
       <p>
-        We keep your account and what you enter until you ask us to delete your account. The
-        security records above expire on their own. Deleting an account removes its information from
-        the live database; backups held by our database provider expire on their own schedule.
+        We keep your account and what you enter until you delete your account (Settings, Delete
+        Account) or ask us to. The security records above expire on their own. Deleting an account
+        removes its information from the live database straight away; backups held by our database
+        provider expire on their own schedule.
       </p>
 
       <LegalHeading>Your choices and rights</LegalHeading>
       <p>
-        You can change your name and password on the Settings page. You can ask to see the
-        information we hold about you, to correct it, or to delete your account, by writing to{" "}
-        {mail}. If you&apos;re not satisfied with our answer, you can complain to the Office of the
-        Privacy Commissioner of Canada.
+        You can change your name and password, and delete your account with everything in it, on the
+        Settings page. You can ask to see the information we hold about you, to correct it, or to
+        delete your account, by writing to {mail}. If you&apos;re not satisfied with our answer, you
+        can complain to the Office of the Privacy Commissioner of Canada.
       </p>
 
       <LegalHeading>Changes</LegalHeading>

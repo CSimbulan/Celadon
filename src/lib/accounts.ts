@@ -2,6 +2,7 @@
 // editing, the Add Account dialog) and the server (GraphQL resolvers check again).
 
 import { z } from "zod";
+import { cleanName, nameKey } from "./names";
 import { TEAMS } from "./teams";
 
 export const LEVEL = { min: 1, max: 80 } as const;
@@ -10,6 +11,8 @@ export const COUNT_MAX = 99_999;
 /** Pokémon GO trainer names are at most 15 characters. */
 export const NAME_MAX = 15;
 export const REFERRAL_MAX = 20;
+/** The most accounts one person can have (bulk ones included): stops one sign-up filling the database. */
+export const ACCOUNT_LIMIT = 1000;
 
 /** "1234 5678 9012" or "123456789012" → "123456789012"; spaces and dashes are ignored. */
 export const normalizeFriendCode = (value: string) => value.replace(/[\s-]/g, "");
@@ -30,7 +33,7 @@ const count = (label: string) =>
 export const accountPatchSchema = z.object({
   name: z
     .string()
-    .trim()
+    .overwrite(cleanName)
     .min(1, "Enter a name")
     .max(NAME_MAX, `Use at most ${NAME_MAX} characters`)
     .optional(),
@@ -153,9 +156,13 @@ export type BulkAccounts = z.infer<typeof bulkAccountsSchema>;
 /** The names Create Bulk Accounts makes, in order (input already checked by `bulkAccountsSchema`). */
 export function bulkNames({ prefix, last, digits, startAt }: BulkAccounts): string[] {
   const names: string[] = [];
-  for (let n = startAt; n <= last; n++) names.push(prefix.trim() + String(n).padStart(digits, "0"));
+  for (let n = startAt; n <= last; n++)
+    names.push(cleanName(prefix) + String(n).padStart(digits, "0"));
   return names;
 }
 
-/** Names compared the way Create Bulk Accounts skips existing ones: trimmed, ignoring case. */
-export const accountNameKey = (name: string) => name.trim().toLowerCase();
+/**
+ * Account names compared the way Import and Create Bulk Accounts skip ones you have, and no two
+ * accounts may share: ignoring case and extra spaces.
+ */
+export const accountNameKey = nameKey;

@@ -8,6 +8,8 @@ import {
   AccountError,
   TooManySignInAttempts,
   changePassword,
+  checkEmail,
+  checkSignUp,
   requestPasswordEmail,
   resendVerification,
   resetPassword,
@@ -16,6 +18,7 @@ import {
   updateName,
 } from "@/server/auth/accounts";
 import { HOME_PATH, safeReturnPath } from "@/lib/return-path";
+import { deleteUser } from "@/server/delete-user";
 import { configuredSiteUrl } from "@/server/env";
 import { clientIp, FORM_LIMITS, hitLimit, TOO_MANY_FROM_NETWORK } from "@/server/rate-limit";
 import { auth, signIn, signOut, TOO_MANY_ATTEMPTS } from "@/server/auth/config";
@@ -106,14 +109,18 @@ export async function signInWith(
 export async function signUpAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = field(formData, "email");
   const password = field(formData, "password");
+  const input = { name: field(formData, "name"), email, password };
+  // Only a sign-up that could go through counts toward the limit, not one with a typo.
+  try {
+    checkSignUp(input);
+  } catch (err) {
+    return failure(err, kept(formData, ["name", "email"]));
+  }
   if (await overFormLimit("signUp")) {
     return { error: TOO_MANY_FROM_NETWORK, values: kept(formData, ["name", "email"]) };
   }
   try {
-    const result = await signUp(
-      { name: field(formData, "name"), email, password },
-      await baseUrl(),
-    );
+    const result = await signUp(input, await baseUrl());
     if (result.status === "check-inbox") {
       const values = kept(formData, ["name", "email"]);
       return result.email === "failed"
@@ -141,6 +148,11 @@ export async function forgotPasswordAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
+  try {
+    checkEmail(field(formData, "email"));
+  } catch (err) {
+    return failure(err, kept(formData, ["email"]));
+  }
   if (await overFormLimit("passwordEmail")) {
     return { error: TOO_MANY_FROM_NETWORK, values: kept(formData, ["email"]) };
   }
@@ -220,6 +232,22 @@ export async function updateNameAction(_prev: FormState, formData: FormData): Pr
   }
   revalidatePath("/", "layout");
   return { message: "Saved.", values: kept(formData, ["name"]) };
+}
+
+/**
+ * Delete Account on the Settings page: the person types their email to confirm, then their
+ * Celadon account and everything in it is deleted and they're signed out.
+ */
+export async function deleteUserAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const session = await auth();
+  if (!session?.user?.id || !session.user.email) return { error: "Sign in first." };
+  const typed = field(formData, "confirm").trim().toLowerCase();
+  if (typed !== session.user.email.toLowerCase()) {
+    return { error: "Type your email exactly as shown to confirm." };
+  }
+  await deleteUser(session.user.id);
+  await signOut({ redirectTo: "/?deleted=1" });
+  return null;
 }
 
 export async function signOutAction() {

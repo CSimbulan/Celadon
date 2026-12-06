@@ -166,7 +166,7 @@ export function ImportAccountsDialog({ open, onClose }: { open: boolean; onClose
       actions={
         result ? (
           <button type="button" className={button.cancel} onClick={close}>
-            Close
+            Exit
           </button>
         ) : (
           <>

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { BATTLE_RATINGS, battlePartySchema, PARTY_TYPES, ratingOf } from "../../lib/battle";
 import {
   ACCOUNT_DEFAULTS,
+  ACCOUNT_LIMIT,
   accountNameKey,
   accountPatchSchema,
   bulkAccountsSchema,
@@ -18,6 +19,7 @@ import {
   compareNotes,
   dueAtSchema,
   hexColorSchema,
+  NOTE_LIMIT,
   NOTE_PRIORITIES,
   NOTE_TABS,
   NOTE_TAG_LIMIT,
@@ -38,7 +40,13 @@ import {
 import { pokemonImage } from "../../lib/game-images";
 import { moveName, searchPokemon, type PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES } from "../../lib/pokemon-types";
-import { GROUP_COLORS, groupPatchSchema, newGroupSchema, sortGroups } from "../../lib/groups";
+import {
+  GROUP_COLORS,
+  GROUP_LIMIT,
+  groupPatchSchema,
+  newGroupSchema,
+  sortGroups,
+} from "../../lib/groups";
 import {
   insertIndex,
   planInsert,
@@ -63,6 +71,7 @@ import { gymInputSchema, gymKey, GYMS_MAX } from "../../lib/gyms";
 import {
   isTradeFlag,
   joinTradeNotes,
+  OUTBOX_ENTRY_LIMIT,
   QUANTITY_MAX,
   quantitySchema,
   TRADE_NOTE_MAX,
@@ -185,6 +194,25 @@ async function me(ctx: Context): Promise<UserDoc> {
 const accountsOf = async (ownerId: Types.ObjectId) =>
   byPositionOn(await GoAccountModel.find({ ownerId }).lean<GoAccountDoc[]>(), "GENERAL");
 
+/**
+ * Refuses an account name the owner already has on another account, ignoring case and extra
+ * spaces: Import and Create Bulk Accounts treat those as the same account, so a backup with both
+ * would quietly lose one.
+ */
+async function checkAccountNameFree(
+  ownerId: Types.ObjectId,
+  name: string,
+  exceptId?: Types.ObjectId,
+) {
+  const key = accountNameKey(name);
+  const others = await GoAccountModel.find({ ownerId }, { name: 1 }).lean<
+    { _id: Types.ObjectId; name: string }[]
+  >();
+  if (others.some((a) => !exceptId?.equals(a._id) && accountNameKey(a.name) === key)) {
+    throw badInput(`You already have an account called "${name}"`);
+  }
+}
+
 /** Accounts sorted by their order on `tab` (plain code-unit comparison, like position keys). */
 function byPositionOn(accounts: GoAccountDoc[], tab: NoteTab): GoAccountDoc[] {
   const key = new Map(accounts.map((a) => [a, positionOn(a, tab)]));
@@ -238,15 +266,55 @@ async function runImport(ctx: Context, data: string, apply: boolean): Promise<Im
   await wishlistColumnsOf(ctx, user);
   const existing = await accountsOf(ownerId);
   const last = existing.at(-1);
-  return importAccounts({
-    ownerId,
-    file: read.file,
-    existing,
-    existingTags,
-    lastPosition: last ? positionOn(last, "GENERAL") : null,
-    apply,
-    removeAccounts: (ids) => deleteAccountsAndData(ctx, ids),
+  const run = (save: boolean) =>
+    importAccounts({
+      ownerId,
+      file: read.file,
+      existing,
+      existingTags,
+      lastPosition: last ? positionOn(last, "GENERAL") : null,
+      apply: save,
+      removeAccounts: (ids) => deleteAccountsAndData(ctx, ids),
+    });
+  // What it would add must fit the owner's limits, checked before anything is saved.
+  const preview = await run(false);
+  const added = new Set(preview.accounts.map(accountNameKey));
+  const accounts = read.file.accounts.filter((a) => added.has(accountNameKey(a.name)));
+  await checkRoom(ownerId, {
+    accounts: preview.accounts.length,
+    groups: preview.newGroups.length,
+    notes: accounts.reduce((n, a) => n + a.notes.length, 0),
+    outbox: accounts.reduce((n, a) => n + a.outbox.length, 0),
   });
+  return apply ? run(true) : preview;
+}
+
+/** What would be added; each is checked against the owner's limit (see `checkRoom`). */
+type Adding = { accounts?: number; groups?: number; notes?: number; outbox?: number };
+
+/**
+ * Refuses (BAD_USER_INPUT) adding things that would take the owner past their limit:
+ * ACCOUNT_LIMIT, GROUP_LIMIT, NOTE_LIMIT or OUTBOX_ENTRY_LIMIT. The limits keep one person from
+ * filling the database; they're far above what anyone tracks by hand.
+ */
+async function checkRoom(ownerId: Types.ObjectId, adding: Adding) {
+  const checks: [keyof Adding, () => Promise<number>, number, string][] = [
+    ["accounts", () => GoAccountModel.countDocuments({ ownerId }), ACCOUNT_LIMIT, "accounts"],
+    ["groups", () => AccountGroupModel.countDocuments({ ownerId }), GROUP_LIMIT, "groups"],
+    ["notes", () => NoteModel.countDocuments({ ownerId }), NOTE_LIMIT, "notes"],
+    [
+      "outbox",
+      () => TradeFodderModel.countDocuments({ ownerId }),
+      OUTBOX_ENTRY_LIMIT,
+      "Outbox entries",
+    ],
+  ];
+  for (const [key, count, limit, what] of checks) {
+    const n = adding[key] ?? 0;
+    if (n > 0 && (await count()) + n > limit) {
+      throw badInput(`You can have at most ${limit.toLocaleString("en")} ${what}`);
+    }
+  }
 }
 
 /** At most this many accounts from one deleteAccounts. */
@@ -289,6 +357,7 @@ async function groupChoice(
   ) {
     throw duplicateGroupName();
   }
+  if (groupName) await checkRoom(ownerId, { groups: 1 });
   return async () => {
     if (group) return group;
     if (!groupName) return null;
@@ -1278,6 +1347,8 @@ function buildSchema() {
           const noteText = note ? parse(noteTextSchema, note.text) : null;
           const noteTagIds = note?.tagIds ? await ownedTagIds(ctx, note.tagIds) : [];
           const noteDue = note?.dueAt ? parse(dueAtSchema, note.dueAt) : null;
+          await checkAccountNameFree(ownerId, fields.name);
+          await checkRoom(ownerId, { accounts: 1, notes: noteText ? 1 : 0 });
 
           const group = await groupFor();
           const last = (await accountsOf(ownerId)).at(-1);
@@ -1367,6 +1438,7 @@ function buildSchema() {
               taken.add(key);
             }
           }
+          await checkRoom(ownerId, { accounts: names.length });
           if (names.length) {
             const group = await groupFor();
             const last = accounts.at(-1);
@@ -1402,6 +1474,9 @@ function buildSchema() {
           const fields = parse(accountPatchSchema, given(input));
           if (fields.favorite === false && account.main) {
             throw badInput("The main account is always a favorite");
+          }
+          if (fields.name !== undefined) {
+            await checkAccountNameFree(account.ownerId, fields.name, account._id);
           }
           // A count that really changes remembers when (hovering its General cell shows it).
           const now = new Date();
@@ -1524,6 +1599,7 @@ function buildSchema() {
         resolve: async (_root, { input }, ctx) => {
           const ownerId = requireUserId(ctx);
           const fields = parse(newGroupSchema, groupFields(input));
+          await checkRoom(ownerId, { groups: 1 });
           await AccountGroupModel.create({
             ...fields,
             ownerId,
@@ -1842,6 +1918,9 @@ function buildSchema() {
           const note = parse(tradeNoteSchema, args.note ?? "");
           const bulk = args.bulk ?? false;
           const key = fodderKey(pokemon, bulk);
+          if (!(await TradeFodderModel.exists({ accountId: account._id, key }))) {
+            await checkRoom(account.ownerId, { outbox: 1 });
+          }
           // One update that creates or adds to the entry, capped at the maximum. A pipeline, so
           // it goes through the driver (Mongoose doesn't add timestamps to pipelines).
           const upsert = () =>
@@ -2202,6 +2281,11 @@ function buildSchema() {
           const text = parse(noteTextSchema, args.text);
           const tagIds = args.tagIds ? await ownedTagIds(ctx, args.tagIds) : [];
           const dueAt = args.dueAt ? parse(dueAtSchema, args.dueAt) : null;
+          const ownedPokemonId =
+            args.ownedPokemonId != null
+              ? parse(z.string().trim().min(1).max(100), args.ownedPokemonId)
+              : null;
+          await checkRoom(account.ownerId, { notes: 1 });
           await NoteModel.create({
             ownerId: account.ownerId,
             accountId: account._id,
@@ -2210,7 +2294,7 @@ function buildSchema() {
             priority: (args.priority ?? "NORMAL") as NotePriority,
             tagIds,
             dueAt,
-            ownedPokemonId: args.ownedPokemonId ?? null,
+            ownedPokemonId,
           });
           forget(ctx, account._id);
           return { account, me: await me(ctx) };

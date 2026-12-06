@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { button } from "@/client/components/ui";
+import { Alert, button } from "@/client/components/ui";
 import { HOME_PATH } from "@/lib/return-path";
 import { TEAM_INFO, TEAMS } from "@/lib/teams";
 import { signedInUserId } from "@/server/auth/session";
@@ -23,11 +23,19 @@ const FEATURES = [
   { title: "Gyms", text: "Which gyms each account holds, and for how long." },
 ];
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ deleted?: string }>;
+}) {
   if (await signedInUserId()) redirect(HOME_PATH);
+  const { deleted } = await searchParams;
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-4 py-12 sm:px-6 sm:py-20">
       <section className="flex flex-col gap-6">
+        {deleted === "1" && (
+          <Alert tone="success">Your Celadon account and everything in it were deleted.</Alert>
+        )}
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- a tiny static SVG */}
           <img src="/icon.svg" alt="" width={40} height={40} />

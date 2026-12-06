@@ -26,6 +26,19 @@ describe("parseGymLocation", () => {
     expect(parseGymLocation("43, -79")).toEqual(at(43, -79));
   });
 
+  it("reads N, S, E and W, and degrees with minutes and seconds", () => {
+    expect(parseGymLocation("43.6532° N, 79.3832° W")).toEqual(at(43.6532, -79.3832));
+    expect(parseGymLocation("33.8568S 151.2153E")).toEqual(at(-33.8568, 151.2153));
+    expect(parseGymLocation("79.3832 w, 43.6532 n")).toEqual(at(43.6532, -79.3832));
+    // As Google Maps shows them: 43°39'11.5"N 79°22'59.5"W.
+    expect(parseGymLocation(`43°39'11.5"N 79°22'59.5"W`)).toEqual(at(43.653194, -79.383194));
+    expect(parseGymLocation(`43°39'N, 79°23'W`)).toEqual(at(43.65, -79.383333));
+    // Two latitudes, or minutes past 59, aren't coordinates.
+    for (const bad of ["43 N, 79 S", `43°61'N 79°W`]) {
+      expect(parseGymLocation(bad).ok, bad).toBe(false);
+    }
+  });
+
   it("rounds to 6 decimals", () => {
     expect(parseGymLocation("43.123456789, -79.987654321")).toEqual(at(43.123457, -79.987654));
   });
@@ -39,6 +52,17 @@ describe("parseGymLocation", () => {
       ok: false,
       error: "Longitude goes from -180 to 180",
     });
+  });
+
+  it("answers quickly however much is pasted", () => {
+    const started = performance.now();
+    const spaces = " ".repeat(5000);
+    expect(parseGymLocation(`43.6${spaces}-79.3${spaces}x`).ok).toBe(false);
+    expect(parseGymLocation(`1${spaces}2${spaces}3`).ok).toBe(false);
+    expect(parseGymLocation("1".repeat(100_000)).ok).toBe(false);
+    expect(performance.now() - started).toBeLessThan(500);
+    // Extra spaces inside real coordinates are fine.
+    expect(parseGymLocation("43.6532 ,   -79.3832")).toEqual(at(43.6532, -79.3832));
   });
 
   it("refuses anything else", () => {

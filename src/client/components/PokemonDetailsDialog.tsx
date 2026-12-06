@@ -114,6 +114,11 @@ function PokemonEditor({
     pokemon && !pokemon.id ? { ...pokemon, id: crypto.randomUUID() } : pokemon,
   );
   const [problem, setProblem] = useState<string | null>(null);
+  // An edit clears the last save's complaint; the next Save checks again.
+  const change = (next: typeof draft) => {
+    setDraft(next);
+    setProblem(null);
+  };
   const [allTypes, setAllTypes] = useState(false);
   const searchType = allTypes ? undefined : pickerType(target.type);
   // A note written while adding a new Pokémon, created once the Pokémon is saved.
@@ -215,7 +220,7 @@ function PokemonEditor({
             }
             autoFocus
             onChange={(picked) =>
-              setDraft(
+              change(
                 picked
                   ? { ...ownedPokemon(picked.id), id: crypto.randomUUID(), pokemon: picked }
                   : null,
@@ -239,9 +244,9 @@ function PokemonEditor({
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <OwnedPokemonLabel pokemon={draft} />
-            <FlagToggles pokemon={draft} flags={DETAIL_FLAGS} onChange={setDraft} />
+            <FlagToggles pokemon={draft} flags={DETAIL_FLAGS} onChange={change} />
           </div>
-          <OwnedPokemonDetails pokemon={draft} onChange={setDraft} />
+          <OwnedPokemonDetails pokemon={draft} onChange={change} />
         </>
       )}
       {!pokemon && draft && (
