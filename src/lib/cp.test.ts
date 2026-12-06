@@ -14,6 +14,10 @@ describe("CP", () => {
     // Raid catches: level 20 (and 25 weather boosted).
     expect(combatPower(MEWTWO, hundo, 20)).toBe(2387);
     expect(combatPower(MEWTWO, hundo, 25)).toBe(2984);
+    // An owner's level 50 Kyogre at 4623 CP: 15/13/14 (Attack/Defense/HP), not 15/14/13.
+    const KYOGRE = { attack: 270, defense: 228, stamina: 205 };
+    expect(combatPower(KYOGRE, { attack: 15, defense: 13, stamina: 14 }, 50)).toBe(4623);
+    expect(combatPower(KYOGRE, { attack: 15, defense: 14, stamina: 13 }, 50)).toBe(4622);
   });
 
   it("works out half levels between whole ones", () => {

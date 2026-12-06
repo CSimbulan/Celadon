@@ -1,4 +1,5 @@
-// Writes src/lib/move-types.ts (each move's type) from the game data in the owner's pokemon-go-api
+// Writes src/lib/move-types.ts (each move's type, and the names of moves the game data lists by
+// number) from the game data in the owner's pokemon-go-api
 // repo, since the API itself doesn't serve moves. Re-run when the game adds moves:
 //   npm run data:move-types                          (reads ../pokemon-go-api/data/gamemaster.json)
 //   npm run data:move-types -- path/to/gamemaster.json
@@ -11,6 +12,7 @@ const source = resolve(process.argv[2] ?? "../pokemon-go-api/data/gamemaster.jso
 const target = resolve("src/lib/move-types.ts");
 
 type Template = {
+  templateId?: string;
   data?: {
     moveSettings?: { movementId?: unknown; pokemonType?: unknown };
     combatMove?: { uniqueId?: unknown; type?: unknown };
@@ -19,7 +21,17 @@ type Template = {
 
 const templates = JSON.parse(readFileSync(source, "utf8")) as Template[];
 const types = new Map<string, PokemonType>();
-for (const { data } of templates) {
+// Newer moves have a number for an id ("movementId": 497), and Pokémon list them by that number;
+// their name is only in the template id ("V0497_MOVE_PLASMA_FISTS").
+const numbers = new Map<number, string>();
+for (const { templateId, data } of templates) {
+  const named = /^V(\d{4})_MOVE_([A-Z0-9_]+)$/.exec(templateId ?? "");
+  const number = data?.moveSettings?.movementId;
+  if (named && typeof number === "number" && Number(named[1]) === number) {
+    numbers.set(number, named[2]!);
+    const parsed = parseGameType(data?.moveSettings?.pokemonType);
+    if (parsed && !types.has(named[2]!)) types.set(named[2]!, parsed);
+  }
   const pairs = [
     [data?.moveSettings?.movementId, data?.moveSettings?.pokemonType],
     [data?.combatMove?.uniqueId, data?.combatMove?.type],
@@ -48,6 +60,11 @@ writeFileSync(
     ...lines,
     "};",
     "",
+    '/** Moves the game data lists by number (497 → "PLASMA_FISTS"). */',
+    "export const MOVE_NUMBERS: Record<number, string> = {",
+    ...[...numbers].sort(([a], [b]) => a - b).map(([n, id]) => `  ${n}: ${JSON.stringify(id)},`),
+    "};",
+    "",
   ].join("\n"),
 );
-console.log(`Wrote ${types.size} moves to ${target}`);
+console.log(`Wrote ${types.size} moves (${numbers.size} by number) to ${target}`);

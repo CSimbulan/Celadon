@@ -8,10 +8,11 @@ import {
   type PokemonEntry,
   type PokemonStats,
 } from "../../lib/pokemon";
+import { MOVE_NUMBERS } from "../../lib/move-types";
 import { parseGameType, type PokemonType } from "../../lib/pokemon-types";
 
 /** One move swap when a Pokémon changes form ("Iron Head becomes Behemoth Blade"). */
-type MoveSwap = { existingMoves?: string[]; replacementMoves?: string[] };
+type MoveSwap = { existingMoves?: (string | number)[]; replacementMoves?: (string | number)[] };
 
 type ApiVariant = {
   templateId?: string;
@@ -23,11 +24,11 @@ type ApiVariant = {
       pokemonClass?: string;
       form?: string;
       stats?: { baseAttack?: number; baseDefense?: number; baseStamina?: number };
-      quickMoves?: string[];
-      cinematicMoves?: string[];
-      eliteQuickMove?: string[];
-      eliteCinematicMove?: string[];
-      shadow?: { shadowChargeMove?: string; purifiedChargeMove?: string };
+      quickMoves?: (string | number)[];
+      cinematicMoves?: (string | number)[];
+      eliteQuickMove?: (string | number)[];
+      eliteCinematicMove?: (string | number)[];
+      shadow?: { shadowChargeMove?: string | number; purifiedChargeMove?: string | number };
       formChange?: {
         availableForm?: string[];
         moveReassignment?: Partial<Record<"quickMoves" | "cinematicMoves", MoveSwap[]>>;
@@ -59,6 +60,21 @@ function typesOf(variant: ApiVariant): PokemonType[] {
 const strings = (list: unknown): string[] =>
   Array.isArray(list) ? list.filter((m): m is string => typeof m === "string") : [];
 
+/**
+ * A list of move ids. Newer moves are listed by number (Zeraora's Plasma Fists is 497), so those
+ * become their names; numbers the game data doesn't name are skipped.
+ */
+const moveIds = (list: unknown): string[] =>
+  Array.isArray(list)
+    ? list.flatMap((m) =>
+        typeof m === "string"
+          ? [m]
+          : typeof m === "number" && MOVE_NUMBERS[m]
+            ? [MOVE_NUMBERS[m]]
+            : [],
+      )
+    : [];
+
 type Details = Pick<PokemonEntry, "stats" | "fastMoves" | "chargedMoves" | "eliteMoves">;
 
 /** Base stats and moves; a form without its own takes `fallback`'s (the base Pokémon's). */
@@ -69,16 +85,16 @@ function detailsOf(variant: ApiVariant, fallback?: Details): Details {
     s?.baseAttack && s.baseDefense && s.baseStamina
       ? { attack: s.baseAttack, defense: s.baseDefense, stamina: s.baseStamina }
       : null;
-  const eliteFast = strings(settings?.eliteQuickMove);
-  const eliteCharged = strings(settings?.eliteCinematicMove);
+  const eliteFast = moveIds(settings?.eliteQuickMove);
+  const eliteCharged = moveIds(settings?.eliteCinematicMove);
   // Frustration and Return come only with shadow and purified Pokémon.
-  const special = strings([
+  const special = moveIds([
     settings?.shadow?.shadowChargeMove,
     settings?.shadow?.purifiedChargeMove,
   ]);
-  const fastMoves = [...new Set([...strings(settings?.quickMoves), ...eliteFast])];
+  const fastMoves = [...new Set([...moveIds(settings?.quickMoves), ...eliteFast])];
   const chargedMoves = [
-    ...new Set([...strings(settings?.cinematicMoves), ...eliteCharged, ...special]),
+    ...new Set([...moveIds(settings?.cinematicMoves), ...eliteCharged, ...special]),
   ];
   return {
     stats: stats ?? fallback?.stats ?? null,
@@ -114,9 +130,9 @@ function formChangeMoves(variants: { id: string; variant: ApiVariant }[]): Map<s
         ["cinematicMoves", "charged"],
       ] as const) {
         for (const swap of change.moveReassignment?.[key] ?? []) {
-          add(id, kind, strings(swap.existingMoves));
+          add(id, kind, moveIds(swap.existingMoves));
           for (const target of strings(change.availableForm)) {
-            add(target, kind, strings(swap.replacementMoves));
+            add(target, kind, moveIds(swap.replacementMoves));
           }
         }
       }

@@ -12,6 +12,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:memory:email"],
       "port": 3000
+    },
+    {
+      "name": "dev-memory-pokemon",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:memory:pokemon"],
+      "port": 3000
     }
   ]
 }

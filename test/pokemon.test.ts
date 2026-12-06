@@ -216,6 +216,24 @@ describe("parsePokemonList", () => {
     expect(charged.NECROZMA_DUSK_MANE).toEqual(["PSYCHIC", "SUNSTEEL_STRIKE"]);
   });
 
+  it("names moves the game data lists by number", () => {
+    const [zeraora] = parsePokemonList([
+      {
+        pokemonId: "ZERAORA",
+        dexNumber: 807,
+        data: {
+          pokemonSettings: {
+            type: "POKEMON_TYPE_ELECTRIC",
+            quickMoves: ["SPARK_FAST"],
+            // 497 is Plasma Fists; 99999 is a number the game data doesn't name.
+            cinematicMoves: ["WILD_CHARGE", 497, 99999],
+          },
+        },
+      },
+    ]);
+    expect(zeraora!.chargedMoves).toEqual(["WILD_CHARGE", "PLASMA_FISTS"]);
+  });
+
   it("refuses something that isn't a list", () => {
     expect(() => parsePokemonList({ error: "Missing or invalid API key" })).toThrow();
   });
