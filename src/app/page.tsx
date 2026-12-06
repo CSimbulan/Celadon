@@ -9,7 +9,6 @@ import { TeamEmblem } from "@/client/components/TeamChip";
 // The landing page for signed-out visitors; signed-in people go straight to the dashboard.
 
 const FEATURES = [
-  { title: "Home", text: "What needs doing: overdue, due soon and high priority notes, by tag." },
   {
     title: "Accounts",
     text: "Every account at a glance: team, level, raid passes, Max Particles, coins.",
@@ -20,7 +19,6 @@ const FEATURES = [
   { title: "Wishlist", text: "The Pokémon every account should have, and who still needs them." },
   { title: "Unown Tracker", text: "Which Unown letters each account still needs." },
   { title: "Medals", text: "Medal tiers and progress for every account." },
-  { title: "Gyms", text: "Which gyms each account holds, and for how long." },
 ];
 
 export default async function Home({
@@ -73,7 +71,7 @@ export default async function Home({
 
       <section aria-labelledby="features" className="flex flex-col gap-4">
         <h2 id="features" className="text-2xl font-semibold tracking-tight">
-          What You Can Track
+          Examples of What You Can Track
         </h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((feature) => (

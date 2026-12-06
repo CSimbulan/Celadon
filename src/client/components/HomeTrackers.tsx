@@ -30,7 +30,7 @@ import {
   WishlistQuery,
 } from "../operations";
 import { Empty, Section, SectionLink } from "./HomeParts";
-import { Loading } from "./Loading";
+import { InlineLoading } from "./Loading";
 import { Alert } from "./ui";
 
 /** How many rows a tracker section lists before "and N more". */
@@ -91,7 +91,7 @@ function TrackerSection({
           Couldn&apos;t load {tabLabel}: {error.message}
         </Alert>
       ) : loading ? (
-        <Loading label={`Loading ${tabLabel}`} />
+        <InlineLoading label={`Loading ${tabLabel}`} />
       ) : (
         children
       )}

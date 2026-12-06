@@ -24,6 +24,22 @@ export function Loading({ label }: { label: string }) {
   );
 }
 
+/**
+ * A small "Loading." that stays where it's put, for a part of a page that loads after the rest
+ * (Home's tracker sections): `Loading` fills the whole page area, so it would cover what's already
+ * shown.
+ */
+export function InlineLoading({ label }: { label: string }) {
+  return (
+    <p role="status" className="text-muted text-sm">
+      <span className="sr-only">{label}</span>
+      <span aria-hidden>
+        <LoadingDots />
+      </span>
+    </p>
+  );
+}
+
 /** "Loading." with its dots cycling from one to three, for places too small for the logo. */
 export function LoadingDots() {
   return (
