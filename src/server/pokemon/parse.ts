@@ -75,6 +75,14 @@ const moveIds = (list: unknown): string[] =>
       )
     : [];
 
+/**
+ * Elite moves the game data never ties to a Pokémon, added by form id. Keldeo becomes Resolute
+ * only when it knows Secret Sword (from an event or an Elite TM), so neither form lists it.
+ */
+const EXTRA_ELITE_CHARGED: Record<string, string[]> = {
+  KELDEO_RESOLUTE: ["SECRET_SWORD"],
+};
+
 type Details = Pick<PokemonEntry, "stats" | "fastMoves" | "chargedMoves" | "eliteMoves">;
 
 /** Base stats and moves; a form without its own takes `fallback`'s (the base Pokémon's). */
@@ -211,6 +219,12 @@ export function parsePokemonList(list: unknown): PokemonEntry[] {
       if (!moves) continue;
       entry.fastMoves = [...new Set([...entry.fastMoves, ...moves.fast])];
       entry.chargedMoves = [...new Set([...entry.chargedMoves, ...moves.charged])];
+    }
+    for (const entry of entries.slice(first)) {
+      const added = EXTRA_ELITE_CHARGED[entry.id];
+      if (!added) continue;
+      entry.chargedMoves = [...new Set([...entry.chargedMoves, ...added])];
+      entry.eliteMoves = [...new Set([...entry.eliteMoves, ...added])];
     }
   }
   return entries;

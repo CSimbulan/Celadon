@@ -221,5 +221,11 @@ export function searchPokemon(
   return scored.slice(0, limit).map((s) => s.entry);
 }
 
+/** Moves whose game id names a form the game doesn't show (Morpeko's two Aura Wheels). */
+const MOVE_NAMES: Record<string, string> = {
+  AURA_WHEEL_ELECTRIC: "Aura Wheel",
+  AURA_WHEEL_DARK: "Aura Wheel",
+};
+
 /** "FIRE_SPIN_FAST" → "Fire Spin", "WEATHER_BALL_FIRE" → "Weather Ball Fire". */
-export const moveName = (id: string) => titleCase(id.replace(/_FAST$/, ""));
+export const moveName = (id: string) => MOVE_NAMES[id] ?? titleCase(id.replace(/_FAST$/, ""));

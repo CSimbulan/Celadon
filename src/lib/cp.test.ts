@@ -52,5 +52,6 @@ describe("move names", () => {
   it("drop _FAST and read as words", () => {
     expect(moveName("FIRE_SPIN_FAST")).toBe("Fire Spin");
     expect(moveName("BLAST_BURN")).toBe("Blast Burn");
+    expect(moveName("AURA_WHEEL_DARK")).toBe("Aura Wheel");
   });
 });

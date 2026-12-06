@@ -50,7 +50,7 @@ async function fetchFromApi(): Promise<PokemonEntry[]> {
 
 /**
  * The saved list's id. Bump it when PokemonEntry gains fields or parsing changes, so copies saved
- * before aren't used: v2 added base stats and moves, v3 form-change moves (Behemoth Blade…), v5 moves listed by number (Plasma Fists…).
+ * before aren't used: v2 added base stats and moves, v3 form-change moves (Behemoth Blade…), v5 moves listed by number (Plasma Fists…) and Secret Sword.
  */
 export const CACHE_ID = "index-v5";
 

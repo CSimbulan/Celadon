@@ -234,6 +234,32 @@ describe("parsePokemonList", () => {
     expect(zeraora!.chargedMoves).toEqual(["WILD_CHARGE", "PLASMA_FISTS"]);
   });
 
+  it("gives Keldeo Resolute Secret Sword as an elite move", () => {
+    const keldeo = (form: string) => ({
+      form,
+      data: {
+        pokemonSettings: {
+          type: "POKEMON_TYPE_WATER",
+          form,
+          quickMoves: ["LOW_KICK_FAST"],
+          cinematicMoves: ["SACRED_SWORD"],
+        },
+      },
+    });
+    const entries = parsePokemonList([
+      {
+        pokemonId: "KELDEO",
+        dexNumber: 647,
+        ...keldeo("KELDEO"),
+        forms: [keldeo("KELDEO_ORDINARY"), keldeo("KELDEO_RESOLUTE")],
+      },
+    ]);
+    const byId = Object.fromEntries(entries.map((p) => [p.id, p]));
+    expect(byId.KELDEO_RESOLUTE!.chargedMoves).toEqual(["SACRED_SWORD", "SECRET_SWORD"]);
+    expect(byId.KELDEO_RESOLUTE!.eliteMoves).toEqual(["SECRET_SWORD"]);
+    expect(byId.KELDEO_ORDINARY!.chargedMoves).toEqual(["SACRED_SWORD"]);
+  });
+
   it("refuses something that isn't a list", () => {
     expect(() => parsePokemonList({ error: "Missing or invalid API key" })).toThrow();
   });
