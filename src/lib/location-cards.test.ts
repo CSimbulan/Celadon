@@ -28,6 +28,13 @@ describe("location card images", () => {
     );
   });
 
+  it("cuts off a black strip, and one under a larger image", () => {
+    expect(locationCardUrl("sb_GoFest2025", 240)).toContain("/c_crop,g_north,w_512,h_366/");
+    expect(locationCardUrl("sb_2024_decemberCdRecap", 240)).toContain(
+      "/c_crop,g_north,w_1024,h_823/",
+    );
+  });
+
   it("leaves a full scene as it is", () => {
     expect(locationCardUrl("lc_GoFest2024_madrid", 240)).toBe(
       "https://res.cloudinary.com/dqhd5slcy/image/upload/f_auto,q_auto,w_480/Pokemon-Go-Assets/location-cards/lc_GoFest2024_madrid.png",

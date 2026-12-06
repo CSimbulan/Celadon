@@ -617,7 +617,7 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   data doesn't say which Pokémon can have which background, so the details editor's Background
   search box (`BackgroundPicker`) offers all of them; picking one also turns on the Background tag. Stored as the
   owned Pokémon's `locationCard`, and shown on its battle card behind the picture (the top band
-  up to the name, filled edge to edge; 77 cards end in an empty strip, which `SCENE_HEIGHT` and
+  up to the name, filled edge to edge; 90 cards end in an empty transparent, white or black strip, which `SCENE_HEIGHT` and
   `locationCardUrl` crop off), with a soft white glow around the picture so it stands out from
   the scene.
 - Move types aren't served either: `src/lib/move-types.ts` is generated from the pokemon-go-api
