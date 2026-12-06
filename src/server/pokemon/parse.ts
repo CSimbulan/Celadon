@@ -28,6 +28,8 @@ type ApiVariant = {
       cinematicMoves?: (string | number)[];
       eliteQuickMove?: (string | number)[];
       eliteCinematicMove?: (string | number)[];
+      nonTmQuickMoves?: (string | number)[];
+      nonTmCinematicMoves?: (string | number)[];
       shadow?: { shadowChargeMove?: string | number; purifiedChargeMove?: string | number };
       formChange?: {
         availableForm?: string[];
@@ -93,8 +95,12 @@ function detailsOf(variant: ApiVariant, fallback?: Details): Details {
     s?.baseAttack && s.baseDefense && s.baseStamina
       ? { attack: s.baseAttack, defense: s.baseDefense, stamina: s.baseStamina }
       : null;
-  const eliteFast = moveIds(settings?.eliteQuickMove);
-  const eliteCharged = moveIds(settings?.eliteCinematicMove);
+  // Moves no TM teaches (Rayquaza's Dragon Ascent) count as elite: they come only from events.
+  const eliteFast = [...moveIds(settings?.eliteQuickMove), ...moveIds(settings?.nonTmQuickMoves)];
+  const eliteCharged = [
+    ...moveIds(settings?.eliteCinematicMove),
+    ...moveIds(settings?.nonTmCinematicMoves),
+  ];
   // Frustration and Return come only with shadow and purified Pokémon.
   const special = moveIds([
     settings?.shadow?.shadowChargeMove,

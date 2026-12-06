@@ -234,6 +234,26 @@ describe("parsePokemonList", () => {
     expect(zeraora!.chargedMoves).toEqual(["WILD_CHARGE", "PLASMA_FISTS"]);
   });
 
+  it("counts moves no TM teaches as elite (Rayquaza's Dragon Ascent)", () => {
+    const [rayquaza] = parsePokemonList([
+      {
+        pokemonId: "RAYQUAZA",
+        dexNumber: 384,
+        data: {
+          pokemonSettings: {
+            type: "POKEMON_TYPE_DRAGON",
+            quickMoves: ["AIR_SLASH_FAST"],
+            cinematicMoves: ["OUTRAGE"],
+            eliteCinematicMove: ["HURRICANE"],
+            nonTmCinematicMoves: ["DRAGON_ASCENT"],
+          },
+        },
+      },
+    ]);
+    expect(rayquaza!.chargedMoves).toEqual(["OUTRAGE", "HURRICANE", "DRAGON_ASCENT"]);
+    expect(rayquaza!.eliteMoves).toEqual(["HURRICANE", "DRAGON_ASCENT"]);
+  });
+
   it("gives Keldeo Resolute Secret Sword as an elite move", () => {
     const keldeo = (form: string) => ({
       form,
