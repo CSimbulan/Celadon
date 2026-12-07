@@ -9,6 +9,10 @@ describe("move types", () => {
     expect(MOVE_TYPES.BLAST_BURN).toBe("FIRE");
   });
 
+  it("knows the type of moves added by hand", () => {
+    expect(MOVE_TYPES.KOWTOW_CLEAVE).toBe("DARK");
+  });
+
   it("only uses real types", () => {
     for (const type of Object.values(MOVE_TYPES)) expect(POKEMON_TYPES).toContain(type);
   });

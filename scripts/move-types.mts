@@ -44,6 +44,10 @@ for (const { templateId, data } of templates) {
   }
 }
 if (types.size === 0) throw new Error(`No moves found in ${source}`);
+// Moves Celadon adds by hand (EXTRA_ELITE_CHARGED in src/server/pokemon/parse.ts) that the game
+// data doesn't define yet. The game data's own type wins once it has the move.
+const EXTRA_TYPES: Record<string, PokemonType> = { KOWTOW_CLEAVE: "DARK" };
+for (const [id, type] of Object.entries(EXTRA_TYPES)) if (!types.has(id)) types.set(id, type);
 
 const lines = [...types]
   .sort(([a], [b]) => a.localeCompare(b))

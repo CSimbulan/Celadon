@@ -312,6 +312,25 @@ describe("parsePokemonList", () => {
     expect(byId.PALKIA!.chargedMoves).toEqual(["AQUA_TAIL"]);
   });
 
+  it("gives Kingambit Kowtow Cleave as an elite move", () => {
+    const [kingambit] = parsePokemonList([
+      {
+        pokemonId: "KINGAMBIT",
+        dexNumber: 983,
+        data: {
+          pokemonSettings: {
+            type: "POKEMON_TYPE_DARK",
+            type2: "POKEMON_TYPE_STEEL",
+            quickMoves: ["SNARL_FAST"],
+            cinematicMoves: ["IRON_HEAD"],
+          },
+        },
+      },
+    ]);
+    expect(kingambit!.chargedMoves).toEqual(["IRON_HEAD", "KOWTOW_CLEAVE"]);
+    expect(kingambit!.eliteMoves).toEqual(["KOWTOW_CLEAVE"]);
+  });
+
   it("refuses something that isn't a list", () => {
     expect(() => parsePokemonList({ error: "Missing or invalid API key" })).toThrow();
   });
