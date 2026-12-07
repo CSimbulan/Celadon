@@ -566,7 +566,7 @@ function TeamSelect({
   return (
     // Block-level flex, so it centers in the row instead of sitting on a text line.
     <span className="flex items-center gap-1.5">
-      <TeamEmblem team={team} size={18} />
+      <TeamEmblem team={team} size={18} outline="white" />
       <select
         aria-label={`Team for ${name}`}
         value={team}

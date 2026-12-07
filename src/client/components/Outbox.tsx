@@ -473,7 +473,7 @@ export function Outbox({
                         }
                       >
                         <div className="flex min-w-0 items-center gap-2">
-                          <TeamEmblem team={account.team} />
+                          <TeamEmblem team={account.team} outline="white" />
                           <h2 className="min-w-0 truncate font-semibold">{account.name}</h2>
                           {highlight && <span className="sr-only">{highlight}</span>}
                         </div>

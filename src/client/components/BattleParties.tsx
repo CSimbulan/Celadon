@@ -356,7 +356,7 @@ export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
     );
   };
 
-  const teamEmblem = (account: Account) => <TeamEmblem team={account.team} />;
+  const teamEmblem = (account: Account) => <TeamEmblem team={account.team} outline="white" />;
 
   const open = (p: PartyTarget) => setEditing({ accountId: p.account.id, type: p.type });
 

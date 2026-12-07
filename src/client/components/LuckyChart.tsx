@@ -308,7 +308,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
             >
               {friends.map((friend) => (
                 <li key={friend.id} className="flex items-center gap-2 py-1 pr-0.5 pl-1.5">
-                  <TeamEmblem team={friend.team} />
+                  <TeamEmblem team={friend.team} outline="white" />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{friend.name}</span>
                   <button
                     type="button"
@@ -483,7 +483,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
                             >
                               <span className="flex items-center gap-2">
                                 {sortable.grip}
-                                <TeamEmblem team={row.team} />
+                                <TeamEmblem team={row.team} outline="white" />
                                 <span className="max-w-40 truncate">{row.name}</span>
                                 {notesButton({ account: row })}
                               </span>
@@ -540,7 +540,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
                       .filter((other) => other.id !== selected.id)
                       .map((other) => (
                         <li key={other.id} className="flex items-center gap-3 px-3 py-2">
-                          <TeamEmblem team={other.team} />
+                          <TeamEmblem team={other.team} outline="white" />
                           <span className="min-w-0 flex-1 truncate">{other.name}</span>
                           {toggleButton({
                             a: selected,

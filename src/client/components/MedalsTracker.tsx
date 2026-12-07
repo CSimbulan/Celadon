@@ -519,7 +519,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                         >
                           <span className="flex items-center gap-2">
                             {row.grip}
-                            <TeamEmblem team={account.team} />
+                            <TeamEmblem team={account.team} outline="white" />
                             <span className="max-w-24 truncate sm:max-w-40" title={account.name}>
                               {account.name}
                             </span>

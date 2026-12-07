@@ -86,7 +86,7 @@ function DragCopy<A extends TableAccount>({ drag }: { drag: GroupedDrag<A> }) {
         className="bg-surface border-border flex w-max items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium shadow-lg"
       >
         <GripVertical size={16} className="text-muted" />
-        <TeamEmblem team={card.team} />
+        <TeamEmblem team={card.team} outline="white" />
         {card.name}
       </div>
     );
@@ -115,7 +115,7 @@ function DragCopy<A extends TableAccount>({ drag }: { drag: GroupedDrag<A> }) {
       <ul className="flex flex-col px-2 pb-1 text-sm font-medium">
         {box.accounts.map((a) => (
           <li key={a.id} className="flex items-center gap-2 py-0.5">
-            <TeamEmblem team={a.team} />
+            <TeamEmblem team={a.team} outline="white" />
             {a.name}
           </li>
         ))}

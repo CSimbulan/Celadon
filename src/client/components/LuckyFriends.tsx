@@ -321,7 +321,7 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
               >
                 <div className="border-border flex shrink-0 flex-col justify-center gap-1 border-b px-3 py-2 sm:w-44 sm:border-r sm:border-b-0">
                   <div className="flex min-w-0 items-center gap-2">
-                    <TeamEmblem team={account.team} />
+                    <TeamEmblem team={account.team} outline="white" />
                     <h2 className="min-w-0 truncate font-semibold">{account.name}</h2>
                   </div>
                   <span className="text-muted text-sm tabular-nums">
@@ -369,7 +369,7 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
                       >
                         <div className="border-border flex shrink-0 flex-col justify-center gap-1 border-b px-3 py-2 sm:w-44 sm:border-r sm:border-b-0">
                           <div className="flex min-w-0 items-center gap-2">
-                            <TeamEmblem team={friend.team} />
+                            <TeamEmblem team={friend.team} outline="white" />
                             <h3 className="min-w-0 truncate font-semibold">
                               <Link href={`/lucky/${friend.id}`} className="hover:underline">
                                 {friend.name}

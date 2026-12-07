@@ -173,7 +173,7 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
     );
   };
 
-  const teamDot = (account: Account) => <TeamEmblem team={account.team} />;
+  const teamDot = (account: Account) => <TeamEmblem team={account.team} outline="white" />;
 
   return (
     <div className="flex flex-col gap-6">
