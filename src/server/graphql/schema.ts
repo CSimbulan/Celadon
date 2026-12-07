@@ -55,8 +55,8 @@ import {
   sortGroups,
 } from "../../lib/groups";
 import {
+  initialPositions,
   insertIndex,
-  planInsert,
   planInsertMany,
   positionsAfter,
   sortByPosition,
@@ -77,6 +77,7 @@ import { sortLetters, unownLetterSchema, UNOWN_VARIANTS } from "../../lib/unown"
 import { gymInputSchema, gymKey, GYMS_MAX } from "../../lib/gyms";
 import {
   compareOutboxPosition,
+  DATA_FILTERS,
   isTradeFlag,
   joinTradeNotes,
   OUTBOX_ENTRY_LIMIT,
@@ -88,11 +89,19 @@ import {
 import {
   COLUMN_LIMIT,
   columnCountSchema,
+  columnLabelSchema,
+  columnNoteSchema,
   DEFAULT_WISHLIST_SPECIES,
+  filterChipsSchema,
+  mergePageOrder,
   slotsOf,
   trimSlots,
   WISH_STATES,
+  WISHLIST_FILTER_KINDS,
   WISHLIST_FLAGS,
+  WISHLIST_PAGE_LIMIT,
+  WISHLIST_TAG_LIMIT,
+  wishlistPageNameSchema,
 } from "../../lib/wishlist";
 import {
   AccountGroupModel,
@@ -109,6 +118,8 @@ import {
   UserModel,
   WishlistColumnModel,
   WishlistMarkModel,
+  WishlistPageModel,
+  WishlistTagModel,
   type AccountGroupDoc,
   type BattlePartyDoc,
   type GoAccountDoc,
@@ -122,7 +133,10 @@ import {
   type UnownDoc,
   type UserDoc,
   type WishlistColumnDoc,
+  type WishlistFilterChipDoc,
   type WishlistMarkDoc,
+  type WishlistPageDoc,
+  type WishlistTagDoc,
 } from "../db/models";
 import { pokemonIndex, PokemonDataUnavailable } from "../pokemon";
 import type { Context } from "./context";
@@ -571,6 +585,126 @@ const columnsOf = async (ownerId: Types.ObjectId) =>
 
 const duplicateColumn = () => badInput("That Pokémon is already a column");
 
+/** The owner's column tags, oldest first. */
+const wishlistTagsOf = (ownerId: Types.ObjectId) =>
+  WishlistTagModel.find({ ownerId }).sort({ createdAt: 1, _id: 1 }).lean<WishlistTagDoc[]>();
+
+async function ownedWishlistTag(ctx: Context, id: string): Promise<WishlistTagDoc> {
+  const ownerId = requireUserId(ctx);
+  const tag = await WishlistTagModel.findOne({
+    _id: objectId(id, "Column tag"),
+    ownerId,
+  }).lean<WishlistTagDoc>();
+  if (!tag) throw notFound("Column tag");
+  return tag;
+}
+
+/** The ids as the owner's column tags, each once; NOT_FOUND if one isn't theirs. */
+async function ownedWishlistTagIds(
+  ownerId: Types.ObjectId,
+  ids: readonly (string | number)[],
+): Promise<Types.ObjectId[]> {
+  const unique = [...new Set(ids.map((id) => objectId(String(id), "Column tag").toString()))];
+  if (unique.length === 0) return [];
+  const found = await WishlistTagModel.countDocuments({ ownerId, _id: { $in: unique } });
+  if (found !== unique.length) throw notFound("Column tag");
+  return unique.map((id) => new Types.ObjectId(id));
+}
+
+const duplicateWishlistTag = (name: string) =>
+  badInput(`You already have a column tag called "${name}"`);
+
+/** The owner's Wishlist pages, by name. */
+const wishlistPagesOf = async (ownerId: Types.ObjectId) =>
+  (await WishlistPageModel.find({ ownerId }).lean<WishlistPageDoc[]>()).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+
+async function ownedWishlistPage(ctx: Context, id: string): Promise<WishlistPageDoc> {
+  const ownerId = requireUserId(ctx);
+  const page = await WishlistPageModel.findOne({
+    _id: objectId(id, "Wishlist page"),
+    ownerId,
+  }).lean<WishlistPageDoc>();
+  if (!page) throw notFound("Wishlist page");
+  return page;
+}
+
+const duplicatePageName = (name: string) =>
+  badInput(`You already have a Wishlist page called "${name}"`);
+
+/** Turns Mongo's duplicate-key error (a unique index) into `friendly`. */
+const rethrowDuplicateAs =
+  (friendly: () => Error) =>
+  (err: unknown): never => {
+    if ((err as { code?: number }).code === 11000) throw friendly();
+    throw err;
+  };
+
+/**
+ * A page's filter as stored: valid, each part once, column tags and columns the owner's (else
+ * NOT_FOUND), flags ones a column can have.
+ */
+async function wishlistFilter(
+  ownerId: Types.ObjectId,
+  input: readonly { kind: string; value: string }[],
+): Promise<WishlistFilterChipDoc[]> {
+  const chips = parse(filterChipsSchema, input);
+  const seen = new Set<string>();
+  const unique = chips.filter((c) => {
+    const key = `${c.kind}:${c.kind === "TEXT" ? c.value.toLowerCase() : c.value}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const flags: readonly string[] = [...WISHLIST_FLAGS, ...DATA_FILTERS];
+  if (unique.some((c) => c.kind === "FLAG" && !flags.includes(c.value)))
+    throw badInput("That isn't a tag a column can have");
+  await ownedWishlistTagIds(
+    ownerId,
+    unique.filter((c) => c.kind === "TAG").map((c) => c.value),
+  );
+  const columnIds = [
+    ...new Set(
+      unique
+        .filter((c) => c.kind === "COLUMN")
+        .map((c) => objectId(c.value, "Wishlist column").toString()),
+    ),
+  ];
+  if (
+    columnIds.length &&
+    (await WishlistColumnModel.countDocuments({ ownerId, _id: { $in: columnIds } })) !==
+      columnIds.length
+  )
+    throw notFound("Wishlist column");
+  return unique;
+}
+
+/** The optional column fields from add / update arguments: only those given ("" clears). */
+async function columnExtras(
+  ownerId: Types.ObjectId,
+  args: {
+    label?: string | null;
+    note?: string | null;
+    tagIds?: readonly (string | number)[] | null;
+  },
+) {
+  const $set: Partial<Pick<WishlistColumnDoc, "label" | "note" | "tagIds">> = {};
+  const $unset: Record<string, ""> = {};
+  for (const [field, schema] of [
+    ["label", columnLabelSchema],
+    ["note", columnNoteSchema],
+  ] as const) {
+    const value = args[field];
+    if (value == null) continue;
+    const clean = parse(schema, value);
+    if (clean) $set[field] = clean;
+    else $unset[field] = "";
+  }
+  if (args.tagIds != null) $set.tagIds = await ownedWishlistTagIds(ownerId, args.tagIds);
+  return { $set, $unset };
+}
+
 /**
  * The owner's Wishlist columns, in order. The first time, it adds the default ones (each
  * species' base form that the Pokémon data has); after that, deleting them all leaves none. If
@@ -705,6 +839,18 @@ function buildSchema() {
   });
   const WishlistColumnRef = builder.objectRef<WishlistColumnDoc>("WishlistColumn");
   const WishlistMarkRef = builder.objectRef<WishlistMarkDoc>("WishlistMark");
+  const WishlistTagRef = builder.objectRef<WishlistTagDoc>("WishlistTag");
+  const WishlistPageRef = builder.objectRef<WishlistPageDoc>("WishlistPage");
+  const WishlistFilterKindEnum = builder.enumType("WishlistFilterKind", {
+    description:
+      "What one part of a Wishlist page's filter names: a column tag (by id), a Pokémon tag " +
+      "or data flag (shiny, legendary), a column (by id) or text.",
+    values: WISHLIST_FILTER_KINDS,
+  });
+  const WishlistFilterChipRef = builder.objectRef<WishlistFilterChipDoc>("WishlistFilterChip");
+  const WishlistPagePayloadRef = builder.objectRef<{ page: WishlistPageDoc; me: UserDoc }>(
+    "WishlistPagePayload",
+  );
 
   const iso = (d: Date) => d.toISOString();
 
@@ -913,6 +1059,67 @@ function buildSchema() {
       id: t.id({ resolve: (c) => c._id.toString() }),
       pokemon: t.field({ type: OwnedPokemonRef, resolve: (c) => c.pokemon }),
       count: t.exposeInt("count"),
+      label: t.string({
+        nullable: true,
+        description: "A name of the owner's own, shown instead of the Pokémon's.",
+        resolve: (c) => c.label || null,
+      }),
+      note: t.string({
+        nullable: true,
+        description: "A short note, shown on hover.",
+        resolve: (c) => c.note || null,
+      }),
+      tagIds: t.idList({
+        description: "The owner's column tags on it (see `User.wishlistTags`).",
+        resolve: (c) => (c.tagIds ?? []).map(String),
+      }),
+    }),
+  });
+
+  WishlistTagRef.implement({
+    description: "One of the owner's Wishlist column tags.",
+    fields: (t) => ({
+      id: t.id({ resolve: (tag) => tag._id.toString() }),
+      name: t.exposeString("name"),
+      color: t.string({ description: "The chip's #rrggbb color.", resolve: (tag) => tag.color }),
+      textColor: t.string({
+        description: "White or black, whichever reads better on `color`.",
+        resolve: (tag) => tagTextColor(tag.color),
+      }),
+    }),
+  });
+
+  WishlistFilterChipRef.implement({
+    description: "One part of a Wishlist page's filter.",
+    fields: (t) => ({
+      kind: t.field({ type: WishlistFilterKindEnum, resolve: (c) => c.kind }),
+      value: t.exposeString("value", {
+        description: "The column tag's or column's id, the flag, or the text.",
+      }),
+    }),
+  });
+
+  WishlistPageRef.implement({
+    description:
+      "A Wishlist page: a saved filter of columns with its own name and column order. A " +
+      "column shows when any part of the filter matches it (no parts: every column).",
+    fields: (t) => ({
+      id: t.id({ resolve: (p) => p._id.toString() }),
+      name: t.exposeString("name"),
+      filter: t.field({ type: [WishlistFilterChipRef], resolve: (p) => p.filter ?? [] }),
+      order: t.idList({
+        description:
+          "Its column order (column ids); columns it doesn't list go after, in the main order.",
+        resolve: (p) => (p.order ?? []).map(String),
+      }),
+    }),
+  });
+
+  WishlistPagePayloadRef.implement({
+    description: "After a Wishlist page is made: the page, and the owner with every page.",
+    fields: (t) => ({
+      page: t.field({ type: WishlistPageRef, resolve: (p) => p.page }),
+      me: t.field({ type: UserRef, resolve: (p) => p.me }),
     }),
   });
 
@@ -997,6 +1204,16 @@ function buildSchema() {
           "Their Wishlist columns, in order. The first read adds the default ones (Zacian, " +
           "Zamazenta, Necrozma, Kyurem, Rayquaza, Kyogre, Groudon).",
         resolve: (u, _args, ctx) => wishlistColumnsOf(ctx, u),
+      }),
+      wishlistTags: t.field({
+        type: [WishlistTagRef],
+        description: "Their Wishlist column tags, oldest first.",
+        resolve: (u) => wishlistTagsOf(u._id),
+      }),
+      wishlistPages: t.field({
+        type: [WishlistPageRef],
+        description: "Their Wishlist pages, by name.",
+        resolve: (u) => wishlistPagesOf(u._id),
       }),
       groups: t.field({
         type: [GroupRef],
@@ -1302,6 +1519,13 @@ function buildSchema() {
       longitude: t.float({ required: true }),
       name: t.string(),
       addedAt: t.string({ required: true, description: "When the Pokémon went in (ISO time)." }),
+    }),
+  });
+
+  const WishlistFilterChipInput = builder.inputType("WishlistFilterChipInput", {
+    fields: (t) => ({
+      kind: t.field({ type: WishlistFilterKindEnum, required: true }),
+      value: t.string({ required: true }),
     }),
   });
 
@@ -2255,28 +2479,35 @@ function buildSchema() {
       addWishlistColumn: t.field({
         type: UserRef,
         description:
-          "Add a Pokémon (with tags) to the end of the Wishlist, with `count` boxes per account. " +
-          "Returns the owner.",
+          "Add a Pokémon (with tags) to the end of the Wishlist, with `count` boxes per account " +
+          "and, if given, its own name, a note and column tags. Returns the owner.",
         args: {
           pokemon: t.arg({ type: OwnedPokemonInput, required: true }),
           count: t.arg.int({ defaultValue: 1 }),
+          label: t.arg.string(),
+          note: t.arg.string(),
+          tagIds: t.arg.idList(),
         },
         resolve: async (_root, args, ctx) => {
           const ownerId = requireUserId(ctx);
           const user = await me(ctx);
           const pokemon = wishPokemon(args.pokemon);
           const count = parse(columnCountSchema, args.count ?? 1);
+          const extras = await columnExtras(ownerId, args);
           const columns = await wishlistColumnsOf(ctx, user);
           if (columns.length >= COLUMN_LIMIT)
             throw badInput(`The Wishlist can have at most ${COLUMN_LIMIT} columns`);
           const key = ownedKey(pokemon);
           if (columns.some((c) => c.key === key)) throw duplicateColumn();
           const [position] = positionsAfter(columns.at(-1)?.position ?? null, 1);
-          await WishlistColumnModel.create({ ownerId, pokemon, key, count, position }).catch(
-            (err: { code?: number }) => {
-              throw err.code === 11000 ? duplicateColumn() : err;
-            },
-          );
+          await WishlistColumnModel.create({
+            ownerId,
+            pokemon,
+            key,
+            count,
+            position,
+            ...extras.$set,
+          }).catch(rethrowDuplicateAs(duplicateColumn));
           return user;
         },
       }),
@@ -2284,14 +2515,37 @@ function buildSchema() {
       updateWishlistColumn: t.field({
         type: UserRef,
         description:
-          "Change how many boxes a Wishlist column has. Fewer drops each account's boxes past " +
-          "the new count. Returns the owner.",
-        args: { id: t.arg.id({ required: true }), count: t.arg.int({ required: true }) },
-        resolve: async (_root, { id, count }, ctx) => {
-          const column = await ownedColumn(ctx, id);
-          const n = parse(columnCountSchema, count);
-          await WishlistColumnModel.updateOne({ _id: column._id }, { $set: { count: n } });
-          if (n < column.count) {
+          "Change a Wishlist column (leave out what stays; an empty `label` or `note` clears " +
+          "it). Fewer boxes drop each account's boxes past the new count; a new Pokémon keeps " +
+          "every account's boxes. Returns the owner.",
+        args: {
+          id: t.arg.id({ required: true }),
+          count: t.arg.int(),
+          pokemon: t.arg({ type: OwnedPokemonInput }),
+          label: t.arg.string(),
+          note: t.arg.string(),
+          tagIds: t.arg.idList(),
+        },
+        resolve: async (_root, args, ctx) => {
+          const column = await ownedColumn(ctx, args.id);
+          const { $set, $unset } = await columnExtras(column.ownerId, args);
+          const update: Partial<WishlistColumnDoc> = { ...$set };
+          if (args.count != null) update.count = parse(columnCountSchema, args.count);
+          if (args.pokemon) {
+            update.pokemon = wishPokemon(args.pokemon);
+            update.key = ownedKey(update.pokemon);
+            if (
+              update.key !== column.key &&
+              (await WishlistColumnModel.exists({ ownerId: column.ownerId, key: update.key }))
+            )
+              throw duplicateColumn();
+          }
+          await WishlistColumnModel.updateOne(
+            { _id: column._id },
+            { $set: update, ...(Object.keys($unset).length ? { $unset } : {}) },
+          ).catch(rethrowDuplicateAs(duplicateColumn));
+          const n = update.count;
+          if (n != null && n < column.count) {
             const marks = await WishlistMarkModel.find({ columnId: column._id }).lean<
               WishlistMarkDoc[]
             >();
@@ -2300,49 +2554,200 @@ function buildSchema() {
               if (slots.length === 0) await WishlistMarkModel.deleteOne({ _id: mark._id });
               else await WishlistMarkModel.updateOne({ _id: mark._id }, { $set: { slots } });
             }
+            ctx.loaders.wishlistByAccount.clearAll();
           }
           return me(ctx);
         },
       }),
 
-      moveWishlistColumn: t.field({
+      reorderWishlistColumns: t.field({
         type: UserRef,
         description:
-          "Put a Wishlist column between two others: `beforeId` is the column directly left of " +
-          "it, `afterId` the one directly right (neither: the end). Returns the owner.",
-        args: { id: t.arg.id({ required: true }), beforeId: t.arg.id(), afterId: t.arg.id() },
-        resolve: async (_root, { id, beforeId, afterId }, ctx) => {
-          const column = await ownedColumn(ctx, id);
-          const siblings = (await columnsOf(column.ownerId))
-            .filter((c) => !c._id.equals(column._id))
-            .map((c) => ({ id: c._id.toString(), position: c.position }));
-          const index = insertIndex(siblings, beforeId, afterId);
-          if (index === -1) throw badInput("Can't move next to a column that isn't there");
-          const plan = planInsert(siblings, index);
-          await WishlistColumnModel.bulkWrite([
-            ...plan.rebalance.map((r) => ({
-              updateOne: { filter: { _id: r.id }, update: { $set: { position: r.position } } },
-            })),
-            {
-              updateOne: {
-                filter: { _id: column._id },
-                update: { $set: { position: plan.position } },
-              },
-            },
-          ]);
+          "Put Wishlist columns in the order of `ids`. Without `pageId` it's the main order: " +
+          "columns left out go after the listed ones, in their old order. With `pageId` it's " +
+          "that page's own order: the listed columns first, then the ones it had placed before. " +
+          "Returns the owner.",
+        args: { ids: t.arg.idList({ required: true }), pageId: t.arg.id() },
+        resolve: async (_root, args, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const ids = args.ids.map((id) => objectId(String(id), "Wishlist column").toString());
+          if (new Set(ids).size !== ids.length) throw badInput("Each column can be listed once");
+          const columns = await columnsOf(ownerId);
+          const existing = new Set(columns.map((c) => c._id.toString()));
+          if (ids.some((id) => !existing.has(id))) throw notFound("Wishlist column");
+          if (args.pageId != null) {
+            const page = await ownedWishlistPage(ctx, String(args.pageId));
+            const order = mergePageOrder(ids, (page.order ?? []).map(String), existing);
+            await WishlistPageModel.updateOne(
+              { _id: page._id },
+              { $set: { order: order.map((id) => new Types.ObjectId(id)) } },
+            );
+            return me(ctx);
+          }
+          const listed = new Set(ids);
+          const byId = new Map(columns.map((c) => [c._id.toString(), c]));
+          const ordered = [
+            ...ids.map((id) => byId.get(id)!),
+            ...columns.filter((c) => !listed.has(c._id.toString())),
+          ];
+          const positions = initialPositions(ordered.length);
+          const moves = ordered
+            .map((c, i) => ({ c, position: positions[i]! }))
+            .filter(({ c, position }) => c.position !== position)
+            .map(({ c, position }) => ({
+              updateOne: { filter: { _id: c._id }, update: { $set: { position } } },
+            }));
+          if (moves.length) await WishlistColumnModel.bulkWrite(moves);
           return me(ctx);
         },
       }),
 
       deleteWishlistColumn: t.field({
         type: UserRef,
-        description: "Remove a Wishlist column and every account's boxes in it. Returns the owner.",
+        description:
+          "Remove a Wishlist column and every account's boxes in it (and take it out of every " +
+          "page). Returns the owner.",
         args: { id: t.arg.id({ required: true }) },
         resolve: async (_root, { id }, ctx) => {
           const column = await ownedColumn(ctx, id);
           await WishlistMarkModel.deleteMany({ columnId: column._id });
           await WishlistColumnModel.deleteOne({ _id: column._id });
+          await WishlistPageModel.updateMany(
+            { ownerId: column.ownerId },
+            {
+              $pull: {
+                order: column._id,
+                filter: { kind: "COLUMN", value: column._id.toString() },
+              },
+            },
+          );
           ctx.loaders.wishlistByAccount.clearAll();
+          return me(ctx);
+        },
+      }),
+
+      createWishlistTag: t.field({
+        type: UserRef,
+        description: "Add a Wishlist column tag. Returns the owner, with `wishlistTags`.",
+        args: {
+          name: t.arg.string({ required: true }),
+          color: t.arg.string({ required: true, description: "#rrggbb" }),
+        },
+        resolve: async (_root, args, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const name = parse(noteTagNameSchema, args.name);
+          const color = parse(hexColorSchema, args.color);
+          const tags = await wishlistTagsOf(ownerId);
+          if (tags.length >= WISHLIST_TAG_LIMIT)
+            throw badInput(`You can have at most ${WISHLIST_TAG_LIMIT} column tags`);
+          const nameKey = name.toLowerCase();
+          if (tags.some((t) => t.nameKey === nameKey)) throw duplicateWishlistTag(name);
+          await WishlistTagModel.create({ ownerId, name, nameKey, color }).catch(
+            rethrowDuplicateAs(() => duplicateWishlistTag(name)),
+          );
+          return me(ctx);
+        },
+      }),
+
+      updateWishlistTag: t.field({
+        type: WishlistTagRef,
+        description: "Rename or recolor a Wishlist column tag (leave out what stays).",
+        args: {
+          id: t.arg.id({ required: true }),
+          name: t.arg.string(),
+          color: t.arg.string({ description: "#rrggbb" }),
+        },
+        resolve: async (_root, args, ctx) => {
+          const tag = await ownedWishlistTag(ctx, args.id);
+          const $set: Partial<WishlistTagDoc> = {};
+          if (args.name != null) {
+            $set.name = parse(noteTagNameSchema, args.name);
+            $set.nameKey = $set.name.toLowerCase();
+          }
+          if (args.color != null) $set.color = parse(hexColorSchema, args.color);
+          await WishlistTagModel.updateOne({ _id: tag._id }, { $set }).catch(
+            rethrowDuplicateAs(() => duplicateWishlistTag($set.name ?? tag.name)),
+          );
+          return { ...tag, ...$set };
+        },
+      }),
+
+      deleteWishlistTag: t.field({
+        type: UserRef,
+        description:
+          "Delete a Wishlist column tag: it comes off every column and out of every page's " +
+          "filter. Returns the owner.",
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) => {
+          const tag = await ownedWishlistTag(ctx, id);
+          await WishlistTagModel.deleteOne({ _id: tag._id });
+          await WishlistColumnModel.updateMany(
+            { ownerId: tag.ownerId, tagIds: tag._id },
+            { $pull: { tagIds: tag._id } },
+          );
+          await WishlistPageModel.updateMany(
+            { ownerId: tag.ownerId },
+            { $pull: { filter: { kind: "TAG", value: tag._id.toString() } } },
+          );
+          return me(ctx);
+        },
+      }),
+
+      createWishlistPage: t.field({
+        type: WishlistPagePayloadRef,
+        description: "Add a Wishlist page: a name and a filter of columns.",
+        args: {
+          name: t.arg.string({ required: true }),
+          filter: t.arg({ type: [WishlistFilterChipInput], required: true }),
+        },
+        resolve: async (_root, args, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const name = parse(wishlistPageNameSchema, args.name);
+          const filter = await wishlistFilter(ownerId, args.filter);
+          if ((await WishlistPageModel.countDocuments({ ownerId })) >= WISHLIST_PAGE_LIMIT)
+            throw badInput(`You can have at most ${WISHLIST_PAGE_LIMIT} Wishlist pages`);
+          const created = await WishlistPageModel.create({
+            ownerId,
+            name,
+            nameKey: name.toLowerCase(),
+            filter,
+            order: [],
+          }).catch(rethrowDuplicateAs(() => duplicatePageName(name)));
+          const page = await ownedWishlistPage(ctx, created._id.toString());
+          return { page, me: await me(ctx) };
+        },
+      }),
+
+      updateWishlistPage: t.field({
+        type: WishlistPageRef,
+        description: "Rename a Wishlist page or change its filter (leave out what stays).",
+        args: {
+          id: t.arg.id({ required: true }),
+          name: t.arg.string(),
+          filter: t.arg({ type: [WishlistFilterChipInput] }),
+        },
+        resolve: async (_root, args, ctx) => {
+          const page = await ownedWishlistPage(ctx, args.id);
+          const $set: Partial<WishlistPageDoc> = {};
+          if (args.name != null) {
+            $set.name = parse(wishlistPageNameSchema, args.name);
+            $set.nameKey = $set.name.toLowerCase();
+          }
+          if (args.filter != null) $set.filter = await wishlistFilter(page.ownerId, args.filter);
+          await WishlistPageModel.updateOne({ _id: page._id }, { $set }).catch(
+            rethrowDuplicateAs(() => duplicatePageName($set.name ?? page.name)),
+          );
+          return { ...page, ...$set };
+        },
+      }),
+
+      deleteWishlistPage: t.field({
+        type: UserRef,
+        description: "Delete a Wishlist page (its columns stay). Returns the owner.",
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) => {
+          const page = await ownedWishlistPage(ctx, id);
+          await WishlistPageModel.deleteOne({ _id: page._id });
           return me(ctx);
         },
       }),

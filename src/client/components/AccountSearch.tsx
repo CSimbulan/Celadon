@@ -43,6 +43,8 @@ function tagChips(flags: readonly OwnedPokemonFlag[]): SearchChip[] {
   ];
 }
 
+const NO_ITEMS: SearchChip[] = [];
+
 const isDataFilter = (tag: string): tag is DataFilter =>
   (DATA_FILTERS as readonly string[]).includes(tag);
 
@@ -169,16 +171,24 @@ function useSearchBase<A extends SearchAccount>({
  */
 export function useAccountSearch<A extends SearchAccount>({
   flags,
+  items = NO_ITEMS,
   ...options
 }: BaseOptions<A> & {
   /** The Pokémon tags the page uses. */
   flags: readonly OwnedPokemonFlag[];
+  /** The page's own chips after the tags (the Wishlist's column tags), matched by `hasItem`. */
+  items?: readonly SearchChip[];
 }) {
-  const base = useSearchBase({ ...options, extraOptions: tagChips(flags) });
+  const base = useSearchBase({ ...options, extraOptions: [...tagChips(flags), ...items] });
   const { chips, query } = base;
 
   /** What the text of a chip can find for one of an account's Pokémon. */
-  const target = (a: A, p: OwnedPokemonView, extraText: string[] = []): ChipTarget => ({
+  const target = (
+    a: A,
+    p: OwnedPokemonView,
+    extraText: string[] = [],
+    hasItem?: (id: string) => boolean,
+  ): ChipTarget => ({
     ...base.accountTarget(a),
     text: [
       ownedName(p),
@@ -187,7 +197,7 @@ export function useAccountSearch<A extends SearchAccount>({
       ...extraText,
     ],
     dex: p.pokemon?.dex,
-    hasTag: (tag) => hasTag(p, tag),
+    hasTag: (tag) => !!hasItem?.(tag) || hasTag(p, tag),
   });
 
   return {
@@ -201,9 +211,16 @@ export function useAccountSearch<A extends SearchAccount>({
       matchesChips(target(a, p, extraText), chips, query),
     /** The account passes the account, group and team chips. */
     matchesAccount: (a: A) => matchesAccount(base.accountTarget(a), chips),
-    /** The Pokémon passes the tag and text chips (text can also find the account's names). */
-    matchesPokemon: (a: A, p: OwnedPokemonView, extraText?: string[]) =>
-      matchesPokemon(target(a, p, extraText), chips, query),
+    /**
+     * The Pokémon passes the tag, item and text chips (text can also find the account's names).
+     * `hasItem` says whether it has one of the page's own `items`.
+     */
+    matchesPokemon: (
+      a: A,
+      p: OwnedPokemonView,
+      extraText?: string[],
+      hasItem?: (id: string) => boolean,
+    ) => matchesPokemon(target(a, p, extraText, hasItem), chips, query),
   };
 }
 

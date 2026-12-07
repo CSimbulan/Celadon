@@ -6,7 +6,7 @@ import { NOTE_PRIORITIES, NOTE_TABS, type NotePriority, type NoteTab } from "../
 import { GROUP_COLORS, type GroupColor } from "../../lib/groups";
 import { TEAMS, type Team } from "../../lib/teams";
 import { UNOWN_VARIANTS, type UnownVariant } from "../../lib/unown";
-import { WISH_STATES, type WishState } from "../../lib/wishlist";
+import { WISH_STATES, WISHLIST_FILTER_KINDS, type WishState } from "../../lib/wishlist";
 import { MEDAL_TIERS, type MedalTargets, type MedalTier } from "../../lib/medals";
 import { HOME_SECTIONS, type HomeSection } from "../../lib/home";
 
@@ -249,6 +249,40 @@ export interface WishlistColumnDoc extends Timestamps {
   key: string;
   count: number;
   position: string;
+  /** The owner's column tags on it (WishlistTagDoc ids). Missing on columns saved before tags. */
+  tagIds?: Types.ObjectId[];
+  /** A name of the owner's own, shown instead of the Pokémon's. */
+  label?: string;
+  /** A short note, shown on hover. */
+  note?: string;
+}
+
+/** One of the owner's Wishlist column tags (Legendary…): a name and a chip color. */
+export interface WishlistTagDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  name: string;
+  nameKey: string;
+  color: string;
+}
+
+/** One part of a Wishlist page's filter (src/lib/wishlist.ts, WISHLIST_FILTER_KINDS). */
+export interface WishlistFilterChipDoc {
+  kind: "TAG" | "FLAG" | "COLUMN" | "TEXT";
+  value: string;
+}
+
+/**
+ * A Wishlist page: a saved filter of columns with its own name and column order (`order`: column
+ * ids; columns it doesn't list go after, in the main order).
+ */
+export interface WishlistPageDoc extends Timestamps {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  name: string;
+  nameKey: string;
+  filter: WishlistFilterChipDoc[];
+  order: Types.ObjectId[];
 }
 
 /**
@@ -516,10 +550,47 @@ const wishlistColumnSchema = new Schema<WishlistColumnDoc>(
     key: { type: String, required: true },
     count: { type: Number, required: true, default: 1 },
     position: { type: String, required: true },
+    tagIds: { type: [ObjectId], ref: "WishlistTag", default: [] },
+    label: { type: String },
+    note: { type: String },
   },
   { timestamps: true },
 );
 wishlistColumnSchema.index({ ownerId: 1, key: 1 }, { unique: true });
+
+const wishlistTagSchema = new Schema<WishlistTagDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    name: { type: String, required: true, trim: true },
+    nameKey: { type: String, required: true },
+    color: { type: String, required: true },
+  },
+  { timestamps: true },
+);
+wishlistTagSchema.index({ ownerId: 1, nameKey: 1 }, { unique: true });
+
+const wishlistPageSchema = new Schema<WishlistPageDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true },
+    name: { type: String, required: true, trim: true },
+    nameKey: { type: String, required: true },
+    filter: {
+      type: [
+        new Schema<WishlistFilterChipDoc>(
+          {
+            kind: { type: String, enum: WISHLIST_FILTER_KINDS, required: true },
+            value: { type: String, required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    order: { type: [ObjectId], ref: "WishlistColumn", default: [] },
+  },
+  { timestamps: true },
+);
+wishlistPageSchema.index({ ownerId: 1, nameKey: 1 }, { unique: true });
 
 const wishlistMarkSchema = new Schema<WishlistMarkDoc>(
   {
@@ -605,5 +676,7 @@ export const GymModel = model("Gym", gymSchema);
 export const UnownModel = model("Unown", unownSchema);
 export const WishlistColumnModel = model("WishlistColumn", wishlistColumnSchema);
 export const WishlistMarkModel = model("WishlistMark", wishlistMarkSchema);
+export const WishlistTagModel = model("WishlistTag", wishlistTagSchema);
+export const WishlistPageModel = model("WishlistPage", wishlistPageSchema);
 export const MedalDefinitionModel = model("MedalDefinition", medalDefinitionSchema);
 export const MedalProgressModel = model("MedalProgress", medalProgressSchema);

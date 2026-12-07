@@ -27,6 +27,7 @@ import {
   UserModel,
   WishlistColumnModel,
   WishlistMarkModel,
+  WishlistTagModel,
 } from "../src/server/db/models";
 import { createContext } from "../src/server/graphql/context";
 import { schema } from "../src/server/graphql/schema";
@@ -1772,8 +1773,11 @@ describe("wishlist", () => {
     setWishlistSlot(accountId: $a, columnId: $c, index: $i, state: $s) { wishlist { columnId slots } }
   }`;
   const COUNT = `mutation ($id: ID!, $n: Int!) { updateWishlistColumn(id: $id, count: $n) { id } }`;
-  const MOVE = `mutation ($id: ID!, $b: ID, $a: ID) {
-    moveWishlistColumn(id: $id, beforeId: $b, afterId: $a) { wishlistColumns { pokemon { pokemonId } } }
+  const REORDER = `mutation ($ids: [ID!]!, $page: ID) {
+    reorderWishlistColumns(ids: $ids, pageId: $page) {
+      wishlistColumns { id pokemon { pokemonId } }
+      wishlistPages { id order }
+    }
   }`;
   const DELETE = `mutation ($id: ID!) { deleteWishlistColumn(id: $id) { wishlistColumns { id } } }`;
   const DEFAULTS = ["ZACIAN", "ZAMAZENTA", "NECROZMA", "KYUREM", "RAYQUAZA", "KYOGRE", "GROUDON"];
@@ -1809,18 +1813,20 @@ describe("wishlist", () => {
     ).toBe(null);
 
     const [mewtwo, shinyMewtwo, eevee] = await columnsOf(ann);
-    const moved = await run(ann, MOVE, { id: eevee.id, a: mewtwo.id });
-    expect(moved.moveWishlistColumn.wishlistColumns.map((c: Data) => c.pokemon.pokemonId)).toEqual([
-      "EEVEE",
-      "MEWTWO",
-      "MEWTWO",
-    ]);
-    await run(ann, MOVE, { id: eevee.id, b: shinyMewtwo.id });
+    const moved = await run(ann, REORDER, { ids: [eevee.id, mewtwo.id, shinyMewtwo.id] });
+    expect(
+      moved.reorderWishlistColumns.wishlistColumns.map((c: Data) => c.pokemon.pokemonId),
+    ).toEqual(["EEVEE", "MEWTWO", "MEWTWO"]);
+    // Columns left out keep their order after the listed ones.
+    await run(ann, REORDER, { ids: [mewtwo.id] });
     expect((await columnsOf(ann)).map((c: Data) => c.id)).toEqual([
       mewtwo.id,
-      shinyMewtwo.id,
       eevee.id,
+      shinyMewtwo.id,
     ]);
+    expect(await errorCode(ann, REORDER, { ids: [mewtwo.id, mewtwo.id] })).toBe("BAD_USER_INPUT");
+    const bobs = (await columnsOf(bob))[0];
+    expect(await errorCode(ann, REORDER, { ids: [bobs.id] })).toBe("NOT_FOUND");
     expect(await errorCode(ann, COUNT, { id: mewtwo.id, n: 0 })).toBe("BAD_USER_INPUT");
   });
 
@@ -1867,6 +1873,140 @@ describe("wishlist", () => {
     expect(await WishlistMarkModel.countDocuments()).toBe(1);
     await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: misty.id });
     expect(await WishlistMarkModel.countDocuments()).toBe(0);
+  });
+
+  const TAGS = `{ me { wishlistTags { id name color } } }`;
+  const NEW_TAG = `mutation ($name: String!, $color: String!) {
+    createWishlistTag(name: $name, color: $color) { wishlistTags { id name color } }
+  }`;
+  const EDIT = `mutation ($id: ID!, $n: Int, $p: OwnedPokemonInput, $label: String, $note: String, $tags: [ID!]) {
+    updateWishlistColumn(id: $id, count: $n, pokemon: $p, label: $label, note: $note, tagIds: $tags) {
+      wishlistColumns { id label note tagIds pokemon { pokemonId shiny } }
+    }
+  }`;
+  const PAGES = `{ me { wishlistPages { id name order filter { kind value } } } }`;
+  const NEW_PAGE = `mutation ($name: String!, $filter: [WishlistFilterChipInput!]!) {
+    createWishlistPage(name: $name, filter: $filter) { page { id name } me { wishlistPages { id } } }
+  }`;
+  const EDIT_PAGE = `mutation ($id: ID!, $name: String, $filter: [WishlistFilterChipInput!]) {
+    updateWishlistPage(id: $id, name: $name, filter: $filter) { id name filter { kind value } }
+  }`;
+
+  it("edits a column's Pokémon, name, note and column tags, keeping its boxes", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const [zacian, zamazenta] = await columnsOf(ann);
+    await run(ann, SET, { a: ash.id, c: zacian.id, i: 0, s: "HAS" });
+    const tags = (await run(ann, NEW_TAG, { name: "Legendary", color: "#AA0000" }))
+      .createWishlistTag.wishlistTags;
+    expect(tags).toMatchObject([{ name: "Legendary", color: "#aa0000" }]);
+    expect(await errorCode(ann, NEW_TAG, { name: "legendary", color: "#000000" })).toBe(
+      "BAD_USER_INPUT",
+    );
+
+    const data = await run(ann, EDIT, {
+      id: zacian.id,
+      p: { pokemonId: "MEWTWO", shiny: true },
+      label: "  Trade   Mewtwo ",
+      note: "For Misty",
+      tags: [tags[0].id],
+    });
+    expect(data.updateWishlistColumn.wishlistColumns[0]).toEqual({
+      id: zacian.id,
+      label: "Trade Mewtwo",
+      note: "For Misty",
+      tagIds: [tags[0].id],
+      pokemon: { pokemonId: "MEWTWO", shiny: true },
+    });
+    // The boxes stay with the column.
+    expect((await WishlistMarkModel.findOne({ accountId: ash.id }))!.slots).toEqual(["HAS"]);
+    // Empty text clears; leaving a field out keeps it.
+    const cleared = await run(ann, EDIT, { id: zacian.id, label: "" });
+    expect(cleared.updateWishlistColumn.wishlistColumns[0]).toMatchObject({
+      label: null,
+      note: "For Misty",
+    });
+    // Another column's Pokémon, someone else's tag or column: refused.
+    expect(
+      await errorCode(ann, EDIT, { id: zamazenta.id, p: { pokemonId: "MEWTWO", shiny: true } }),
+    ).toBe("BAD_USER_INPUT");
+    const bobTag = (await run(bob, NEW_TAG, { name: "Mine", color: "#000000" })).createWishlistTag
+      .wishlistTags[0];
+    expect(await errorCode(ann, EDIT, { id: zacian.id, tags: [bobTag.id] })).toBe("NOT_FOUND");
+    expect(await errorCode(bob, EDIT, { id: zacian.id, label: "x" })).toBe("NOT_FOUND");
+    expect(await errorCode(ann, EDIT, { id: zacian.id, label: "x".repeat(41) })).toBe(
+      "BAD_USER_INPUT",
+    );
+
+    // Deleting a tag takes it off columns and out of page filters.
+    const page = (
+      await run(ann, NEW_PAGE, { name: "Legends", filter: [{ kind: "TAG", value: tags[0].id }] })
+    ).createWishlistPage.page;
+    await run(ann, `mutation ($id: ID!) { deleteWishlistTag(id: $id) { id } }`, { id: tags[0].id });
+    expect((await columnsOf(ann))[0]).not.toHaveProperty("tagIds.0");
+    expect((await WishlistColumnModel.findById(zacian.id))!.tagIds).toEqual([]);
+    const pages = (await run(ann, PAGES)).me.wishlistPages;
+    expect(pages).toEqual([{ id: page.id, name: "Legends", order: [], filter: [] }]);
+    expect((await run(ann, TAGS)).me.wishlistTags).toEqual([]);
+  });
+
+  it("keeps pages with their own filter and column order", async () => {
+    const [zacian, zamazenta, necrozma] = await columnsOf(ann);
+    const tag = (await run(ann, NEW_TAG, { name: "Swords", color: "#123456" })).createWishlistTag
+      .wishlistTags[0];
+    const filter = [
+      { kind: "TAG", value: tag.id },
+      { kind: "FLAG", value: "legendary" },
+      { kind: "COLUMN", value: necrozma.id },
+      { kind: "TEXT", value: "zac, zam" },
+    ];
+    const made = await run(ann, NEW_PAGE, { name: " Box  Legends ", filter });
+    const page = made.createWishlistPage.page;
+    expect(page.name).toBe("Box Legends");
+    expect(made.createWishlistPage.me.wishlistPages).toEqual([{ id: page.id }]);
+    expect((await run(ann, PAGES)).me.wishlistPages[0].filter).toEqual(filter);
+
+    // Names are unique per owner; parts must be the owner's and make sense.
+    expect(await errorCode(ann, NEW_PAGE, { name: "box legends", filter: [] })).toBe(
+      "BAD_USER_INPUT",
+    );
+    expect(
+      await errorCode(ann, NEW_PAGE, { name: "Other", filter: [{ kind: "FLAG", value: "mega" }] }),
+    ).toBe("BAD_USER_INPUT");
+    const bobColumn = (await columnsOf(bob))[0];
+    expect(
+      await errorCode(ann, NEW_PAGE, {
+        name: "Other",
+        filter: [{ kind: "COLUMN", value: bobColumn.id }],
+      }),
+    ).toBe("NOT_FOUND");
+    expect(await errorCode(bob, EDIT_PAGE, { id: page.id, name: "Mine" })).toBe("NOT_FOUND");
+
+    // Its own order: the listed columns first, then the ones it placed before.
+    await run(ann, REORDER, { ids: [necrozma.id, zacian.id], page: page.id });
+    const reordered = await run(ann, REORDER, { ids: [zamazenta.id], page: page.id });
+    expect(reordered.reorderWishlistColumns.wishlistPages[0].order).toEqual([
+      zamazenta.id,
+      necrozma.id,
+      zacian.id,
+    ]);
+    // The main order didn't change.
+    expect((await columnsOf(ann)).slice(0, 3).map((c: Data) => c.id)).toEqual([
+      zacian.id,
+      zamazenta.id,
+      necrozma.id,
+    ]);
+
+    // Renaming and refiltering; deleting a column takes it out of the order and the filter.
+    const edited = await run(ann, EDIT_PAGE, { id: page.id, name: "Swords" });
+    expect(edited.updateWishlistPage).toMatchObject({ name: "Swords", filter });
+    await run(ann, DELETE, { id: necrozma.id });
+    const after = (await run(ann, PAGES)).me.wishlistPages[0];
+    expect(after.order).toEqual([zamazenta.id, zacian.id]);
+    expect(after.filter.map((f: Data) => f.kind)).toEqual(["TAG", "FLAG", "TEXT"]);
+
+    await run(ann, `mutation ($id: ID!) { deleteWishlistPage(id: $id) { id } }`, { id: page.id });
+    expect((await run(ann, PAGES)).me.wishlistPages).toEqual([]);
+    expect(await columnsOf(ann)).toHaveLength(6);
   });
 });
 
@@ -2236,12 +2376,18 @@ describe("account export and import", () => {
       { ownerId: owner, accountId: ashId, medalKey: "JOGGER", progress: 120 },
       { ownerId: owner, accountId: ashId, medalKey: "MY_abc", progress: null, tier: "GOLD" },
     ]);
+    const [swords] = await WishlistTagModel.create([
+      { ownerId: owner, name: "Mascot", nameKey: "mascot", color: "#ffcc00" },
+    ]);
     const column = await WishlistColumnModel.create({
       ownerId: owner,
       pokemon: { pokemonId: "PIKACHU", shiny: true },
       key: "PIKACHU|shiny",
       count: 2,
       position: "a0",
+      label: "Sparky",
+      note: "Trade from Brock",
+      tagIds: [swords!._id],
     });
     await WishlistMarkModel.create({
       ownerId: owner,
@@ -2339,6 +2485,15 @@ describe("account export and import", () => {
     const mark = await WishlistMarkModel.findOne({ ownerId: bob }).lean();
     expect(mark).toMatchObject({ slots: ["HAS", "REPLACE"] });
     expect(mark!.accountId.equals(brock._id)).toBe(true);
+    // The column keeps its own name, note and column tags.
+    const bobColumnTags = await WishlistTagModel.find({ ownerId: bob }).lean();
+    expect(bobColumnTags).toMatchObject([{ name: "Mascot", color: "#ffcc00" }]);
+    const bobColumn = await WishlistColumnModel.findOne({
+      ownerId: bob,
+      key: "PIKACHU|shiny",
+    }).lean();
+    expect(bobColumn).toMatchObject({ label: "Sparky", note: "Trade from Brock" });
+    expect(bobColumn!.tagIds!.map(String)).toEqual([bobColumnTags[0]!._id.toString()]);
     const pair = await LuckyPairModel.findOne({ ownerId: bob }).lean();
     expect(pair!.accountIds.map(String).sort()).toEqual([ash._id, brock._id].map(String).sort());
 

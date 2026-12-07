@@ -337,9 +337,9 @@ type Mutation {
   addTradeFodder(accountId: ID!, bulk: Boolean = false, note: String, pokemon: OwnedPokemonInput!, position: Float, quantity: Int = 1): User!
 
   """
-  Add a Pokémon (with tags) to the end of the Wishlist, with `count` boxes per account. Returns the owner.
+  Add a Pokémon (with tags) to the end of the Wishlist, with `count` boxes per account and, if given, its own name, a note and column tags. Returns the owner.
   """
-  addWishlistColumn(count: Int = 1, pokemon: OwnedPokemonInput!): User!
+  addWishlistColumn(count: Int = 1, label: String, note: String, pokemon: OwnedPokemonInput!, tagIds: [ID!]): User!
 
   """
   Add an account at the end of the owner's order, optionally in a group (an existing one, `groupId`, or a new one named `newGroupName`) and with General notes. Everything is checked before anything is saved. Returns the owner.
@@ -398,6 +398,16 @@ type Mutation {
     name: String!
   ): User!
 
+  """Add a Wishlist page: a name and a filter of columns."""
+  createWishlistPage(filter: [WishlistFilterChipInput!]!, name: String!): WishlistPagePayload!
+
+  """Add a Wishlist column tag. Returns the owner, with `wishlistTags`."""
+  createWishlistTag(
+    """#rrggbb"""
+    color: String!
+    name: String!
+  ): User!
+
   """Delete an account and everything tracked for it. Returns the owner."""
   deleteAccount(id: ID!): User!
 
@@ -423,9 +433,17 @@ type Mutation {
   deleteTradeFodder(id: ID!): User!
 
   """
-  Remove a Wishlist column and every account's boxes in it. Returns the owner.
+  Remove a Wishlist column and every account's boxes in it (and take it out of every page). Returns the owner.
   """
   deleteWishlistColumn(id: ID!): User!
+
+  """Delete a Wishlist page (its columns stay). Returns the owner."""
+  deleteWishlistPage(id: ID!): User!
+
+  """
+  Delete a Wishlist column tag: it comes off every column and out of every page's filter. Returns the owner.
+  """
+  deleteWishlistTag(id: ID!): User!
 
   """
   Add the accounts in an export file's text whose names the owner doesn't have yet, with everything tracked for them and the groups, tags, Wishlist columns and medals they use. All or nothing. Returns the owner and what was added.
@@ -443,14 +461,14 @@ type Mutation {
   moveAccounts(afterId: ID, beforeId: ID, ids: [ID!]!, tab: NoteTab = GENERAL): User!
 
   """
-  Put a Wishlist column between two others: `beforeId` is the column directly left of it, `afterId` the one directly right (neither: the end). Returns the owner.
-  """
-  moveWishlistColumn(afterId: ID, beforeId: ID, id: ID!): User!
-
-  """
   Put Outbox Pokémon (or, with `bulk`, the Bulk page's) in the order of `ids`: each account's own order follows the order its entries are listed in (they can be from several accounts). Entries of those accounts left out keep their order after the listed ones. Returns the owner.
   """
   reorderTradeFodder(bulk: Boolean = false, ids: [ID!]!): User!
+
+  """
+  Put Wishlist columns in the order of `ids`. Without `pageId` it's the main order: columns left out go after the listed ones, in their old order. With `pageId` it's that page's own order: the listed columns first, then the ones it had placed before. Returns the owner.
+  """
+  reorderWishlistColumns(ids: [ID!]!, pageId: ID): User!
 
   """
   Without a key, add a medal of the owner's own. With a built-in key, change its targets (the built-in name stays). With the key of their own medal, change it. Returns the owner.
@@ -532,9 +550,20 @@ type Mutation {
   updateTradeFodder(id: ID!, note: String, pokemon: OwnedPokemonInput, quantity: Int): User!
 
   """
-  Change how many boxes a Wishlist column has. Fewer drops each account's boxes past the new count. Returns the owner.
+  Change a Wishlist column (leave out what stays; an empty `label` or `note` clears it). Fewer boxes drop each account's boxes past the new count; a new Pokémon keeps every account's boxes. Returns the owner.
   """
-  updateWishlistColumn(count: Int!, id: ID!): User!
+  updateWishlistColumn(count: Int, id: ID!, label: String, note: String, pokemon: OwnedPokemonInput, tagIds: [ID!]): User!
+
+  """Rename a Wishlist page or change its filter (leave out what stays)."""
+  updateWishlistPage(filter: [WishlistFilterChipInput!], id: ID!, name: String): WishlistPage!
+
+  """Rename or recolor a Wishlist column tag (leave out what stays)."""
+  updateWishlistTag(
+    """#rrggbb"""
+    color: String
+    id: ID!
+    name: String
+  ): WishlistTag!
 }
 
 """A General note written while adding an account."""
@@ -865,6 +894,12 @@ type User {
   Their Wishlist columns, in order. The first read adds the default ones (Zacian, Zamazenta, Necrozma, Kyurem, Rayquaza, Kyogre, Groudon).
   """
   wishlistColumns: [WishlistColumn!]!
+
+  """Their Wishlist pages, by name."""
+  wishlistPages: [WishlistPage!]!
+
+  """Their Wishlist column tags, oldest first."""
+  wishlistTags: [WishlistTag!]!
 }
 
 """
@@ -883,7 +918,39 @@ A Pokémon on the Wishlist, and how many of it each account should have.
 type WishlistColumn {
   count: Int!
   id: ID!
+
+  """A name of the owner's own, shown instead of the Pokémon's."""
+  label: String
+
+  """A short note, shown on hover."""
+  note: String
   pokemon: OwnedPokemon!
+
+  """The owner's column tags on it (see `User.wishlistTags`)."""
+  tagIds: [ID!]!
+}
+
+"""One part of a Wishlist page's filter."""
+type WishlistFilterChip {
+  kind: WishlistFilterKind!
+
+  """The column tag's or column's id, the flag, or the text."""
+  value: String!
+}
+
+input WishlistFilterChipInput {
+  kind: WishlistFilterKind!
+  value: String!
+}
+
+"""
+What one part of a Wishlist page's filter names: a column tag (by id), a Pokémon tag or data flag (shiny, legendary), a column (by id) or text.
+"""
+enum WishlistFilterKind {
+  COLUMN
+  FLAG
+  TAG
+  TEXT
 }
 
 """
@@ -892,4 +959,37 @@ One account's boxes in one Wishlist column, in order; boxes past the end are NEE
 type WishlistMark {
   columnId: ID!
   slots: [WishState!]!
+}
+
+"""
+A Wishlist page: a saved filter of columns with its own name and column order. A column shows when any part of the filter matches it (no parts: every column).
+"""
+type WishlistPage {
+  filter: [WishlistFilterChip!]!
+  id: ID!
+  name: String!
+
+  """
+  Its column order (column ids); columns it doesn't list go after, in the main order.
+  """
+  order: [ID!]!
+}
+
+"""
+After a Wishlist page is made: the page, and the owner with every page.
+"""
+type WishlistPagePayload {
+  me: User!
+  page: WishlistPage!
+}
+
+"""One of the owner's Wishlist column tags."""
+type WishlistTag {
+  """The chip's #rrggbb color."""
+  color: String!
+  id: ID!
+  name: String!
+
+  """White or black, whichever reads better on `color`."""
+  textColor: String!
 }

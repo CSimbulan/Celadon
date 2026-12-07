@@ -1,5 +1,6 @@
 // The side nav filters the page you're on to one account or group, at `/<tab>/<id>`
-// (`/outbox/<id>`, `/outbox/bulk/<id>`, `/battle/<id>`, `/battle/fire/<id>`). These helpers read and build those paths;
+// (`/outbox/<id>`, `/outbox/bulk/<id>`, `/battle/<id>`, `/battle/fire/<id>`,
+// `/wishlist/pages/<page id>/<id>`). These helpers read and build those paths;
 // what the id picks is in scope.ts.
 
 import { partyTypeFromSlug } from "./battle";
@@ -31,6 +32,12 @@ export function splitScopedPath(pathname: string): { base: string | null; id: st
   if (tab.href === "/outbox" && rest[0]?.toLowerCase() === "bulk") {
     base = "/outbox/bulk";
     rest = rest.slice(1);
+  }
+  // The owner's Wishlist pages too: /wishlist/pages/<page id>, filtered as …/<page id>/<id>.
+  if (tab.href === "/wishlist" && rest[0]?.toLowerCase() === "pages" && rest[1]) {
+    if (!isScopeId(rest[1])) return { base: null, id: null };
+    base = `/wishlist/pages/${rest[1]}`;
+    rest = rest.slice(2);
   }
   const id = rest.length === 1 && isScopeId(rest[0]!) ? rest[0]! : null;
   return { base, id };

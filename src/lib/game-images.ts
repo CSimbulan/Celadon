@@ -67,13 +67,17 @@ export function pokemonImage(fileName: string): string {
 /**
  * Icons uploaded under another name than the game data gives: the regular forms of Kyurem and
  * Genesect are "pm646.icon.png" in the game data but "pm646.fNORMAL.icon.png" in the folder
- * (checked against the whole folder, December 2026).
+ * (checked against the whole folder, December 2026), and the shiny Hero of Many Battles Zacian
+ * and Zamazenta are only there as "pm888.fHERO.s.icon.png" (their normal icons are there both
+ * ways).
  */
 const UPLOADED_AS: Record<string, string> = {
   "pm646.icon.png": "pm646.fNORMAL.icon.png",
   "pm646.s.icon.png": "pm646.fNORMAL.s.icon.png",
   "pm649.icon.png": "pm649.fNORMAL.icon.png",
   "pm649.s.icon.png": "pm649.fNORMAL.s.icon.png",
+  "pm888.s.icon.png": "pm888.fHERO.s.icon.png",
+  "pm889.s.icon.png": "pm889.fHERO.s.icon.png",
 };
 
 /** Team emblems (418×445). */

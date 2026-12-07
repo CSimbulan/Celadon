@@ -99,9 +99,13 @@ export function PokemonAvatar({
   /** Show the shiny icon when one is uploaded (falls back to the normal icon otherwise). */
   shiny?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
-  const src = (shiny && pokemon.shinyImageUrl) || pokemon.imageUrl;
-  if (src && !failed) {
+  // The icons tried in turn: the shiny one (if asked for), then the normal one.
+  const tries = [shiny ? pokemon.shinyImageUrl : null, pokemon.imageUrl].filter(
+    (url): url is string => !!url,
+  );
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const src = tries.find((url) => !failed.includes(url));
+  if (src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- Cloudinary sizes it (src/lib/game-images.ts)
       <img
@@ -113,7 +117,7 @@ export function PokemonAvatar({
         className="shrink-0 object-contain"
         // Fixed in CSS too: the base styles' `height: auto` would let a tall image grow past `size`.
         style={{ width: size, height: size }}
-        onError={() => setFailed(true)}
+        onError={() => setFailed((list) => [...list, src])}
       />
     );
   }

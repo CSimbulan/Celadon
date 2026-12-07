@@ -13,7 +13,6 @@ import { Loading } from "./Loading";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
 import { GroupedAccountList, useGroupInfo } from "./Groups";
-import { toView } from "./OwnedPokemon";
 import { PokemonAvatar } from "./PokemonBadges";
 import { ACCOUNT_CARD_REM } from "./PokemonTile";
 import { usePageScope } from "./Scope";
@@ -22,7 +21,7 @@ import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 import { BoxSample, neededText, slotsFor, useWishBoxes } from "./WishBoxes";
-import { columnName, type WishlistColumn } from "./WishlistColumnsDialog";
+import { columnName, toColumn, type WishlistColumn } from "../wishlist-columns";
 
 type Account = LuckyAccountData["me"]["accounts"][number];
 
@@ -112,12 +111,7 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
 
   const me = data?.me;
   const columns: WishlistColumn[] = useMemo(
-    () =>
-      (me?.wishlistColumns ?? []).map((c) => ({
-        id: c.id,
-        count: c.count,
-        pokemon: toView(c.pokemon),
-      })),
+    () => (me?.wishlistColumns ?? []).map(toColumn),
     [me?.wishlistColumns],
   );
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);

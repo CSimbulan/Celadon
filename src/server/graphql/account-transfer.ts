@@ -20,7 +20,7 @@ import {
 import { positionsAfter, sortByPosition } from "../../lib/position";
 import { compareOutboxPosition, isTradeFlag, QUANTITY_MAX } from "../../lib/trade";
 import { sortLetters, UNOWN_VARIANTS } from "../../lib/unown";
-import { COLUMN_LIMIT, trimSlots, WISHLIST_FLAGS } from "../../lib/wishlist";
+import { COLUMN_LIMIT, trimSlots, WISHLIST_FLAGS, WISHLIST_TAG_LIMIT } from "../../lib/wishlist";
 import {
   AccountGroupModel,
   BattlePartyModel,
@@ -35,6 +35,7 @@ import {
   UnownModel,
   WishlistColumnModel,
   WishlistMarkModel,
+  WishlistTagModel,
   type AccountGroupDoc,
   type BattlePartyDoc,
   type GoAccountDoc,
@@ -48,6 +49,7 @@ import {
   type UnownDoc,
   type WishlistColumnDoc,
   type WishlistMarkDoc,
+  type WishlistTagDoc,
 } from "../db/models";
 import { tagsOfNote } from "./note-tags";
 
@@ -82,22 +84,36 @@ export async function buildExport(
   tags: NoteTagDoc[],
 ): Promise<AccountExportFile> {
   const accountId = { $in: accounts.map((a) => a._id) };
-  const [groups, notes, parties, fodder, gyms, unowns, progress, marks, columns, defs, pairs] =
-    await Promise.all([
-      AccountGroupModel.find({ ownerId }).sort({ createdAt: 1 }).lean<AccountGroupDoc[]>(),
-      NoteModel.find({ ownerId, accountId }).sort({ createdAt: 1 }).lean<NoteDoc[]>(),
-      BattlePartyModel.find({ ownerId, accountId }).lean<BattlePartyDoc[]>(),
-      TradeFodderModel.find({ ownerId, accountId }).sort({ createdAt: 1 }).lean<TradeFodderDoc[]>(),
-      GymModel.find({ ownerId, accountId }).sort({ addedAt: 1 }).lean<GymDoc[]>(),
-      UnownModel.find({ ownerId, accountId }).lean<UnownDoc[]>(),
-      MedalProgressModel.find({ ownerId, accountId }).lean<MedalProgressDoc[]>(),
-      WishlistMarkModel.find({ ownerId, accountId }).lean<WishlistMarkDoc[]>(),
-      WishlistColumnModel.find({ ownerId }).lean<WishlistColumnDoc[]>(),
-      MedalDefinitionModel.find({ ownerId }).sort({ createdAt: 1 }).lean<MedalDefinitionDoc[]>(),
-      LuckyPairModel.find({ ownerId }).lean<LuckyPairDoc[]>(),
-    ]);
+  const [
+    groups,
+    notes,
+    parties,
+    fodder,
+    gyms,
+    unowns,
+    progress,
+    marks,
+    columns,
+    defs,
+    pairs,
+    wishlistTags,
+  ] = await Promise.all([
+    AccountGroupModel.find({ ownerId }).sort({ createdAt: 1 }).lean<AccountGroupDoc[]>(),
+    NoteModel.find({ ownerId, accountId }).sort({ createdAt: 1 }).lean<NoteDoc[]>(),
+    BattlePartyModel.find({ ownerId, accountId }).lean<BattlePartyDoc[]>(),
+    TradeFodderModel.find({ ownerId, accountId }).sort({ createdAt: 1 }).lean<TradeFodderDoc[]>(),
+    GymModel.find({ ownerId, accountId }).sort({ addedAt: 1 }).lean<GymDoc[]>(),
+    UnownModel.find({ ownerId, accountId }).lean<UnownDoc[]>(),
+    MedalProgressModel.find({ ownerId, accountId }).lean<MedalProgressDoc[]>(),
+    WishlistMarkModel.find({ ownerId, accountId }).lean<WishlistMarkDoc[]>(),
+    WishlistColumnModel.find({ ownerId }).lean<WishlistColumnDoc[]>(),
+    MedalDefinitionModel.find({ ownerId }).sort({ createdAt: 1 }).lean<MedalDefinitionDoc[]>(),
+    LuckyPairModel.find({ ownerId }).lean<LuckyPairDoc[]>(),
+    WishlistTagModel.find({ ownerId }).sort({ createdAt: 1 }).lean<WishlistTagDoc[]>(),
+  ]);
 
   const groupName = new Map(groups.map((g) => [g._id.toString(), g.name]));
+  const wishlistTagName = new Map(wishlistTags.map((t) => [t._id.toString(), t.name]));
   const accountName = new Map(accounts.map((a) => [a._id.toString(), a.name]));
   const sortedColumns = sortByPosition(columns);
   const columnIndex = new Map(sortedColumns.map((c, i) => [c._id.toString(), i]));
@@ -137,7 +153,14 @@ export async function buildExport(
       color: g.color,
     })),
     noteTags: tags.map((t) => ({ name: t.name, color: t.color })),
-    wishlistColumns: sortedColumns.map((c) => ({ pokemon: pokemon(c.pokemon), count: c.count })),
+    wishlistColumns: sortedColumns.map((c) => ({
+      pokemon: pokemon(c.pokemon),
+      count: c.count,
+      label: c.label ?? "",
+      note: c.note ?? "",
+      tags: (c.tagIds ?? []).flatMap((id) => wishlistTagName.get(id.toString()) ?? []),
+    })),
+    wishlistTags: wishlistTags.map((t) => ({ name: t.name, color: t.color })),
     medalDefinitions: defs.map((d) => ({
       key: d.key,
       custom: d.custom,
@@ -282,10 +305,11 @@ export async function importAccounts({
   }
 
   // Groups they're in, by name.
-  const [groups, columns, defs] = await Promise.all([
+  const [groups, columns, defs, wishlistTags] = await Promise.all([
     AccountGroupModel.find({ ownerId }).lean<AccountGroupDoc[]>(),
     WishlistColumnModel.find({ ownerId }).lean<WishlistColumnDoc[]>(),
     MedalDefinitionModel.find({ ownerId }).lean<MedalDefinitionDoc[]>(),
+    WishlistTagModel.find({ ownerId }).lean<WishlistTagDoc[]>(),
   ]);
   const groupIds = new Map(groups.map((g) => [g.nameKey, g._id]));
   const fileGroups = new Map(file.groups.map((g) => [g.name.toLowerCase(), g]));
@@ -326,7 +350,10 @@ export async function importAccounts({
 
   // Wishlist columns their boxes are in, by Pokémon-with-tags, while there's room.
   const columnIds = new Map(columns.map((c) => [c.key, c._id]));
-  const newColumns = new Map<string, { pokemon: OwnedPokemon; count: number }>();
+  const newColumns = new Map<
+    string,
+    { pokemon: OwnedPokemon; count: number; label?: string; note?: string; tags: string[] }
+  >();
   const columnKeyAt = new Map<number, string | null>();
   for (const a of adding) {
     for (const mark of a.wishlist) {
@@ -345,9 +372,34 @@ export async function importAccounts({
           columnKeyAt.set(mark.column, null);
           continue;
         }
-        newColumns.set(key, { pokemon, count: from.count });
+        newColumns.set(key, {
+          pokemon,
+          count: from.count,
+          ...(from.label ? { label: from.label } : {}),
+          ...(from.note ? { note: from.note } : {}),
+          tags: from.tags,
+        });
       }
       columnKeyAt.set(mark.column, key);
+    }
+  }
+
+  // Column tags the new columns have, by name, while there's room.
+  const wishlistTagIds = new Map(wishlistTags.map((t) => [t.nameKey, t._id]));
+  const fileWishlistTags = new Map(file.wishlistTags.map((t) => [t.name.toLowerCase(), t]));
+  const newWishlistTags = new Map<string, { name: string; color: string }>();
+  for (const column of newColumns.values()) {
+    for (const name of column.tags) {
+      const key = name.toLowerCase();
+      if (wishlistTagIds.has(key) || newWishlistTags.has(key)) continue;
+      if (wishlistTags.length + newWishlistTags.size >= WISHLIST_TAG_LIMIT) {
+        warn(`Some column tags were left out: you can have up to ${WISHLIST_TAG_LIMIT}`);
+        continue;
+      }
+      newWishlistTags.set(key, {
+        name,
+        color: fileWishlistTags.get(key)?.color ?? DEFAULT_TAG_COLOR,
+      });
     }
   }
 
@@ -416,6 +468,7 @@ export async function importAccounts({
     groups: [] as Types.ObjectId[],
     tags: [] as Types.ObjectId[],
     columns: [] as Types.ObjectId[],
+    wishlistTags: [] as Types.ObjectId[],
     medals: [] as string[],
     changedMedals: [] as string[],
     accounts: [] as Types.ObjectId[],
@@ -439,12 +492,22 @@ export async function importAccounts({
         tagIds.set(d.nameKey, d._id);
       }
     }
+    if (newWishlistTags.size) {
+      const docs = await WishlistTagModel.insertMany(
+        [...newWishlistTags.entries()].map(([nameKey, t]) => ({ ...t, nameKey, ownerId })),
+      );
+      for (const d of docs) {
+        created.wishlistTags.push(d._id);
+        wishlistTagIds.set(d.nameKey, d._id);
+      }
+    }
     if (newColumns.size) {
       const last = sortByPosition(columns).at(-1)?.position ?? null;
       const positions = positionsAfter(last, newColumns.size);
       const docs = await WishlistColumnModel.insertMany(
-        [...newColumns.entries()].map(([key, c], i) => ({
+        [...newColumns.entries()].map(([key, { tags, ...c }], i) => ({
           ...c,
+          tagIds: [...new Set(tags.flatMap((t) => wishlistTagIds.get(t.toLowerCase()) ?? []))],
           key,
           position: positions[i],
           ownerId,
@@ -633,6 +696,7 @@ export async function importAccounts({
       AccountGroupModel.deleteMany({ _id: { $in: created.groups } }),
       NoteTagModel.deleteMany({ _id: { $in: created.tags } }),
       WishlistColumnModel.deleteMany({ _id: { $in: created.columns } }),
+      WishlistTagModel.deleteMany({ _id: { $in: created.wishlistTags } }),
       MedalDefinitionModel.deleteMany({
         ownerId,
         key: { $in: [...created.medals, ...created.changedMedals] },

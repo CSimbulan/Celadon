@@ -6,7 +6,7 @@ import { useMutation } from "@apollo/client/react";
 import { ArrowLeftRight, Check, Minus } from "lucide-react";
 import { nextState, slotsOf, trimSlots, WISH_LABELS, type WishState } from "@/lib/wishlist";
 import { SetWishlistSlotMutation } from "../operations";
-import { columnName, type WishlistColumn } from "./WishlistColumnsDialog";
+import { columnName, type WishlistColumn } from "../wishlist-columns";
 
 /** What the boxes need of an account. */
 export type WishAccount = {

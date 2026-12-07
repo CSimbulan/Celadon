@@ -4,6 +4,7 @@ import { useQuery } from "@apollo/client/react";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/react";
 import { Check, ChevronDown, Tag } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { NoteTagFieldsFragment } from "@/gql/graphql";
 import { NoteTagsQuery } from "../operations";
 
@@ -38,13 +39,7 @@ export function TagChip({
  * list ticks each one. `onChange` gets the ids in the owner's tag order. `id` goes on the
  * button, so a <label htmlFor> can name it; `compact` is the small version on a note.
  */
-export function TagPicker({
-  id,
-  value,
-  onChange,
-  compact = false,
-  label = "Tags",
-}: {
+export function TagPicker(props: {
   id?: string;
   value: readonly string[];
   onChange: (ids: string[]) => void;
@@ -52,6 +47,44 @@ export function TagPicker({
   label?: string;
 }) {
   const tags = useNoteTags();
+  return (
+    <TagListbox
+      {...props}
+      tags={tags}
+      footer={
+        <Link href="/tags" className="text-brand-text text-xs underline">
+          Edit Tags
+        </Link>
+      }
+    />
+  );
+}
+
+type ChipTag = { id: string; name: string; color: string; textColor: string };
+
+/**
+ * TagPicker's list for any set of tags (Wishlist column tags use it too). `footer` goes under
+ * the list, such as a link to where the tags are edited.
+ */
+export function TagListbox({
+  id,
+  tags,
+  value,
+  onChange,
+  compact = false,
+  label = "Tags",
+  footer,
+  emptyText = "No tags yet.",
+}: {
+  id?: string;
+  tags: readonly ChipTag[];
+  value: readonly string[];
+  onChange: (ids: string[]) => void;
+  compact?: boolean;
+  label?: string;
+  footer?: ReactNode;
+  emptyText?: string;
+}) {
   const chosen = new Set(value);
   const shown = tags.filter((t) => chosen.has(t.id));
   return (
@@ -86,7 +119,7 @@ export function TagPicker({
         anchor="bottom start"
         className="border-border bg-field z-50 mt-1 max-h-72 w-56 overflow-y-auto rounded-xl border p-1 text-sm shadow-lg outline-none"
       >
-        {tags.length === 0 && <p className="text-muted px-2 py-1.5 text-sm">No tags yet.</p>}
+        {tags.length === 0 && <p className="text-muted px-2 py-1.5 text-sm">{emptyText}</p>}
         {tags.map((t) => (
           <ListboxOption
             key={t.id}
@@ -101,11 +134,7 @@ export function TagPicker({
             <TagChip tag={t} />
           </ListboxOption>
         ))}
-        <div className="border-border mt-1 border-t px-2 pt-1.5 pb-1">
-          <Link href="/tags" className="text-brand-text text-xs underline">
-            Edit Tags
-          </Link>
-        </div>
+        {footer && <div className="border-border mt-1 border-t px-2 pt-1.5 pb-1">{footer}</div>}
       </ListboxOptions>
     </Listbox>
   );

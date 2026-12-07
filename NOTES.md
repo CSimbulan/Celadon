@@ -547,26 +547,51 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 
 ## Wishlist
 
-- `/wishlist` (`WishlistTracker.tsx`, `WishlistColumnsDialog.tsx`, shared rules in
+- `/wishlist` (`WishlistTracker.tsx`, `WishlistColumnsDialog.tsx`, `WishlistPages.tsx`,
+  `WishlistColumnDrag.tsx`; client helpers in `src/client/wishlist-columns.ts`, shared rules in
   `src/lib/wishlist.ts`): what each account still needs. Columns are the owner's
   (`WishlistColumn`: an owned Pokémon with tags but no details, a count 1–10, a fractional
-  position; unique per owner on `ownedKey`). Each account has `count` boxes per column, each
+  position; unique per owner on `ownedKey`; optional `label` (own name, shown instead of the
+  Pokémon's), `note` (on hover) and `tagIds`). Each account has `count` boxes per column, each
   `NEED`, `HAS`, `REPLACE` or `SKIP` (Not Needed); a click moves it on in that order.
 - Boxes are stored per account and column (`WishlistMark.slots`) without the trailing `NEED`s,
   and the doc is deleted when nothing is left, so a missing doc or slot means Needs. Lowering a
   count trims the marks (Edit Columns asks first when an account has the last box marked); deleting a column or an account deletes its marks. The client ignores
-  marks for columns it doesn't have and pads with `slotsOf`.
+  marks for columns it doesn't have and pads with `slotsOf`. Changing a column's Pokémon keeps
+  its marks (refused if another column already has that Pokémon-with-tags).
 - Defaults (Zacian, Zamazenta, Necrozma, Kyurem, Rayquaza, Kyogre, Groudon; base forms, one box
   each) are added the first time `me.wishlistColumns` is read, with upserts so two first loads
   can't duplicate them, then `User.wishlistSeeded` is set: deleting every column doesn't bring
   them back. If the Pokémon data is unavailable it waits for a later load. `sample.ts` has all
   seven, so dev:memory and the tests do too.
+- Column tags (`WishlistTag`: name + color, unique name per owner, 50 max) are separate from note
+  tags; managed in Edit Columns (the Settings tag editor, `TagEditor`, is shared). Deleting one
+  takes it off columns and out of page filters. The search offers them as item chips (`t:<id>`).
+- Pages (`WishlistPage`, 30 max, `/wishlist/pages/<id>`, side nav filter as
+  `/wishlist/pages/<id>/<account or group id>` in `splitScopedPath`): a name, a filter of chips
+  (`TAG` id, `FLAG` shiny/legendary…, `COLUMN` id, `TEXT` with , & brackets) where any part
+  matching picks a column and no parts picks all (parts that all name deleted things pick none),
+  and its own column `order` (ids; unplaced columns follow in the main order, `inPageOrder`).
+  Matching is client-side (`pageShows`). Adding a column in Edit Columns while on a page adds a
+  `COLUMN` part when the filter wouldn't pick it. Picked from the Page dropdown (New Page / Edit
+  Page in it).
+- Column order: `reorderWishlistColumns(ids, pageId)` sets the main order (positions rewritten,
+  unlisted columns after) or a page's (`mergePageOrder`: listed first, then what it had placed).
+  Sort Pokémon By (`celadon.wishlistColumnSort`, one for every page): Your Order, Pokédex Number,
+  Name, Pokémon Needed, Box Count, each with a direction. Table columns drag by the whole header
+  (no grip; a press and hold on touch, so a swipe still scrolls; `WishlistColumnDrag.tsx`: its own
+  DndContext inside `<thead>`, a11y text and the overlay portalled to `<body>`, the table re-drawn
+  in the live order while dragging); a drag in another sort saves the order shown and switches to
+  Your Order; off while the search picks columns. Edit Columns lists the current page's columns
+  in its order and drags them too. Column tags show only in Edit Columns, not in the table.
 - Two views (localStorage `celadon.wishlistView`): List is a table like Unown (sticky account
   column, scrolls sideways inside its box, Needed = Needs + Replace); Cards lists only the
   Pokémon an account still needs, or all with "Show finished Pokémon too". Its own note tab and
   drag order (`WISHLIST`).
 - Box looks differ by icon and outline, not only color: Needs an empty box, Has a check on brand
   green, Replace ⇄ on gold, Not Needed a dash with a dashed outline.
+- Export/import carry column names, notes and column tags (by name, `wishlistTags` in the file);
+  pages aren't exported.
 
 ## Medals
 
@@ -683,9 +708,12 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   then `-- --apply`; `scripts/cloudinary-strip-suffixes.mts`, needs `CLOUDINARY_API_KEY`/`SECRET`
   in `.env.local`) to strip it. Regular Kyurem and Genesect are uploaded as
   `pm646.fNORMAL.icon.png` / `pm649.fNORMAL…` while the game data says `pm646.icon.png`;
-  `UPLOADED_AS` in `game-images.ts` maps them (add any other such file there). Either field is null only when the game data has no file name;
-  `PokemonAvatar` (`src/client/components/PokemonBadges.tsx`) shows the dex number if there's no
-  URL or the image fails to load (most Pokémon aren't uploaded, so this is the common case).
+  `UPLOADED_AS` in `game-images.ts` maps them, and the shiny Zacian and Zamazenta
+  (`pm888.s.icon.png` is only there as `pm888.fHERO.s.icon.png`); add any other such file there.
+  Either field is null only when the game data has no file name. `PokemonAvatar`
+  (`src/client/components/PokemonBadges.tsx`) falls back from the shiny icon to the normal one,
+  then to the dex number if there's no URL or every image fails to load (most Pokémon aren't
+  uploaded, so this is the common case).
 - `PokemonPicker` is the shared search box; `/dev/pokemon` tries it (development only, 404 in
   production).
 - Medals come from a curated list in `src/lib/medals.ts`, since the API doesn't serve them. Targets

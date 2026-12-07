@@ -252,7 +252,9 @@ function WishlistSection({ accounts }: Props) {
           more={tabHref("/wishlist", pathname)}
           render={({ column, accounts: wanting, boxes }) => ({
             key: column.id,
-            main: `${column.pokemon.shiny ? "Shiny " : ""}${column.pokemon.pokemon?.name ?? "Unknown Pokémon"}`,
+            main:
+              column.label ||
+              `${column.pokemon.shiny ? "Shiny " : ""}${column.pokemon.pokemon?.name ?? "Unknown Pokémon"}`,
             side: `${plural(wanting, "account")}${boxes > wanting ? `, ${boxes} boxes` : ""}`,
           })}
         />

@@ -3,6 +3,7 @@ import { inScope, resolveScope } from "./scope";
 import { isScopeId, scopedHref, splitScopedPath, tabHref } from "./scope-path";
 
 const ASH = "64b7f0c2a1b2c3d4e5f60718";
+const PAGE = "64b7f0c2a1b2c3d4e5f60799";
 const RAID = "64b7f0c2a1b2c3d4e5f60799";
 
 describe("scoped paths", () => {
@@ -21,6 +22,14 @@ describe("scoped paths", () => {
     expect(splitScopedPath("/outbox/nope")).toEqual({ base: "/outbox", id: null });
     expect(splitScopedPath("/outbox/bulk")).toEqual({ base: "/outbox/bulk", id: null });
     expect(splitScopedPath(`/outbox/bulk/${ASH}`)).toEqual({ base: "/outbox/bulk", id: ASH });
+    expect(splitScopedPath(`/wishlist/pages/${PAGE}`)).toEqual({
+      base: `/wishlist/pages/${PAGE}`,
+      id: null,
+    });
+    expect(splitScopedPath(`/wishlist/pages/${PAGE}/${ASH}`)).toEqual({
+      base: `/wishlist/pages/${PAGE}`,
+      id: ASH,
+    });
     expect(splitScopedPath("/settings")).toEqual({ base: null, id: null });
     expect(splitScopedPath("/")).toEqual({ base: null, id: null });
   });
@@ -32,6 +41,8 @@ describe("scoped paths", () => {
     expect(scopedHref("/battle/generic", ASH)).toBe(`/battle/generic/${ASH}`);
     expect(scopedHref("/outbox/bulk", ASH)).toBe(`/outbox/bulk/${ASH}`);
     expect(scopedHref(`/outbox/bulk/${ASH}`, ASH)).toBe("/outbox/bulk");
+    expect(scopedHref(`/wishlist/pages/${PAGE}`, ASH)).toBe(`/wishlist/pages/${PAGE}/${ASH}`);
+    expect(scopedHref(`/wishlist/pages/${PAGE}/${ASH}`, ASH)).toBe(`/wishlist/pages/${PAGE}`);
     expect(scopedHref("/settings", ASH)).toBe(`/accounts/${ASH}`);
   });
 
@@ -39,6 +50,7 @@ describe("scoped paths", () => {
     expect(tabHref("/lucky", `/outbox/${ASH}`)).toBe(`/lucky/${ASH}`);
     expect(tabHref("/battle", `/battle/fire/${ASH}`)).toBe(`/battle/${ASH}`);
     expect(tabHref("/outbox", `/outbox/bulk/${ASH}`)).toBe(`/outbox/${ASH}`);
+    expect(tabHref("/wishlist", `/wishlist/pages/${PAGE}/${ASH}`)).toBe(`/wishlist/${ASH}`);
     expect(tabHref("/lucky", "/outbox")).toBe("/lucky");
     expect(tabHref("/lucky", "/settings")).toBe("/lucky");
   });

@@ -951,8 +951,32 @@ export const WishlistColumnFields = graphql(`
   fragment WishlistColumnFields on WishlistColumn {
     id
     count
+    label
+    note
+    tagIds
     pokemon {
       ...OwnedPokemonFields
+    }
+  }
+`);
+
+export const WishlistTagFields = graphql(`
+  fragment WishlistTagFields on WishlistTag {
+    id
+    name
+    color
+    textColor
+  }
+`);
+
+export const WishlistPageFields = graphql(`
+  fragment WishlistPageFields on WishlistPage {
+    id
+    name
+    order
+    filter {
+      kind
+      value
     }
   }
 `);
@@ -967,6 +991,12 @@ export const WishlistQuery = graphql(`
       }
       wishlistColumns {
         ...WishlistColumnFields
+      }
+      wishlistTags {
+        ...WishlistTagFields
+      }
+      wishlistPages {
+        ...WishlistPageFields
       }
       accounts {
         ...SortFields
@@ -1001,8 +1031,20 @@ export const SetWishlistSlotMutation = graphql(`
 
 /** Column changes return the columns and every account's boxes (a count or delete trims them). */
 export const AddWishlistColumnMutation = graphql(`
-  mutation AddWishlistColumn($pokemon: OwnedPokemonInput!, $count: Int) {
-    addWishlistColumn(pokemon: $pokemon, count: $count) {
+  mutation AddWishlistColumn(
+    $pokemon: OwnedPokemonInput!
+    $count: Int
+    $label: String
+    $note: String
+    $tagIds: [ID!]
+  ) {
+    addWishlistColumn(
+      pokemon: $pokemon
+      count: $count
+      label: $label
+      note: $note
+      tagIds: $tagIds
+    ) {
       id
       wishlistColumns {
         ...WishlistColumnFields
@@ -1012,8 +1054,22 @@ export const AddWishlistColumnMutation = graphql(`
 `);
 
 export const UpdateWishlistColumnMutation = graphql(`
-  mutation UpdateWishlistColumn($id: ID!, $count: Int!) {
-    updateWishlistColumn(id: $id, count: $count) {
+  mutation UpdateWishlistColumn(
+    $id: ID!
+    $count: Int
+    $pokemon: OwnedPokemonInput
+    $label: String
+    $note: String
+    $tagIds: [ID!]
+  ) {
+    updateWishlistColumn(
+      id: $id
+      count: $count
+      pokemon: $pokemon
+      label: $label
+      note: $note
+      tagIds: $tagIds
+    ) {
       id
       wishlistColumns {
         ...WishlistColumnFields
@@ -1029,12 +1085,16 @@ export const UpdateWishlistColumnMutation = graphql(`
   }
 `);
 
-export const MoveWishlistColumnMutation = graphql(`
-  mutation MoveWishlistColumn($id: ID!, $beforeId: ID, $afterId: ID) {
-    moveWishlistColumn(id: $id, beforeId: $beforeId, afterId: $afterId) {
+/** The main order (no `pageId`) or a page's own; returns the columns and the pages. */
+export const ReorderWishlistColumnsMutation = graphql(`
+  mutation ReorderWishlistColumns($ids: [ID!]!, $pageId: ID) {
+    reorderWishlistColumns(ids: $ids, pageId: $pageId) {
       id
       wishlistColumns {
         ...WishlistColumnFields
+      }
+      wishlistPages {
+        ...WishlistPageFields
       }
     }
   }
@@ -1047,12 +1107,87 @@ export const DeleteWishlistColumnMutation = graphql(`
       wishlistColumns {
         ...WishlistColumnFields
       }
+      wishlistPages {
+        ...WishlistPageFields
+      }
       accounts {
         id
         wishlist {
           columnId
           slots
         }
+      }
+    }
+  }
+`);
+
+export const CreateWishlistTagMutation = graphql(`
+  mutation CreateWishlistTag($name: String!, $color: String!) {
+    createWishlistTag(name: $name, color: $color) {
+      id
+      wishlistTags {
+        ...WishlistTagFields
+      }
+    }
+  }
+`);
+
+export const UpdateWishlistTagMutation = graphql(`
+  mutation UpdateWishlistTag($id: ID!, $name: String, $color: String) {
+    updateWishlistTag(id: $id, name: $name, color: $color) {
+      ...WishlistTagFields
+    }
+  }
+`);
+
+/** Deleting a tag takes it off columns and out of page filters: returns all three. */
+export const DeleteWishlistTagMutation = graphql(`
+  mutation DeleteWishlistTag($id: ID!) {
+    deleteWishlistTag(id: $id) {
+      id
+      wishlistTags {
+        ...WishlistTagFields
+      }
+      wishlistColumns {
+        ...WishlistColumnFields
+      }
+      wishlistPages {
+        ...WishlistPageFields
+      }
+    }
+  }
+`);
+
+export const CreateWishlistPageMutation = graphql(`
+  mutation CreateWishlistPage($name: String!, $filter: [WishlistFilterChipInput!]!) {
+    createWishlistPage(name: $name, filter: $filter) {
+      page {
+        id
+      }
+      me {
+        id
+        wishlistPages {
+          ...WishlistPageFields
+        }
+      }
+    }
+  }
+`);
+
+export const UpdateWishlistPageMutation = graphql(`
+  mutation UpdateWishlistPage($id: ID!, $name: String, $filter: [WishlistFilterChipInput!]) {
+    updateWishlistPage(id: $id, name: $name, filter: $filter) {
+      ...WishlistPageFields
+    }
+  }
+`);
+
+export const DeleteWishlistPageMutation = graphql(`
+  mutation DeleteWishlistPage($id: ID!) {
+    deleteWishlistPage(id: $id) {
+      id
+      wishlistPages {
+        ...WishlistPageFields
       }
     }
   }

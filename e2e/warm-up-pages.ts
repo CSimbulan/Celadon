@@ -53,7 +53,7 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   theme: ["/settings"],
   transfer: [],
   unown: ["/unown"],
-  wishlist: ["/wishlist"],
+  wishlist: ["/wishlist", "/wishlist/pages/000000000000000000000000"],
 };
 
 /** Every page, for a full run (signed-out pages first). */

@@ -1,7 +1,22 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-// The Wishlist: default columns, boxes cycling through the four states, Edit Columns and the
-// Cards view; the same on desktop and phones.
+// The Wishlist: default columns, boxes cycling through the four states, Edit Columns (drag order,
+// editing a column, column tags), dragging columns in the table, pages and the Cards view; the
+// same on desktop and phones.
+
+/**
+ * Moves a drag handle one place by keyboard: Space picks it up, `key` moves it, Space drops it.
+ * The arrow waits for the first "moved to" announcement (the handle over its own place), as a key
+ * pressed before the drag has measured where things can go is ignored.
+ */
+async function keyboardMove(page: Page, handle: Locator, name: string, key: string, moved: string) {
+  await handle.focus();
+  await handle.press("Space");
+  await expect(page.getByText(`${name} moved to`)).toBeAttached();
+  await page.keyboard.press(key);
+  await expect(page.getByText(moved)).toBeAttached();
+  await page.keyboard.press("Space");
+}
 
 const DEFAULTS = ["Zacian", "Zamazenta", "Necrozma", "Kyurem", "Rayquaza", "Kyogre", "Groudon"];
 
@@ -62,7 +77,7 @@ test("mark Wishlist boxes, edit the columns and see what each account needs", as
   await expect(box("Zacian for Ash")).toHaveAccessibleName("Zacian for Ash: Has");
   await expect(box("Kyurem for Ash")).toHaveAccessibleName("Kyurem for Ash: Replace");
 
-  // Edit Columns: add Shiny Rayquaza with 3 boxes, move it left, delete Kyogre.
+  // Edit Columns: add Shiny Rayquaza with 3 boxes, drag it up one, delete Kyogre.
   await page.getByRole("button", { name: "Edit Columns" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit Columns" });
   await dialog.getByRole("combobox", { name: "Pokémon" }).fill("rayquaza");
@@ -74,8 +89,40 @@ test("mark Wishlist boxes, edit the columns and see what each account needs", as
   const columns = dialog.getByRole("list", { name: "Columns" }).getByRole("listitem");
   await expect(columns.last()).toHaveAccessibleName("Shiny Rayquaza");
 
-  await dialog.getByRole("button", { name: "Move Shiny Rayquaza Left" }).click();
+  const reordered = () =>
+    page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/graphql") &&
+        !!res.request().postData()?.includes("ReorderWishlistColumns"),
+    );
+  // By keyboard: Space picks it up, an arrow moves it, Space drops it.
+  let saved = reordered();
+  const grip = dialog.getByRole("button", { name: "Drag Shiny Rayquaza" });
+  await keyboardMove(
+    page,
+    grip,
+    "Shiny Rayquaza",
+    "ArrowUp",
+    "Shiny Rayquaza moved to position 7 of 8.",
+  );
+  expect((await saved).ok()).toBe(true);
   await expect(columns.nth(DEFAULTS.length - 1)).toHaveAccessibleName("Shiny Rayquaza");
+
+  // Edit a column: its own name, a note and a new column tag.
+  await dialog.getByRole("button", { name: "New Tag" }).click();
+  const newTag = dialog.getByRole("form", { name: "New Tag" });
+  await newTag.getByRole("textbox", { name: "Name" }).fill("Swords");
+  await newTag.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("list", { name: "Column Tags" }).getByText("Swords")).toBeVisible();
+  await dialog.getByRole("button", { name: "Edit Zamazenta" }).click();
+  const edit = dialog.getByRole("form", { name: "Edit Zamazenta" });
+  await edit.getByRole("textbox", { name: "Name" }).fill("Shield Dog");
+  await edit.getByRole("textbox", { name: "Note" }).fill("For Misty");
+  await edit.getByRole("button", { name: "Column Tags" }).click();
+  await page.getByRole("option", { name: "Swords" }).click();
+  await page.keyboard.press("Escape"); // closes only the list
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("listitem", { name: "Shield Dog" })).toBeVisible();
 
   await dialog.getByRole("button", { name: "Delete Kyogre" }).click();
   await page
@@ -88,6 +135,19 @@ test("mark Wishlist boxes, edit the columns and see what each account needs", as
   await dialog.getByRole("button", { name: "Exit" }).click();
 
   await expect(table.getByRole("columnheader", { name: "Kyogre" })).toHaveCount(0);
+  await expect(table.getByRole("columnheader", { name: "Shield Dog" })).toHaveAttribute(
+    "title",
+    "Shield Dog: For Misty",
+  );
+
+  // Columns drag by their headers in the table too: Groudon one place left.
+  const headers = table.getByRole("columnheader");
+  await expect(headers.nth(DEFAULTS.length)).toHaveAccessibleName("Groudon");
+  saved = reordered();
+  const groudon = table.getByRole("button", { name: "Drag Groudon" });
+  await keyboardMove(page, groudon, "Groudon", "ArrowLeft", "Groudon moved to column 6 of 7.");
+  expect((await saved).ok()).toBe(true);
+  await expect(headers.nth(DEFAULTS.length - 1)).toHaveAccessibleName("Groudon");
   await clickBox("Shiny Rayquaza 2 of 3 for Misty");
   await expect(box("Shiny Rayquaza 2 of 3 for Misty")).toHaveAccessibleName(
     "Shiny Rayquaza 2 of 3 for Misty: Has",
@@ -98,7 +158,7 @@ test("mark Wishlist boxes, edit the columns and see what each account needs", as
   await search.fill("zac");
   await search.press("Enter");
   await expect(table.getByRole("columnheader", { name: "Zacian", exact: true })).toBeVisible();
-  await expect(table.getByRole("columnheader", { name: "Zamazenta" })).toHaveCount(0);
+  await expect(table.getByRole("columnheader", { name: "Shield Dog" })).toHaveCount(0);
   await search.fill("ash");
   await page.getByRole("option", { name: /^Ash/ }).click();
   await expect(box("Zacian for Ash")).toBeVisible();
@@ -109,7 +169,33 @@ test("mark Wishlist boxes, edit the columns and see what each account needs", as
   await expect(table.getByRole("columnheader")).toHaveCount(3); // Account, Shiny Rayquaza, Needed
   await expect(box("Shiny Rayquaza 2 of 3 for Misty")).toBeVisible();
   await page.getByRole("button", { name: "Clear Search" }).click();
-  await expect(table.getByRole("columnheader", { name: "Zamazenta" })).toBeVisible();
+  await expect(table.getByRole("columnheader", { name: "Shield Dog" })).toBeVisible();
+
+  // A page of its own: the Swords column tag and Zacian, in an order of its own.
+  await page.getByRole("button", { name: /^Page/ }).click();
+  await page.getByRole("menuitem", { name: "New Page" }).click();
+  const pageDialog = page.getByRole("dialog", { name: "New Page" });
+  await pageDialog.getByRole("textbox", { name: "Name" }).fill("Heroes");
+  const filter = pageDialog.getByRole("combobox", { name: "Show Columns With" });
+  await filter.fill("swo");
+  await page.getByRole("option", { name: /^Swords/ }).click();
+  await filter.fill("zacian");
+  await page.getByRole("option", { name: /^Zacian.*Column$/ }).click();
+  await expect(pageDialog.getByText("2 of 7 columns")).toBeVisible();
+  await pageDialog.getByRole("button", { name: "Create Page" }).click();
+  await expect(page).toHaveURL(/\/wishlist\/pages\/[0-9a-f]{24}$/);
+  await expect(page.getByRole("heading", { name: "Wishlist: Heroes" })).toBeVisible();
+  await expect(headers).toHaveCount(4); // Account, Zacian, Shield Dog, Needed
+  saved = reordered();
+  const zacianHeader = table.getByRole("button", { name: "Drag Zacian" });
+  await keyboardMove(page, zacianHeader, "Zacian", "ArrowRight", "Zacian moved to column 2 of 2.");
+  expect((await saved).ok()).toBe(true);
+  await expect(headers.nth(1)).toHaveAccessibleName("Shield Dog");
+  // All Columns keeps its own order.
+  await page.getByRole("button", { name: /^Page/ }).click();
+  await page.getByRole("menuitem", { name: "All Columns" }).click();
+  await expect(page).toHaveURL(/\/wishlist$/);
+  await expect(headers.nth(1)).toHaveAccessibleName("Zacian");
 
   // Cards: only what each account still needs (Ash has Zacian; Kyurem is to be replaced).
   await page.getByRole("button", { name: "Cards" }).click();

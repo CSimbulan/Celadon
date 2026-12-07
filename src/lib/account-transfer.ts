@@ -15,7 +15,14 @@ import {
 import { ownedPokemonSchema } from "./owned-pokemon";
 import { quantitySchema, tradeNoteSchema } from "./trade";
 import { unownLetterSchema, UNOWN_VARIANTS } from "./unown";
-import { columnCountSchema, COLUMN_COUNT_MAX, WISH_STATES } from "./wishlist";
+import {
+  columnCountSchema,
+  COLUMN_COUNT_MAX,
+  columnLabelSchema,
+  columnNoteSchema,
+  WISH_STATES,
+  WISHLIST_TAG_LIMIT,
+} from "./wishlist";
 
 // The account export file (General → Export Accounts) and what Import Accounts accepts. One JSON
 // object: the owner-level things the accounts refer to (groups, note tags, Wishlist columns, medal
@@ -118,9 +125,21 @@ export const accountExportSchema = z.object({
   groups: listOf(newGroupSchema, 1000, "groups"),
   noteTags: listOf(z.object({ name: noteTagNameSchema, color: hexColorSchema }), 200, "tags"),
   wishlistColumns: listOf(
-    z.object({ pokemon: ownedPokemonSchema, count: columnCountSchema }),
+    z.object({
+      pokemon: ownedPokemonSchema,
+      count: columnCountSchema,
+      label: columnLabelSchema.default(""),
+      note: columnNoteSchema.default(""),
+      /** Its column tags, by name (see `wishlistTags`). */
+      tags: listOf(noteTagNameSchema, WISHLIST_TAG_LIMIT, "column tags"),
+    }),
     100,
     "Wishlist columns",
+  ),
+  wishlistTags: listOf(
+    z.object({ name: noteTagNameSchema, color: hexColorSchema }),
+    200,
+    "column tags",
   ),
   /** Changed targets for built-in medals (`custom` false) and the owner's own medals. */
   medalDefinitions: listOf(

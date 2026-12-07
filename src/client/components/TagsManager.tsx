@@ -27,28 +27,42 @@ const smallButton =
   "border-border hover:bg-highlight rounded-lg border px-3 py-1.5 text-sm font-medium " +
   "focus-visible:outline-brand-text focus-visible:outline-2 focus-visible:outline-offset-2";
 
-/** A tag's name and color being edited (`tag` null: a new one). Save or Cancel ends it. */
-function TagEditor({ tag, onDone }: { tag: NoteTag | null; onDone: () => void }) {
+/**
+ * A tag's name and color being edited (`tag` null: a new one). Save or Cancel ends it. `onSave`
+ * stores it (note tags here, Wishlist column tags in Edit Columns); its error shows in the form.
+ */
+export function TagEditor({
+  tag,
+  onSave,
+  onDone,
+  placeholder = "e.g. Raid",
+}: {
+  tag: Pick<NoteTag, "name" | "color"> | null;
+  onSave: (name: string, color: string) => Promise<unknown>;
+  onDone: () => void;
+  placeholder?: string;
+}) {
   const [name, setName] = useState(tag?.name ?? "");
   const [color, setColor] = useState(tag?.color ?? DEFAULT_TAG_COLOR);
   const [problem, setProblem] = useState<string | null>(null);
-  const [create, created] = useMutation(CreateNoteTagMutation);
-  const [update, updated] = useMutation(UpdateNoteTagMutation);
-  const busy = created.loading || updated.loading;
+  const [busy, setBusy] = useState(false);
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    event.stopPropagation();
     const parsed = noteTagNameSchema.safeParse(name);
     if (!parsed.success) {
       setProblem(parsed.error.issues[0]?.message ?? "Check the name");
       return;
     }
+    setBusy(true);
     try {
-      if (tag) await update({ variables: { id: tag.id, name: parsed.data, color } });
-      else await create({ variables: { name: parsed.data, color } });
+      await onSave(parsed.data, color);
       onDone();
     } catch (err) {
       setProblem((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -70,7 +84,7 @@ function TagEditor({ tag, onDone }: { tag: NoteTag | null; onDone: () => void })
           setName(e.target.value);
           if (problem) setProblem(null);
         }}
-        placeholder="e.g. Raid"
+        placeholder={placeholder}
       />
       <ColorPicker value={color} onChange={setColor} />
       <div className="flex items-center gap-2 text-sm">
@@ -93,6 +107,12 @@ function TagEditor({ tag, onDone }: { tag: NoteTag | null; onDone: () => void })
 /** The Tags page: every note tag, to add, rename, recolor or delete. */
 export function TagsManager() {
   const { data, loading, error } = useQuery(NoteTagsQuery);
+  const [create] = useMutation(CreateNoteTagMutation);
+  const [update] = useMutation(UpdateNoteTagMutation);
+  const saveTag = (tag: NoteTag | null) => (name: string, color: string) =>
+    tag
+      ? update({ variables: { id: tag.id, name, color } })
+      : create({ variables: { name, color } });
   const tags = data?.me.noteTags ?? [];
   // Which tag is open for editing: its id, "new", or none.
   const [editing, setEditing] = useState<string | null>(null);
@@ -121,13 +141,15 @@ export function TagsManager() {
         </button>
       </div>
       {problem && <Alert tone="error">{problem}</Alert>}
-      {editing === "new" && <TagEditor tag={null} onDone={() => setEditing(null)} />}
+      {editing === "new" && (
+        <TagEditor tag={null} onSave={saveTag(null)} onDone={() => setEditing(null)} />
+      )}
       {tags.length > 0 ? (
         <ul className="flex flex-col gap-2" aria-label="Tags">
           {tags.map((tag) =>
             editing === tag.id ? (
               <li key={tag.id}>
-                <TagEditor tag={tag} onDone={() => setEditing(null)} />
+                <TagEditor tag={tag} onSave={saveTag(tag)} onDone={() => setEditing(null)} />
               </li>
             ) : (
               <li
