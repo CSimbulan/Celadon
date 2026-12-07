@@ -110,19 +110,42 @@ export function FavoriteStar({ size = 14 }: { size?: number }) {
 export const GROUP_BORDER =
   "border-[var(--group-color)] dark:border-[color-mix(in_oklab,var(--group-color),white_45%)]";
 
-/** A light wash of the group's color behind its box (opaque, so the dragged copy is too). */
-export const GROUP_TINT = "bg-[color-mix(in_oklab,var(--group-color)_28%,var(--background))]";
+/**
+ * The background of a group's box and table rows: its pastel in light themes, its deep shade in
+ * dark ones (GroupColorInfo.tint), at GROUP_TINT_PERCENT over the page color. Use with
+ * `groupBorderVar`.
+ */
+export const GROUP_TINT =
+  "bg-[color-mix(in_oklab,var(--group-tint-light)_100%,var(--background))] dark:bg-[color-mix(in_oklab,var(--group-tint-dark)_100%,var(--background))]";
+
+/**
+ * Inside a colored group's box, every line that uses the theme's border color (row and column
+ * lines, the pinned name column's edge, text boxes and buttons in the cells) takes the group's
+ * color instead, the same color as the box's own border. Use with `groupBorderVar`.
+ */
+export const GROUP_LINES =
+  "[--border:var(--group-color)] dark:[--border:color-mix(in_oklab,var(--group-color),white_45%)]";
 
 /** The background of a box for a group with no color of its own. */
 export const NEUTRAL_TINT = "bg-[color-mix(in_oklab,var(--surface)_70%,var(--background))]";
 
 export function groupBorderVar(color: GroupColorInfo | null | undefined): CSSProperties {
-  return color ? ({ "--group-color": color.background } as CSSProperties) : {};
+  return color
+    ? ({
+        "--group-color": color.background,
+        "--group-tint-light": color.tint.light,
+        "--group-tint-dark": color.tint.dark,
+      } as CSSProperties)
+    : {};
 }
 
 /**
- * A 3px strip in the group's color along one edge of an account's name cell (`left` for row
- * headers, `top` for column headers). `extra` keeps a cell's own inset shadow (a divider line).
+ * The group's mark on an account's name cell. `left` (row headers, inside a group's box): the
+ * box's own left edge, 2px in its line color (`--border`, see GROUP_LINES), drawn by the cell so it
+ * moves with the pinned column (the box's tbody has no side borders: a table border on a pinned
+ * cell stays behind when it scrolls, and shows through the pinned header). `top` (column headers,
+ * which aren't in a box): a 3px strip in the group's color. `extra` keeps a cell's own inset
+ * shadow (a divider line).
  */
 export function groupStripStyle(
   info: GroupInfo | undefined,
@@ -130,8 +153,10 @@ export function groupStripStyle(
   extra?: string,
 ): CSSProperties | undefined {
   if (!info) return extra ? { boxShadow: extra } : undefined;
-  const color = info.color?.background ?? "var(--muted)";
-  const strip = edge === "left" ? `inset 3px 0 0 ${color}` : `inset 0 3px 0 ${color}`;
+  const strip =
+    edge === "left"
+      ? "inset 2px 0 0 var(--border)"
+      : `inset 0 3px 0 ${info.color?.background ?? "var(--muted)"}`;
   return { boxShadow: extra ? `${strip}, ${extra}` : strip };
 }
 

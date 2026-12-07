@@ -181,8 +181,17 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - Tables (General, Battle Parties, Lucky Chart, Unown, Wishlist, Medals) box groups and drag like the card pages:
   both use `useGroupedDrag` and `GroupedDragContext` (`Groups.tsx`), so every fix there applies to
   both. `DraggableRows.tsx` draws a table's runs, one `<tbody>` each: a group's box (2px border in
-  its color, a tint, a label row that drags the whole group, its accounts' rows sliding inside) or
-  a single account. `TableDragContext` wraps the whole `<table>` (dnd-kit adds hidden `<div>`s).
+  its color, a background of its `GroupColorInfo.tint` (a pastel in light themes, a deep shade in dark ones) at full strength (`GROUP_TINT_PERCENT`), a label row that drags the whole group, its accounts' rows sliding inside) or
+  a single account. Inside a colored box every `--border` line takes the group's color
+  (`GROUP_LINES`). The box's top and bottom are the tbody's borders, but its sides are inset
+  shadows on cells (name cell: `groupStripStyle` "left"; last cell; the pinned label's `before:`
+  line), because a collapsed side border stays put when pinned cells scroll, shows through the
+  pinned header and doubles the name cell's line. Don't make the tbody `relative`: Firefox then
+  drops its rows' collapsed borders. Sticky cells use `bg-clip-padding` so they don't cover half
+  of the row lines; column lines next to pinned header cells are inset shadows too (Medals). The
+  table's last group gets rounded bottom corners only when the table doesn't scroll sideways: an
+  outline portaled into the table's `relative` scrolling box (`useRoundedBottom`).
+  `TableDragContext` wraps the whole `<table>` (dnd-kit adds hidden `<div>`s).
   The lifted copy is a compact name card (or the group's label and names), kept inside the table's
   scrolling box (`keepInView`); a whole row wouldn't line up outside the table. Sticky cells take
   `row.cellBg` so they match the box. A drag while sorted another way saves the order shown as the

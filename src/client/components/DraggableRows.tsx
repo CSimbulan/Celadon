@@ -9,10 +9,19 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import type { Modifier } from "@dnd-kit/core";
 import { GripVertical } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { createPortal } from "react-dom";
 import type { Team } from "@/lib/teams";
 import {
   GROUP_BORDER,
+  GROUP_LINES,
   GROUP_TINT,
   groupBorderVar,
   GroupedDragContext,
@@ -159,17 +168,72 @@ export function GroupedRows<A extends TableAccount>({
   );
 }
 
-/**
- * A group's box drawn over its last rows, with rounded bottom corners, for a box at the bottom of
- * the table: the table's rounded box would cut a plain tbody border's corners off. 11px is the
- * inside radius of `rounded-xl` with its 1px border. Above the sticky name cells (z-[1]).
- */
-const LAST_BOX =
-  "relative after:pointer-events-none after:absolute after:inset-0 after:z-[2] after:rounded-b-[11px] after:border-2 after:content-['']";
-const LAST_BOX_COLOR =
-  "after:border-[var(--group-color)] dark:after:border-[color-mix(in_oklab,var(--group-color),white_45%)]";
-
 const FADED = 0.35;
+
+/**
+ * Sticky name cells keep their background off their (collapsed) border, so the row lines and a
+ * box's top and bottom edges run unbroken under them instead of being half covered.
+ */
+const STICKY_BG_CLIP = "bg-clip-padding";
+
+/**
+ * A group's box. Its top and bottom are the tbody's own borders; its sides are drawn by the cells
+ * (the name cell's left edge, `groupStripStyle`; the last cell's right edge, here; both edges of
+ * the label row), because a table's side border stays behind pinned cells when they scroll, shows
+ * through the pinned header, and doubles the name cell's own line.
+ */
+const BOX_RIGHT_EDGE = "[&>tr>td:last-child]:shadow-[inset_-2px_0_0_var(--border)]";
+const LABEL_RIGHT_EDGE = "shadow-[inset_-2px_0_0_var(--border)]";
+/**
+ * The label row's left edge, drawn by the pinned label itself (from 4px inside the cell, `p-1`) so
+ * it stays at the table's left side when the table scrolls sideways, like the name cells' edge.
+ * A label with its own 1px border reaches 1px further.
+ */
+const LABEL_LEFT_EDGE =
+  "before:pointer-events-none before:absolute before:w-0.5 before:bg-[var(--border)] before:content-['']";
+const LABEL_LEFT_EDGE_AT = {
+  plain: "before:-inset-y-1 before:-left-1",
+  bordered: "before:-inset-y-[5px] before:-left-[5px]",
+};
+
+/**
+ * Where a box at the bottom of the table sits in the table's scrolling box (its `relative` parent),
+ * when the table doesn't scroll sideways, for an outline with rounded bottom corners that follows
+ * the box's own rounded corners. Null otherwise (the box keeps its plain bottom border).
+ */
+function useRoundedBottom(
+  body: RefObject<HTMLTableSectionElement | null>,
+  enabled: boolean,
+): { box: HTMLElement; top: number; height: number } | null {
+  const [place, setPlace] = useState<{ box: HTMLElement; top: number; height: number } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    const tbody = body.current;
+    const table = tbody?.closest("table");
+    const box = table?.parentElement;
+    if (!enabled || !tbody || !table || !box) return;
+    const measure = () => {
+      if (box.scrollWidth > box.clientWidth) {
+        setPlace(null);
+        return;
+      }
+      const outer = box.getBoundingClientRect();
+      const inner = tbody.getBoundingClientRect();
+      const top = inner.top - outer.top - box.clientTop + box.scrollTop;
+      const height = inner.height;
+      setPlace((p) =>
+        p && p.box === box && p.top === top && p.height === height ? p : { box, top, height },
+      );
+    };
+    // A ResizeObserver reports each element once when it starts watching: the first measure.
+    const observer = new ResizeObserver(measure);
+    observer.observe(table);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [body, enabled]);
+  return enabled ? place : null;
+}
 
 function Grip({
   name,
@@ -217,7 +281,7 @@ function SingleBody<A extends TableAccount>({
   );
   return (
     <tbody ref={setNodeRef} style={{ opacity: isDragging ? FADED : undefined }}>
-      {renderRow(account, { style: {}, grip, cellBg: "bg-surface" })}
+      {renderRow(account, { style: {}, grip, cellBg: `bg-surface ${STICKY_BG_CLIP}` })}
     </tbody>
   );
 }
@@ -235,7 +299,7 @@ function GroupBody<A extends TableAccount>({
   info: GroupInfo;
   colSpan: number;
   disabled: boolean;
-  /** The table's last row group: its box is drawn with rounded bottom corners. */
+  /** The table's last row group: rounded bottom corners when the table doesn't scroll sideways. */
   last: boolean;
   renderRow: (account: A, row: RowSortable) => ReactNode;
 }) {
@@ -245,19 +309,27 @@ function GroupBody<A extends TableAccount>({
   });
   const { group, color } = info;
   const tint = color ? GROUP_TINT : NEUTRAL_TINT;
+  const lineColor = color ? `${GROUP_BORDER} ${GROUP_LINES}` : "border-border";
+  const body = useRef<HTMLTableSectionElement | null>(null);
+  const rounded = useRoundedBottom(body, last);
   return (
     <tbody
-      ref={setNodeRef}
+      ref={(node) => {
+        setNodeRef(node);
+        body.current = node;
+      }}
       aria-label={`${group.name} group`}
       style={{ opacity: isDragging ? FADED : undefined, ...groupBorderVar(color) }}
-      className={
-        last
-          ? `${LAST_BOX} ${color ? LAST_BOX_COLOR : "after:border-border"} ${tint}`
-          : `border-2 ${color ? GROUP_BORDER : "border-border"} ${tint}`
-      }
+      // Not positioned (the rounded outline is drawn outside the table, below): Firefox drops the
+      // row lines of a positioned tbody.
+      className={`${rounded ? "border-t-2" : "border-y-2"} ${lineColor} ${tint} ${BOX_RIGHT_EDGE}`}
     >
       <tr>
-        <th scope="rowgroup" colSpan={colSpan} className="p-1 text-left font-normal">
+        <th
+          scope="rowgroup"
+          colSpan={colSpan}
+          className={`p-1 text-left font-normal ${LABEL_RIGHT_EDGE}`}
+        >
           <div
             ref={setActivatorNodeRef}
             {...attributes}
@@ -267,6 +339,7 @@ function GroupBody<A extends TableAccount>({
             className={
               "sticky left-1 flex min-h-8 w-fit max-w-[min(36rem,80vw)] touch-none flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-1 " +
               (disabled ? "" : "cursor-grab active:cursor-grabbing ") +
+              `${LABEL_LEFT_EDGE} ${color ? LABEL_LEFT_EDGE_AT.plain : LABEL_LEFT_EDGE_AT.bordered} ` +
               (color ? "" : "bg-surface text-foreground border-border border")
             }
           >
@@ -284,11 +357,20 @@ function GroupBody<A extends TableAccount>({
             key={account.id}
             account={account}
             disabled={disabled}
-            cellBg={tint}
+            cellBg={`${tint} ${STICKY_BG_CLIP}`}
             renderRow={renderRow}
           />
         ))}
       </SortableContext>
+      {rounded &&
+        createPortal(
+          <div
+            aria-hidden
+            style={{ top: rounded.top, height: rounded.height, ...groupBorderVar(color) }}
+            className={`pointer-events-none absolute inset-x-0 z-[1] rounded-b-[11px] border-2 border-t-0 ${lineColor}`}
+          />,
+          rounded.box,
+        )}
     </tbody>
   );
 }

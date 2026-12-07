@@ -117,13 +117,21 @@ const ICON_FILL: Record<Rank, string> = {
   plain: "",
 };
 
-/** A large party icon's border, from its Pokémon's level rank (transparent for the lowest). */
-const ICON_BORDER: Record<Rank, string> = {
+/** A very small shadow under a ranked large party icon's colored border. */
+const RANKED_BORDER_SHADOW = "shadow-[0_1px_2px_rgb(0_0_0/0.4)]";
+
+/**
+ * A large party icon's border color, from its Pokémon's level rank (none for the lowest). It is
+ * drawn as a layer on top (z-10, over the icon's own 3px transparent border) so the Pokémon
+ * shadows of neighbouring icons never cover it. PartyIcons isolates these layers, so they stay
+ * under the table's sticky headers.
+ */
+const ICON_BORDER: Record<Rank, string | null> = {
   gold: "border-rank-gold",
   purple: "border-rank-purple",
   blue: "border-rank-blue",
   orange: "border-rank-orange",
-  plain: "border-transparent",
+  plain: null,
 };
 
 /** A soft black shadow under a party icon's Pokémon (its picture only, not the badges). */
@@ -147,7 +155,7 @@ function IconBadge({
       alt=""
       width={size}
       height={size}
-      className={`absolute object-contain ${className}`}
+      className={`absolute z-20 object-contain ${className}`}
       style={{ width: size, height: size }}
     />
   );
@@ -174,7 +182,7 @@ function PartyIcons({
   return (
     <span
       aria-hidden
-      className={`grid w-fit place-items-center gap-0.5 ${perRow === 6 ? "grid-cols-6" : "grid-cols-3"}`}
+      className={`isolate grid w-fit place-items-center gap-0.5 ${perRow === 6 ? "grid-cols-6" : "grid-cols-3"}`}
     >
       {Array.from({ length: PARTY_MAX }, (_, i) => {
         const m = party.members[i];
@@ -193,9 +201,14 @@ function PartyIcons({
           ) : (
             <span
               key={i}
-              className={`relative grid place-items-center rounded-md border-[3px] ${ICON_BORDER[rank]}`}
+              className="relative grid place-items-center rounded-md border-[3px] border-transparent"
               style={{ width: size, height: size }}
             >
+              {ICON_BORDER[rank] && (
+                <span
+                  className={`pointer-events-none absolute -inset-[3px] z-10 rounded-md border-[3px] ${ICON_BORDER[rank]} ${RANKED_BORDER_SHADOW}`}
+                />
+              )}
               <span className={ICON_SHADOW}>
                 <PokemonAvatar pokemon={m.pokemon} size={size - 6} shiny={m.shiny} />
               </span>
@@ -472,7 +485,7 @@ export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
                 the account column and the sideways scrollbar all stay in view. */}
             <div
               ref={gridBoxRef}
-              className="border-border bg-surface w-fit max-w-full overflow-auto rounded-xl border"
+              className="border-border bg-surface relative w-fit max-w-full overflow-auto rounded-xl border"
               style={{ maxHeight: gridHeight }}
             >
               <TableDragContext drag={drag}>

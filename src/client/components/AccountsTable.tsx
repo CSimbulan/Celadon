@@ -208,7 +208,7 @@ export function AccountsTable({
 
       {problem && <Alert tone="error">{problem}</Alert>}
 
-      <div className="border-border bg-surface w-full overflow-x-auto rounded-xl border">
+      <div className="border-border bg-surface relative w-full overflow-x-auto rounded-xl border">
         <TableDragContext drag={drag}>
           <table className="w-full border-collapse text-sm">
             <thead>

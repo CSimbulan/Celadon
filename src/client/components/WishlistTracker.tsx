@@ -31,6 +31,7 @@ import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
+import { NAME_DIVIDER } from "./TableBox";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 import { BoxSample, neededText, slotsFor, useWishBoxes } from "./WishBoxes";
 import { columnName, WishlistColumnsDialog, type WishlistColumn } from "./WishlistColumnsDialog";
@@ -232,19 +233,19 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
               Nothing matches. Try another search or filter.
             </p>
           ) : view === "list" ? (
-            <div className="border-border bg-surface w-fit max-w-full overflow-x-auto rounded-xl border">
+            <div className="border-border bg-surface relative w-fit max-w-full overflow-x-auto rounded-xl border">
               <TableDragContext drag={drag}>
                 <table className="border-collapse text-sm">
                   <thead>
                     <tr>
-                      <th className="bg-surface sticky left-0 z-[1]">
+                      <th className={`bg-surface sticky left-0 z-[1] ${NAME_DIVIDER}`}>
                         <span className="sr-only">Account</span>
                       </th>
-                      {shownColumns.map((c) => (
+                      {shownColumns.map((c, i) => (
                         <th
                           key={c.id}
                           scope="col"
-                          className="border-border border-l px-2 py-2 align-bottom"
+                          className={`px-2 py-2 align-bottom ${i > 0 ? "border-border border-l" : ""}`}
                         >
                           <span className="flex flex-col items-center gap-0.5">
                             {avatar(c, 36)}
@@ -256,7 +257,7 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
                       ))}
                       <th
                         scope="col"
-                        className="text-muted border-border border-l px-3 py-2 text-left align-bottom text-xs font-semibold"
+                        className={`text-muted px-3 py-2 text-left align-bottom text-xs font-semibold ${shownColumns.length ? "border-border border-l" : ""}`}
                       >
                         Needed
                       </th>
@@ -269,7 +270,11 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
                       <tr ref={row.setNode} style={row.style} className="border-border border-t">
                         <th
                           scope="row"
-                          style={groupStripStyle(infoOf(account))}
+                          style={groupStripStyle(
+                            infoOf(account),
+                            "left",
+                            "inset -1px 0 0 var(--border)",
+                          )}
                           className={`${row.cellBg} sticky left-0 z-[1] px-2 py-1.5 text-left font-medium whitespace-nowrap sm:px-3`}
                         >
                           <span className="flex items-center gap-2">
@@ -282,12 +287,17 @@ export function WishlistTracker({ scopeId }: { scopeId?: string } = {}) {
                             )}
                           </span>
                         </th>
-                        {shownColumns.map((c) => (
-                          <td key={c.id} className="border-border border-l px-2 py-1.5">
+                        {shownColumns.map((c, i) => (
+                          <td
+                            key={c.id}
+                            className={`px-2 py-1.5 ${i > 0 ? "border-border border-l" : ""}`}
+                          >
                             <span className="flex justify-center gap-1">{boxes(account, c)}</span>
                           </td>
                         ))}
-                        <td className="border-border border-l px-3 font-semibold tabular-nums">
+                        <td
+                          className={`px-3 font-semibold tabular-nums ${shownColumns.length ? "border-border border-l" : ""}`}
+                        >
                           {neededShown(account)}
                         </td>
                       </tr>

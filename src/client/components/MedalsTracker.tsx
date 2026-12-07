@@ -66,6 +66,15 @@ const CATEGORY_ROW = "h-7";
 const UNDER_CATEGORY_ROW = "top-7";
 
 /**
+ * A category's first column's left line, drawn by the cells (an inset shadow) rather than a table
+ * border: a border stays behind the pinned header when it scrolls, letting the rows show through,
+ * and the first category has none (the account column's own edge is its line).
+ */
+const COLUMN_LINE = "shadow-[inset_1px_0_0_var(--border)]";
+/** The same, with the header's bottom line (HEADER_DIVIDER). */
+const HEADER_COLUMN_LINE = "shadow-[inset_1px_0_0_var(--border),inset_0_-1px_0_var(--border)]";
+
+/**
  * Above this many cells (rows × medals), a row far from view draws one empty cell until it's
  * scrolled near (300 accounts × 72 medals drew 120k elements and took ~8 s).
  */
@@ -168,7 +177,7 @@ const MedalCells = memo(function MedalCells({
         key={medal.id}
         data-medal-col={i}
         style={{ width, minWidth: width, maxWidth: width }}
-        className={`p-0.5 align-middle ${firstOfCategory ? "border-border border-l" : ""}`}
+        className={`p-0.5 align-middle ${firstOfCategory && i > 0 ? COLUMN_LINE : ""}`}
       >
         <button
           type="button"
@@ -449,7 +458,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
             // column and the sideways scrollbar stay in view.
             <div
               ref={boxRef}
-              className="border-border bg-surface w-fit max-w-full overflow-auto rounded-xl border"
+              className="border-border bg-surface relative w-fit max-w-full overflow-auto rounded-xl border"
               style={{ maxHeight: boxHeight }}
             >
               {hoveredCol >= 0 && (
@@ -465,12 +474,12 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                       >
                         <span className="sr-only">Account</span>
                       </th>
-                      {groups.map(({ category, medals }) => (
+                      {groups.map(({ category, medals }, g) => (
                         <th
                           key={category}
                           scope="colgroup"
                           colSpan={medals.length}
-                          className={`bg-surface border-border sticky top-0 z-[2] border-l p-0 text-left ${CATEGORY_ROW}`}
+                          className={`bg-surface sticky top-0 z-[2] p-0 text-left ${CATEGORY_ROW} ${g > 0 ? COLUMN_LINE : ""}`}
                         >
                           <span className="text-muted block truncate px-2 text-xs font-semibold tracking-wide uppercase">
                             {CATEGORY_LABELS[category]}
@@ -479,7 +488,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                       ))}
                     </tr>
                     <tr>
-                      {groups.map(({ medals }) =>
+                      {groups.map(({ medals }, g) =>
                         medals.map((medal, i) => (
                           <th
                             key={medal.id}
@@ -487,7 +496,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                             style={columnStyle}
                             onMouseEnter={() => setHoveredMedal(medal.id)}
                             onMouseLeave={() => setHoveredMedal(null)}
-                            className={`sticky z-[2] p-0 ${UNDER_CATEGORY_ROW} ${HEADER_DIVIDER} ${i === 0 ? "border-border border-l" : ""} ${hoveredMedal === medal.id ? HEADER_HIGHLIGHT : "bg-surface"}`}
+                            className={`sticky z-[2] p-0 ${UNDER_CATEGORY_ROW} ${i === 0 && g > 0 ? HEADER_COLUMN_LINE : HEADER_DIVIDER} ${hoveredMedal === medal.id ? HEADER_HIGHLIGHT : "bg-surface"}`}
                           >
                             <button
                               type="button"

@@ -438,7 +438,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
               )}
               {/* Wider screens: every account against every other. */}
               {showTable && accounts.length > 0 && (
-                <div className="border-border bg-surface w-fit max-w-full overflow-x-auto rounded-xl border">
+                <div className="border-border bg-surface relative w-fit max-w-full overflow-x-auto rounded-xl border">
                   <TableDragContext drag={drag}>
                     <table className="border-collapse text-sm">
                       <thead>
