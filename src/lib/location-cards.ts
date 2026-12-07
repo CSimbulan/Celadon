@@ -277,6 +277,8 @@ export const LOCATION_CARDS = [
   "sb_TeamLeader_red",
   "sb_TeamLeader_yellow",
   "sb_WorldSpecial_Blue",
+  "sb_zacian_go_fest_2025",
+  "sb_zamazenta_go_fest_2025",
 ] as const;
 export type LocationCard = (typeof LOCATION_CARDS)[number];
 
@@ -337,6 +339,9 @@ const WORDS: Record<string, string> = {
 const LABELS: Partial<Record<LocationCard, string>> = {
   // A new version of GO Fest 2026 Global, not a second background.
   sb_gofest2026_global_2: "GO Fest 2026 Global",
+  // Named like "GO Fest 2025 Eternatus", not "Zacian Go Fest 2025".
+  sb_zacian_go_fest_2025: "GO Fest 2025 Zacian",
+  sb_zamazenta_go_fest_2025: "GO Fest 2025 Zamazenta",
 };
 
 /** Joining words that stay lower case inside a name. */

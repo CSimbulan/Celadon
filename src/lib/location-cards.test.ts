@@ -56,6 +56,8 @@ describe("location card names", () => {
     ["lc_ESA_ciudadDeLasArtes", "ESA Ciudad de las Artes"],
     ["sb_9thAnniversary", "9th Anniversary"],
     ["sb_10thAnniversary", "10th Anniversary"],
+    ["sb_zacian_go_fest_2025", "GO Fest 2025 Zacian"],
+    ["sb_zamazenta_go_fest_2025", "GO Fest 2025 Zamazenta"],
     ["sb_2024_decemberCdRecap", "December Community Day Recap 2024"],
     ["sb_Season18_MightAndMastery", "Season 18 Might and Mastery"],
     ["sb_GoTour2026_x", "GO Tour 2026 X"],

@@ -331,6 +331,25 @@ describe("parsePokemonList", () => {
     expect(kingambit!.eliteMoves).toEqual(["KOWTOW_CLEAVE"]);
   });
 
+  it("gives Darkrai Foul Play as a regular move", () => {
+    const [darkrai] = parsePokemonList([
+      {
+        pokemonId: "DARKRAI",
+        dexNumber: 491,
+        data: {
+          pokemonSettings: {
+            type: "POKEMON_TYPE_DARK",
+            quickMoves: ["SNARL_FAST"],
+            cinematicMoves: ["DARK_PULSE"],
+            eliteCinematicMove: ["SLUDGE_BOMB"],
+          },
+        },
+      },
+    ]);
+    expect(darkrai!.chargedMoves).toEqual(["DARK_PULSE", "SLUDGE_BOMB", "FOUL_PLAY"]);
+    expect(darkrai!.eliteMoves).toEqual(["SLUDGE_BOMB"]);
+  });
+
   it("refuses something that isn't a list", () => {
     expect(() => parsePokemonList({ error: "Missing or invalid API key" })).toThrow();
   });

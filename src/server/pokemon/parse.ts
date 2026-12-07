@@ -91,6 +91,14 @@ const EXTRA_ELITE_CHARGED: Record<string, string[]> = {
   KINGAMBIT: ["KOWTOW_CLEAVE"],
 };
 
+/**
+ * Regular charged moves (a Charged TM teaches them) the game data doesn't list for a Pokémon yet,
+ * added by form id: Darkrai learns Foul Play.
+ */
+const EXTRA_CHARGED: Record<string, string[]> = {
+  DARKRAI: ["FOUL_PLAY"],
+};
+
 type Details = Pick<PokemonEntry, "stats" | "fastMoves" | "chargedMoves" | "eliteMoves">;
 
 /** Base stats and moves; a form without its own takes `fallback`'s (the base Pokémon's). */
@@ -231,6 +239,10 @@ export function parsePokemonList(list: unknown): PokemonEntry[] {
       if (!moves) continue;
       entry.fastMoves = [...new Set([...entry.fastMoves, ...moves.fast])];
       entry.chargedMoves = [...new Set([...entry.chargedMoves, ...moves.charged])];
+    }
+    for (const entry of entries.slice(first)) {
+      const added = EXTRA_CHARGED[entry.id];
+      if (added) entry.chargedMoves = [...new Set([...entry.chargedMoves, ...added])];
     }
     for (const entry of entries.slice(first)) {
       const added = EXTRA_ELITE_CHARGED[entry.id];
