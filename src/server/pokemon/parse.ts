@@ -80,9 +80,13 @@ const moveIds = (list: unknown): string[] =>
 /**
  * Elite moves the game data never ties to a Pokémon, added by form id. Keldeo becomes Resolute
  * only when it knows Secret Sword (from an event or an Elite TM), so neither form lists it.
+ * Dialga's and Palkia's Origin Formes have Roar of Time and Spacial Rend, which the game data
+ * defines as moves but never lists for either.
  */
 const EXTRA_ELITE_CHARGED: Record<string, string[]> = {
   KELDEO_RESOLUTE: ["SECRET_SWORD"],
+  DIALGA_ORIGIN: ["ROAR_OF_TIME"],
+  PALKIA_ORIGIN: ["SPACIAL_REND"],
 };
 
 type Details = Pick<PokemonEntry, "stats" | "fastMoves" | "chargedMoves" | "eliteMoves">;

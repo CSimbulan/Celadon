@@ -280,6 +280,38 @@ describe("parsePokemonList", () => {
     expect(byId.KELDEO_ORDINARY!.chargedMoves).toEqual(["SACRED_SWORD"]);
   });
 
+  it("gives Dialga and Palkia Origin their signature moves as elite moves", () => {
+    const form = (form: string, charged: string) => ({
+      form,
+      data: {
+        pokemonSettings: {
+          type: "POKEMON_TYPE_DRAGON",
+          form,
+          quickMoves: ["DRAGON_BREATH_FAST"],
+          cinematicMoves: [charged],
+        },
+      },
+    });
+    const entries = parsePokemonList(
+      [
+        ["DIALGA", 483, "IRON_HEAD"],
+        ["PALKIA", 484, "AQUA_TAIL"],
+      ].map(([species, dex, charged]) => ({
+        pokemonId: species,
+        dexNumber: dex,
+        ...form(String(species), String(charged)),
+        forms: [form(`${species}_ORIGIN`, String(charged))],
+      })),
+    );
+    const byId = Object.fromEntries(entries.map((p) => [p.id, p]));
+    expect(byId.DIALGA_ORIGIN!.chargedMoves).toEqual(["IRON_HEAD", "ROAR_OF_TIME"]);
+    expect(byId.DIALGA_ORIGIN!.eliteMoves).toEqual(["ROAR_OF_TIME"]);
+    expect(byId.PALKIA_ORIGIN!.chargedMoves).toEqual(["AQUA_TAIL", "SPACIAL_REND"]);
+    expect(byId.PALKIA_ORIGIN!.eliteMoves).toEqual(["SPACIAL_REND"]);
+    expect(byId.DIALGA!.chargedMoves).toEqual(["IRON_HEAD"]);
+    expect(byId.PALKIA!.chargedMoves).toEqual(["AQUA_TAIL"]);
+  });
+
   it("refuses something that isn't a list", () => {
     expect(() => parsePokemonList({ error: "Missing or invalid API key" })).toThrow();
   });
