@@ -3,7 +3,7 @@
 
 import type { ReactNode } from "react";
 import { ivPercent, ivRank, levelRank, percentRank, type Rank } from "@/lib/battle-rank";
-import { gameImage, STATUS_ICONS } from "@/lib/game-images";
+import { gameImage, MAX_ICONS, STATUS_ICONS } from "@/lib/game-images";
 import { locationCardLabel, locationCardUrl } from "@/lib/location-cards";
 import { MOVE_TYPES } from "@/lib/move-types";
 import { baseName, moveLabel, type OwnedPokemonView } from "./OwnedPokemon";
@@ -56,7 +56,7 @@ const RANK_BORDER: Record<Rank, string> = {
 
 /** The classes of a filled card's outer element (a button): its size and level-rank border. */
 export const tileClass = (pokemon: OwnedPokemonView) =>
-  `bg-background/40 hover:bg-highlight relative flex flex-col items-center rounded-lg border-[3px] px-0.5 py-1 text-center text-xs leading-4 transition-colors ${SLOT_SIZE} ${
+  `bg-background/40 hover:bg-highlight relative isolate flex flex-col items-center rounded-lg border-[3px] px-0.5 py-1 text-center text-xs leading-4 transition-colors ${SLOT_SIZE} ${
     RANK_BORDER[levelRank(pokemon.level)]
   }`;
 
@@ -85,6 +85,59 @@ function StatusBadge({ icon, label }: { icon: keyof typeof STATUS_ICONS; label: 
   );
 }
 
+/** The Max symbols trimmed of their empty edges are 509×390 (Gigantamax) and 507×388 (Dynamax). */
+const MAX_SYMBOL_RATIO = 509 / 390;
+
+/**
+ * The game's Dynamax or Gigantamax symbol behind a Max Pokémon, sized and placed as on the game's
+ * Pokémon screen, calibrated on Lapras. In the game the symbol is about 0.72 of Lapras's width and
+ * 0.53 of its height, its left edge 0.66 of the way across Lapras and its top 0.16 of Lapras's
+ * height above Lapras's. Lapras's icon here is wider than the game's model (64×51 in a 64px
+ * picture), so the size matches by area: for a `picture`-px picture centred horizontally,
+ * `pictureTop` px down its containing block, the symbol is 31/64 of the picture tall, starts 10/64
+ * of it right of the centre and 1.5/64 of it above the picture's top. Solid, with a 1px white
+ * outline on every card. It's on layer 1: above the picture band's background, below the
+ * picture and the lines (layer 2) and the badges and type icons (layer 3); the card needs `isolate`
+ * so these layers stay inside it. `decorative` leaves it out of the accessible name and tooltip,
+ * for a card whose label already says Dynamax or Gigantamax.
+ */
+export function MaxSymbol({
+  pokemon,
+  picture,
+  pictureTop,
+  decorative = false,
+}: {
+  pokemon: { dynamax: boolean; gigantamax: boolean };
+  picture: number;
+  pictureTop: number;
+  decorative?: boolean;
+}) {
+  if (!pokemon.dynamax && !pokemon.gigantamax) return null;
+  const label = pokemon.gigantamax ? "Gigantamax" : "Dynamax";
+  const height = Math.round((picture * 31) / 64);
+  const width = Math.round(height * MAX_SYMBOL_RATIO);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- Cloudinary sizes it (src/lib/game-images.ts)
+    <img
+      src={gameImage(MAX_ICONS[pokemon.gigantamax ? "gigantamax" : "dynamax"], {
+        width,
+        trim: true,
+      })}
+      alt={decorative ? "" : label}
+      title={decorative ? undefined : label}
+      width={width}
+      height={height}
+      className="pointer-events-none absolute z-[1] [filter:drop-shadow(1px_0_0_#fff)_drop-shadow(-1px_0_0_#fff)_drop-shadow(0_1px_0_#fff)_drop-shadow(0_-1px_0_#fff)]"
+      style={{
+        width,
+        height,
+        top: Math.max(0, pictureTop - Math.round((picture * 1.5) / 64)),
+        left: `calc(50% + ${Math.round((picture * 10) / 64)}px)`,
+      }}
+    />
+  );
+}
+
 function Missing() {
   return <span className="text-muted">–</span>;
 }
@@ -95,7 +148,7 @@ export function CornerCount({ children, label }: { children: ReactNode; label?: 
     <span
       aria-hidden={label ? undefined : true}
       aria-label={label}
-      className="bg-gold text-on-gold absolute top-0.5 right-0.5 z-[1] grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold"
+      className="bg-gold text-on-gold absolute top-0.5 right-0.5 z-[3] grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold"
     >
       {children}
     </span>
@@ -120,9 +173,11 @@ export function PokemonTileBody({
   return (
     <>
       {corner}
+      {/* The picture is 4px below the top of the card's padding (the band's pt-1). */}
+      <MaxSymbol pokemon={member} picture={PICTURE} pictureTop={4} />
       {/* Badges in the card's top-left corner, shiny first, one above the other. */}
       {(member.shiny || member.shadow || member.purified) && (
-        <span className="absolute top-0.5 left-0.5 z-[1] flex flex-col gap-0.5">
+        <span className="absolute top-0.5 left-0.5 z-[3] flex flex-col gap-0.5">
           {member.shiny && <StatusBadge icon="shiny" label="Shiny" />}
           {(member.shadow || member.purified) && (
             <StatusBadge
@@ -147,7 +202,7 @@ export function PokemonTileBody({
       >
         {/* On a background, a soft white glow around the Pokémon keeps it clear of the scene. */}
         <span
-          className={`flex shrink-0 ${
+          className={`relative z-[2] flex shrink-0 ${
             member.locationCard
               ? "[&_img]:[filter:drop-shadow(0_0_3px_rgb(255_255_255/0.9))_drop-shadow(0_0_6px_rgb(255_255_255/0.6))]"
               : ""
@@ -164,7 +219,7 @@ export function PokemonTileBody({
           )}
         </span>
         {types.length > 0 && (
-          <span className="absolute right-0.5 bottom-0.5 flex flex-col gap-1">
+          <span className="absolute right-0.5 bottom-0.5 z-[3] flex flex-col gap-1">
             {types.map((t) => (
               // A white ring keeps the icon clear on a background scene.
               <span key={t} className="flex rounded-full ring-1 ring-white">
@@ -174,7 +229,7 @@ export function PokemonTileBody({
           </span>
         )}
       </span>
-      <span className="flex w-full min-w-0 flex-col items-center">
+      <span className="relative z-[2] flex w-full min-w-0 flex-col items-center">
         <span className="max-w-full truncate text-sm leading-5 font-medium">
           {baseName(member)}
         </span>

@@ -24,6 +24,7 @@ export function gameImage(
     width,
     height,
     keepTop,
+    trim,
   }: {
     width?: number;
     height?: number;
@@ -32,6 +33,8 @@ export function gameImage(
      * strip at the bottom). Both sizes are needed: with a height only, Cloudinary crops a square.
      */
     keepTop?: { width: number; height: number };
+    /** First cut off the empty (transparent) space around the image. */
+    trim?: boolean;
   } = {},
 ): string {
   const transform = [
@@ -44,7 +47,7 @@ export function gameImage(
     .filter(Boolean)
     .join(",");
   const crop = keepTop ? `c_crop,g_north,w_${keepTop.width},h_${keepTop.height}/` : "";
-  return `${BASE}${crop}${transform}/${path}`;
+  return `${BASE}${trim ? "e_trim/" : ""}${crop}${transform}/${path}`;
 }
 
 /**
@@ -110,6 +113,15 @@ export const STATUS_ICONS = {
   shiny: "v1796149282/Pokemon-Go-Assets/status-icons/shiny_icon.png",
   shadow: "v1796148563/Pokemon-Go-Assets/status-icons/ic_shadow.png",
   purified: "v1796148572/Pokemon-Go-Assets/status-icons/ic_purified.png",
+} as const;
+
+/**
+ * The game's Dynamax (pink outline) and Gigantamax (solid magenta) symbols (512×512, from the
+ * Pokémon GO wiki), shown behind a Max Pokémon on its card.
+ */
+export const MAX_ICONS = {
+  dynamax: "v1796614899/Pokemon-Go-Assets/status-icons/ic_dynamax.png",
+  gigantamax: "v1796614899/Pokemon-Go-Assets/status-icons/ic_gigantamax.png",
 } as const;
 
 /** Round type badges (64×64). */

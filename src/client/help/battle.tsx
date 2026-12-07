@@ -168,7 +168,8 @@ export function battleTypeHelp(typeLabel: string): HelpTopic {
           <HelpList>
             <li>
               The picture, with its background if it has one and its types in the corner; shiny,
-              shadow or purified badges top left, and its open notes top right.
+              shadow or purified badges top left, and its open notes top right. A Max Pokémon has
+              the Dynamax or Gigantamax symbol in the top right, behind everything else.
             </li>
             <li>
               Level and CP. If you didn&apos;t enter the CP, it&apos;s worked out from the level,
