@@ -259,7 +259,9 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   General has Mark as Favorite and Mark as Main. A star (`FavoriteStar`) and a gold Main tag
   (`AccountMarks.tsx`) show beside the name on General and in the side nav. Favorites Only
   (`GroupFilterBar`, `passesGroupFilter`) keeps starred accounts and accounts in starred groups,
-  and shows once there's a group or a starred account. There's at most one main account per owner
+  and shows once there's a group or a starred account. The group tag dropdown that sat beside it
+  was removed (the owner asked): every search's text matches group tags instead (`accountText`).
+  There's at most one main account per owner
   (a unique partial index on `{ ownerId, main }`): `setMainAccount` unmarks the old one (which
   keeps its star and place), stars the new one and moves it to the top of the General order once
   (it can be dragged away after). The main account can't be unstarred (`updateAccount` refuses).
@@ -295,7 +297,7 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   last. Typed text searches at once. Account and group chips follow renames and drop out when
   deleted or hidden. Dragging is off while anything is picked or typed.
 - Text (typed or a chip) matches a Pokémon's name with its tags, its whole dex number, data tag
-  labels, and the account's name, group and team (not No Team). One text chip can combine parts
+  labels, and the account's name, group, group tags and team (not No Team). One text chip can combine parts
   (`parseExpr`): "," is or, "&" is and, read left to right with neither first; brackets group.
   Each part is plain text. Combined text only offers itself as a suggestion.
 - Two ways to combine chips: the Outbox ORs everything (`matchesAny`, the owner asked). Pages of
@@ -309,8 +311,8 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - The suggestion list isn't modal (`modal={false}`) and is named "Suggestions": while it's open
   the page must stay reachable (it stays open when picking several).
 - Pages without Pokémon (General, Lucky Chart, Unown, Medals, and new ones like them) use
-  `useAccountsOnlySearch`: the same box without tags. Text matches the account's name, group, team
-  and friend or referral code (the page's query must load both codes). `matches` ORs every chip.
+  `useAccountsOnlySearch`: the same box without tags. Text matches the account's name, group, group
+  tags, team and friend or referral code (the page's query must load both codes). `matches` ORs every chip.
   General and Unown hide accounts that don't match; the Lucky Chart hides rows only (every account
   stays a column, and on phones a friend in the list).
 - A page with its own things passes them as `items` (kind "item", named by `itemLabel`). Medals
@@ -483,6 +485,21 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   scene behind it) and name; shiny/purified icons top-left, X top-right, ×quantity bottom-right,
   a note icon bottom-left. Other tags show in the tooltip and Edit. Clicking it opens Edit
   (quantity is changed there).
+- Pokémon order inside an account: Sort Pokémon By (`PokemonSortBy`, `outboxComparator` and
+  `OUTBOX_POKEMON_SORTS` in `src/lib/trade.ts`, saved per device as `celadon.outboxPokemonSort`,
+  shared with Bulk): Your Order (the default), Pokédex Number, Name, Quantity, Date Added. The
+  account dropdown is labelled Sort Accounts By here (`SortBy`'s `label`) so the two don't read
+  alike. Your Order is `TradeFodder.position` (0, 1, 2…), set by `reorderTradeFodder(ids, bulk)`, whose ids
+  can span accounts (each account's entries take the order they're listed in); entries without one (never dragged, or
+  added since) come after, oldest first (`compareOutboxPosition`; the list queries return this
+  order). Undo passes the removed entry's `position` to `addTradeFodder`; export lists entries in
+  this order and import numbers them. Tiles drag within their account only (`OutboxPokemonList`
+  in `OutboxTile.tsx`, its own `DndContext` inside the account's card, like battle slots): by the
+  picture button, mouse after 4px, touch after a 200ms hold (no `touch-none`, so swipes over
+  tiles still scroll), keyboard with Space only (Enter still opens Edit). A drag in Your Order sends only that
+  account's ids; a drag while sorted another way sends every account's entries on the page (hidden
+  accounts' too) in that sort, with the move, and switches to Your Order, like dragging accounts
+  (`saveAll` in `Groups.tsx`), so no other account jumps back to an older order. Off while the search filters.
 - Adding a Pokémon an entry already has (same tags and details) adds to its quantity and joins
   the notes (`joinTradeNotes` in `src/lib/trade.ts`, and the same rule in the `addTradeFodder`
   pipeline): the one that has a note, or both on separate lines, cut to 500. Editing an entry to

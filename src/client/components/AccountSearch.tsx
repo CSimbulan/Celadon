@@ -80,6 +80,7 @@ function useSearchBase<A extends SearchAccount>({
   const [picked, setPicked] = useState<SearchChip[]>([]);
 
   const groupName = (a: A) => (a.groupId && groupInfo.get(a.groupId)?.group.name) || "";
+  const groupTags = (a: A) => (a.groupId && groupInfo.get(a.groupId)?.group.tags) || [];
   const accountChips: SearchChip[] = accounts.map((a) => ({
     kind: "account",
     id: a.id,
@@ -100,10 +101,11 @@ function useSearchBase<A extends SearchAccount>({
   );
 
   const accountTarget = (a: A) => ({ accountId: a.id, groupId: a.groupId, team: a.team });
-  /** The text that finds the account itself: name, group, team and codes. */
+  /** The text that finds the account itself: name, group (and its tags), team and codes. */
   const accountText = (a: A) => [
     a.name,
     groupName(a),
+    ...groupTags(a),
     a.team !== "NONE" ? TEAM_INFO[a.team].label : "",
     ...(a.friendCode ? [a.friendCode, formatFriendCode(a.friendCode)] : []),
     a.referralCode ?? "",

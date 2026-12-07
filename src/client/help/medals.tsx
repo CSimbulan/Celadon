@@ -70,7 +70,7 @@ export const medalsHelp: HelpTopic = {
 
       <SearchHelp
         example="(ash, misty) & gym"
-        finds="Text matches a medal's name, what it counts and its category, and an account's name, group, team, friend code and referral code."
+        finds="Text matches a medal's name, what it counts and its category, and an account's name, group, group tags, team, friend code and referral code."
         picks="Medal suggestions are offered too. Account, group and team chips pick the rows; medal and text chips pick the columns. An account shows if a chip picked it or any of its medals matches."
       />
 

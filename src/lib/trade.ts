@@ -33,6 +33,72 @@ export function joinTradeNotes(kept: string, added: string): string {
   return `${a}\n${b}`.slice(0, TRADE_NOTE_MAX).trimEnd();
 }
 
+/**
+ * Compares entries by their place in their account's own Outbox order (`position`, set by
+ * dragging); ones without a place come after. Sort an oldest-first list with it, since ties keep
+ * their order.
+ */
+export function compareOutboxPosition(
+  a: { position?: number | null },
+  b: { position?: number | null },
+) {
+  const at = (e: { position?: number | null }) => e.position ?? Number.MAX_SAFE_INTEGER;
+  return at(a) - at(b);
+}
+
+/**
+ * The Outbox's Sort Pokémon By choices (the order inside each account), remembered per device.
+ * "own" is the order set by dragging, and the default.
+ */
+export const OUTBOX_POKEMON_SORTS = ["own", "dex", "name", "quantity", "added"] as const;
+export type OutboxPokemonSort = (typeof OUTBOX_POKEMON_SORTS)[number];
+
+export const OUTBOX_POKEMON_SORT_LABELS: Record<OutboxPokemonSort, string> = {
+  own: "Your Order",
+  dex: "Pokédex Number",
+  name: "Name",
+  quantity: "Quantity",
+  added: "Date Added",
+};
+
+type SortableEntry = {
+  id: string;
+  quantity: number;
+  /** ISO time, so it compares as text. */
+  createdAt: string;
+  position?: number | null;
+};
+
+/**
+ * How `sort` orders one account's Outbox Pokémon: Your Order (dragged; never-dragged ones after,
+ * oldest first), Pokédex number, name (A to Z), quantity (most first) or date added (oldest
+ * first). Ties fall back to Pokédex number, name and id, so the order never jumps about.
+ */
+export function outboxComparator<T extends SortableEntry>(
+  sort: OutboxPokemonSort,
+  { dexOf, nameOf }: { dexOf: (e: T) => number | null; nameOf: (e: T) => string },
+): (a: T, b: T) => number {
+  const dex = (e: T) => dexOf(e) ?? Number.MAX_SAFE_INTEGER;
+  const byDex = (a: T, b: T) => dex(a) - dex(b);
+  const byName = (a: T, b: T) => nameOf(a).localeCompare(nameOf(b));
+  const byAdded = (a: T, b: T) => a.createdAt.localeCompare(b.createdAt);
+  const firstBy: Record<OutboxPokemonSort, ((a: T, b: T) => number)[]> = {
+    own: [compareOutboxPosition, byAdded],
+    dex: [byDex, byName],
+    name: [byName, byDex],
+    quantity: [(a, b) => b.quantity - a.quantity, byDex, byName],
+    added: [byAdded],
+  };
+  const steps = [...firstBy[sort], byDex, byName, (a: T, b: T) => a.id.localeCompare(b.id)];
+  return (a, b) => {
+    for (const step of steps) {
+      const d = step(a, b);
+      if (d) return d;
+    }
+    return 0;
+  };
+}
+
 /** Flags the data gives a Pokémon, filterable beside the tags. */
 export const DATA_FILTERS = ["legendary", "mythical", "ultraBeast", "costume"] as const;
 export type DataFilter = (typeof DATA_FILTERS)[number];

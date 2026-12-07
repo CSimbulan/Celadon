@@ -113,7 +113,7 @@ test("side nav items filter the page to an account or group, across tabs", async
   await expect(page.getByRole("status").filter({ hasText: "Filtered to" })).toContainText("Ash");
   await expect(page.getByRole("region", { name: "Ash" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Brock" })).toHaveCount(0);
-  await expect(page.getByLabel("Sort By")).toHaveCount(0);
+  await expect(page.getByLabel("Sort Accounts By")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Favorites Only" })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Search" })).toBeVisible();
 

@@ -225,3 +225,104 @@ test("the old address, + on an account and the Cards view", async ({ page }, tes
   await expect(page.getByText("Removed Eevee ×2 from Misty.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add Pokémon to Misty" })).toBeVisible();
 });
+
+test("Sort Pokémon By, and dragging Pokémon within an account", async ({ page }, testInfo) => {
+  await page.goto("/signin?next=%2Foutbox");
+  await page
+    .getByLabel("Dev Email")
+    .fill(`outbox-order-${testInfo.project.name}-${Date.now()}@example.test`);
+  await page.getByRole("button", { name: "Sign In (Dev)" }).click();
+  await expect(page.getByText("Add an account first")).toBeVisible();
+
+  const graphql = async (query: string, variables: object = {}) => {
+    const res = await page.request.post("/api/graphql", { data: { query, variables } });
+    expect(res.ok()).toBe(true);
+    const body = await res.json();
+    expect(body.errors).toBeUndefined();
+    return body.data;
+  };
+  const { createAccount } = await graphql(`
+    mutation {
+      createAccount(input: { name: "Ash" }) {
+        accounts {
+          id
+        }
+      }
+    }
+  `);
+  const misty = await graphql(`
+    mutation {
+      createAccount(input: { name: "Misty" }) {
+        accounts {
+          id
+          name
+        }
+      }
+    }
+  `);
+  const mistyId = misty.createAccount.accounts.find((a: { name: string }) => a.name === "Misty").id;
+  for (const pokemonId of ["MEWTWO", "BULBASAUR"])
+    await graphql(
+      `
+        mutation ($a: ID!, $p: ID!) {
+          addTradeFodder(accountId: $a, pokemon: { pokemonId: $p }) {
+            id
+          }
+        }
+      `,
+      { a: mistyId, p: pokemonId },
+    );
+  for (const pokemonId of ["EEVEE", "PIKACHU", "BULBASAUR"])
+    await graphql(
+      `
+        mutation ($a: ID!, $p: ID!) {
+          addTradeFodder(accountId: $a, pokemon: { pokemonId: $p }) {
+            id
+          }
+        }
+      `,
+      { a: createAccount.accounts[0].id, p: pokemonId },
+    );
+  await page.reload();
+
+  const list = page.getByRole("list", { name: "Ash's Outbox" });
+  const tiles = list.getByRole("button", { name: /^Edit / });
+  const mistyTiles = page
+    .getByRole("list", { name: "Misty's Outbox" })
+    .getByRole("button", { name: /^Edit / });
+  const sortPokemon = page.getByLabel("Sort Pokémon By");
+  // The accounts' dropdown is named apart from the Pokémon's.
+  await expect(page.getByLabel("Sort Accounts By")).toHaveValue("own");
+
+  // Your Order to start with: never dragged, so in the order they were added.
+  await expect(sortPokemon).toHaveValue("own");
+  await expect(tiles).toHaveText(["Eevee", "Pikachu", "Bulbasaur"]);
+  await expect(mistyTiles).toHaveText(["Mewtwo", "Bulbasaur"]);
+  await sortPokemon.selectOption({ label: "Pokédex Number" });
+  await expect(tiles).toHaveText(["Bulbasaur", "Pikachu", "Eevee"]);
+  await expect(mistyTiles).toHaveText(["Bulbasaur", "Mewtwo"]);
+
+  // Dragging Eevee onto Bulbasaur saves the order shown, with the move, as Your Order: every
+  // account's, so Misty's doesn't go back to the order they were added in.
+  const drag = async (from: string, to: string) => {
+    const a = (await list.getByRole("button", { name: `Edit ${from}` }).boundingBox())!;
+    const b = (await list.getByRole("button", { name: `Edit ${to}` }).boundingBox())!;
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+    await page.mouse.up();
+  };
+  await drag("Eevee", "Bulbasaur");
+  await expect(tiles).toHaveText(["Eevee", "Bulbasaur", "Pikachu"]);
+  await expect(mistyTiles).toHaveText(["Bulbasaur", "Mewtwo"]);
+  await expect(sortPokemon).toHaveValue("own");
+  // A drag doesn't open Edit; a click still does.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Saved: the same after reloading.
+  await page.reload();
+  await expect(tiles).toHaveText(["Eevee", "Bulbasaur", "Pikachu"]);
+  await expect(mistyTiles).toHaveText(["Bulbasaur", "Mewtwo"]);
+  await tiles.first().click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Edit Eevee" })).toBeVisible();
+});

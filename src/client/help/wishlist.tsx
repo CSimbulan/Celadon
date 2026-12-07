@@ -62,7 +62,7 @@ export const wishlistHelp: HelpTopic = {
       <SearchHelp
         example="(ash, misty) & lucky"
         tags="Shiny, Lucky, Shadow, Purified, Dynamax, Gigantamax, Legendary, Mythical, Ultra Beast, Costume"
-        finds="Text matches a column's Pokémon name with its tags, its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group and team."
+        finds="Text matches a column's Pokémon name with its tags, its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group, group tags and team."
         picks="Account, group and team chips pick the rows; tag and text chips pick the columns."
       />
 

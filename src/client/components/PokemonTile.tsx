@@ -95,8 +95,8 @@ const MAX_SYMBOL_RATIO = 509 / 390;
  * height above Lapras's. Lapras's icon here is wider than the game's model (64×51 in a 64px
  * picture), so the size matches by area: for a `picture`-px picture centred horizontally,
  * `pictureTop` px down its containing block, the symbol is 31/64 of the picture tall, starts 10/64
- * of it right of the centre and 1.5/64 of it above the picture's top. Solid, with a 1px white
- * outline on every card. It's on layer 1: above the picture band's background, below the
+ * of it right of the centre and 1.5/64 of it above the picture's top. Solid; on a background scene
+ * (`locationCard`) it gets a 1px white outline so it stands out, and none otherwise. It's on layer 1: above the picture band's background, below the
  * picture and the lines (layer 2) and the badges and type icons (layer 3); the card needs `isolate`
  * so these layers stay inside it. `decorative` leaves it out of the accessible name and tooltip,
  * for a card whose label already says Dynamax or Gigantamax.
@@ -107,7 +107,7 @@ export function MaxSymbol({
   pictureTop,
   decorative = false,
 }: {
-  pokemon: { dynamax: boolean; gigantamax: boolean };
+  pokemon: { dynamax: boolean; gigantamax: boolean; locationCard?: string | null };
   picture: number;
   pictureTop: number;
   decorative?: boolean;
@@ -127,7 +127,12 @@ export function MaxSymbol({
       title={decorative ? undefined : label}
       width={width}
       height={height}
-      className="pointer-events-none absolute z-[1] [filter:drop-shadow(1px_0_0_#fff)_drop-shadow(-1px_0_0_#fff)_drop-shadow(0_1px_0_#fff)_drop-shadow(0_-1px_0_#fff)]"
+      className={
+        "pointer-events-none absolute z-[1] " +
+        (pokemon.locationCard
+          ? "[filter:drop-shadow(1px_0_0_#fff)_drop-shadow(-1px_0_0_#fff)_drop-shadow(0_1px_0_#fff)_drop-shadow(0_-1px_0_#fff)]"
+          : "")
+      }
       style={{
         width,
         height,

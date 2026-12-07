@@ -59,7 +59,7 @@ export const unownHelp: HelpTopic = {
 
       <SearchHelp
         example="(ash, misty) & mystic"
-        finds="Text matches an account's name, group, team, friend code (with or without spaces) and referral code."
+        finds="Text matches an account's name, group, group tags, team, friend code (with or without spaces) and referral code."
         picks="Every chip widens the search: Ash + Misty shows both. Accounts that don't match are hidden."
       />
 

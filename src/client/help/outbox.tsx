@@ -57,6 +57,31 @@ export function outboxHelp(bulk: boolean): HelpTopic {
           <p>The total above the list counts the Pokémon of the accounts shown.</p>
         </HelpSection>
 
+        <HelpSection title="Sort Pokémon By">
+          <p>
+            <Ui>Sort Pokémon By</Ui> picks the order of the Pokémon inside each account (
+            <Ui>Sort Accounts By</Ui> orders the accounts themselves):
+          </p>
+          <HelpList>
+            <li>
+              <Ui>Your Order</Ui> (the default): the order you drag them into. Pokémon you
+              haven&apos;t dragged yet come after, oldest first.
+            </li>
+            <li>
+              <Ui>Pokédex Number</Ui>, <Ui>Name</Ui> (A to Z), <Ui>Quantity</Ui> (most first) and{" "}
+              <Ui>Date Added</Ui> (oldest first).
+            </li>
+          </HelpList>
+          <p>
+            Drag a Pokémon to move it within its account (it can&apos;t be dragged to another
+            account). If the Pokémon are sorted another way, dragging saves the order you see (with
+            your move) as Your Order for every account, and switches to it. On a touch screen, press
+            and hold first; with a keyboard, Space picks it up (Enter still edits it). Dragging
+            Pokémon is off while you search. Your choice is remembered on this device, for both the
+            Outbox and Bulk pages.
+          </p>
+        </HelpSection>
+
         <HelpSection title="Views">
           <p>
             <Ui>List</Ui> gives each account a row, with its Pokémon wrapping beside it;{" "}
@@ -83,6 +108,7 @@ export function outboxHelp(bulk: boolean): HelpTopic {
         </HelpSection>
 
         <SortByHelp
+          label="Sort Accounts By"
           own="Outbox Order"
           ownDefault
           count="Pokémon Count"
@@ -93,7 +119,7 @@ export function outboxHelp(bulk: boolean): HelpTopic {
         <SearchHelp
           example="(ash, misty) & lucky"
           tags="Shiny, Lucky, Purified, Dynamax, Gigantamax, Background, Legendary, Mythical, Ultra Beast, Costume"
-          finds="Text matches a Pokémon's name with its tags, its note, its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group and team."
+          finds="Text matches a Pokémon's name with its tags, its note, its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group, group tags and team."
           picks="Every chip widens the search here: Ash + Lucky shows all of Ash's Pokémon and every lucky one."
         />
 
@@ -103,6 +129,7 @@ export function outboxHelp(bulk: boolean): HelpTopic {
 
         <DraggingHelp
           handle="card"
+          sortLabel="Sort Accounts By"
           own="Outbox Order"
           groupFilters
           extra=", while Show Only is on"

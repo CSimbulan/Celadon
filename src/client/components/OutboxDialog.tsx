@@ -38,6 +38,9 @@ export type OutboxEntry = {
   accountId: string;
   quantity: number;
   note: string;
+  /** When it was added (ISO), and its place in the account's own order once dragged. */
+  createdAt: string;
+  position: number | null;
   pokemon: OwnedPokemonView;
 };
 

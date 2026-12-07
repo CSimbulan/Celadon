@@ -136,7 +136,7 @@ export const accountsHelp: HelpTopic = {
 
       <SearchHelp
         example="(ash, misty) & mystic"
-        finds="Text matches an account's name, group, team, friend code (with or without spaces) and referral code."
+        finds="Text matches an account's name, group, group tags, team, friend code (with or without spaces) and referral code."
         picks="Every chip widens the search: Ash + Misty shows both. Accounts that don't match are hidden from the table (not from the notes feed)."
       />
 
@@ -352,8 +352,8 @@ export const manageGroupsHelp: HelpTopic = {
             color when every account in it is on one team, otherwise a plain one.
           </li>
           <li>
-            <Ui>Tags</Ui>: up to 10, each up to 20 characters. They show on the group&apos;s box and
-            feed the group tag filter on the Battle type pages, Outbox, Wishlist and Gyms.
+            <Ui>Tags</Ui>: up to 10, each up to 20 characters. They show on the group&apos;s box,
+            and every page&apos;s search finds the group&apos;s accounts by them.
           </li>
           <li>
             The trash can deletes the group. Its accounts stay, in no group; its tags and color are

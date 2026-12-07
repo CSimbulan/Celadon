@@ -1587,6 +1587,72 @@ describe("trade fodder", () => {
     await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: ash.id });
     expect(await TradeFodderModel.countDocuments()).toBe(0);
   });
+
+  it("keeps each account's own order, set by reorderTradeFodder", async () => {
+    const REORDER = `mutation ($ids: [ID!]!, $bulk: Boolean) {
+      reorderTradeFodder(ids: $ids, bulk: $bulk) { tradeFodder { id } }
+    }`;
+    const ADD_AT = `mutation ($a: ID!, $p: OwnedPokemonInput!, $position: Float, $bulk: Boolean) {
+      addTradeFodder(accountId: $a, pokemon: $p, position: $position, bulk: $bulk) { id }
+    }`;
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    for (const pokemonId of ["EEVEE", "MEWTWO", "PIKACHU"])
+      await run(ann, ADD, { a: ash.id, p: { pokemonId } });
+    await run(ann, ADD, { a: misty.id, p: { pokemonId: "LAPRAS" } });
+    await run(ann, ADD_AT, { a: ash.id, p: { pokemonId: "PIDGEY" }, bulk: true });
+    const orderOf = async (accountId: string) =>
+      (
+        await run(ann, `{ me { tradeFodder { accountId position pokemon { pokemonId } } } }`)
+      ).me.tradeFodder
+        .filter((e: Data) => e.accountId === accountId)
+        .map((e: Data) => e.pokemon.pokemonId);
+    const idOf = async (pokemonId: string) =>
+      (await list(ann)).find((e: Data) => e.pokemon.pokemonId === pokemonId).id;
+    const [eevee, mewtwo, pikachu, lapras] = await Promise.all(
+      ["EEVEE", "MEWTWO", "PIKACHU", "LAPRAS"].map(idOf),
+    );
+
+    // Never dragged: oldest first.
+    expect(await orderOf(ash.id)).toEqual(["EEVEE", "MEWTWO", "PIKACHU"]);
+    await run(ann, REORDER, { ids: [pikachu, eevee, mewtwo] });
+    expect(await orderOf(ash.id)).toEqual(["PIKACHU", "EEVEE", "MEWTWO"]);
+    expect(await orderOf(misty.id)).toEqual(["LAPRAS"]);
+    // The ones left out keep their order after the ones listed.
+    await run(ann, REORDER, { ids: [mewtwo] });
+    expect(await orderOf(ash.id)).toEqual(["MEWTWO", "PIKACHU", "EEVEE"]);
+
+    // A new one goes last; adding to one keeps its place; `position` puts a new one there (Undo).
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "SQUIRTLE" } });
+    await run(ann, ADD_AT, { a: ash.id, p: { pokemonId: "EEVEE" }, position: 0 });
+    await run(ann, ADD_AT, { a: ash.id, p: { pokemonId: "CHARMANDER" }, position: 1.5 });
+    expect(await orderOf(ash.id)).toEqual(["MEWTWO", "PIKACHU", "CHARMANDER", "EEVEE", "SQUIRTLE"]);
+
+    // Several accounts at once (a drag while sorted another way saves every account's order).
+    const charmander = await idOf("CHARMANDER");
+    const squirtle = await idOf("SQUIRTLE");
+    await run(ann, ADD, { a: misty.id, p: { pokemonId: "PSYDUCK" } });
+    const psyduck = await idOf("PSYDUCK");
+    await run(ann, REORDER, {
+      ids: [psyduck, lapras, squirtle, eevee, charmander, pikachu, mewtwo],
+    });
+    expect(await orderOf(ash.id)).toEqual(["SQUIRTLE", "EEVEE", "CHARMANDER", "PIKACHU", "MEWTWO"]);
+    expect(await orderOf(misty.id)).toEqual(["PSYDUCK", "LAPRAS"]);
+
+    // A bulk entry (without `bulk`), a regular one with it, a repeat, nothing, a bad id, or
+    // someone else's entry is refused.
+    const bulkId = (await run(ann, `{ me { bulkTradeFodder { id } } }`)).me.bulkTradeFodder[0].id;
+    expect(await errorCode(ann, REORDER, { ids: [bulkId] })).toBe("NOT_FOUND");
+    expect(await errorCode(ann, REORDER, { ids: [lapras], bulk: true })).toBe("NOT_FOUND");
+    expect(await errorCode(ann, REORDER, { ids: [] })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, REORDER, { ids: ["nope"] })).toBe("NOT_FOUND");
+    expect(await errorCode(ann, REORDER, { ids: [eevee, eevee] })).toBe("BAD_USER_INPUT");
+    expect(await errorCode(bob, REORDER, { ids: [eevee] })).toBe("NOT_FOUND");
+    // The Bulk page's own order.
+    expect(
+      (await run(ann, REORDER, { ids: [bulkId], bulk: true })).reorderTradeFodder,
+    ).toBeTruthy();
+  });
 });
 
 describe("gyms", () => {
@@ -2243,6 +2309,8 @@ describe("account export and import", () => {
       quantity: 3,
       note: "For Misty",
       key: "PIKACHU|lucky",
+      // Imported in the file's order, which is the account's own order.
+      position: 0,
     });
     expect(await GymModel.findOne({ ownerId: bob }).lean()).toMatchObject({
       name: "City Hall",

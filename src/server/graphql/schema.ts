@@ -76,6 +76,7 @@ import {
 import { sortLetters, unownLetterSchema, UNOWN_VARIANTS } from "../../lib/unown";
 import { gymInputSchema, gymKey, GYMS_MAX } from "../../lib/gyms";
 import {
+  compareOutboxPosition,
   isTradeFlag,
   joinTradeNotes,
   OUTBOX_ENTRY_LIMIT,
@@ -510,6 +511,15 @@ async function ownedFodder(ctx: Context, id: string): Promise<TradeFodderDoc> {
   return entry;
 }
 
+/** Trade entries in their accounts' own order: by `position`, the ones without it last. */
+const inOutboxOrder = (oldestFirst: TradeFodderDoc[]) => oldestFirst.sort(compareOutboxPosition);
+
+/** One page's trade entries (Outbox or Bulk), oldest first. */
+const fodderOnPage = (filter: object, bulk: boolean) =>
+  TradeFodderModel.find({ ...filter, bulk: bulk ? true : { $ne: true } })
+    .sort({ createdAt: 1, _id: 1 })
+    .lean<TradeFodderDoc[]>();
+
 async function ownedGym(ctx: Context, id: string): Promise<GymDoc> {
   const ownerId = requireUserId(ctx);
   const gym = await GymModel.findOne({ _id: objectId(id, "Gym"), ownerId }).lean<GymDoc>();
@@ -874,6 +884,13 @@ function buildSchema() {
       quantity: t.exposeInt("quantity"),
       note: t.string({ resolve: (e) => e.note ?? "" }),
       createdAt: t.string({ resolve: (e) => iso(e.createdAt) }),
+      position: t.float({
+        nullable: true,
+        description:
+          "Its place in the account's own order, once that account's Pokémon have been " +
+          "dragged; null before that and for ones added since (they come after, oldest first).",
+        resolve: (e) => e.position ?? null,
+      }),
     }),
   });
 
@@ -956,20 +973,17 @@ function buildSchema() {
       }),
       tradeFodder: t.field({
         type: [TradeFodderRef],
-        description: "Every account's Pokémon to trade (not the bulk ones), oldest first.",
-        resolve: (u) =>
-          TradeFodderModel.find({ ownerId: u._id, bulk: { $ne: true } })
-            .sort({ createdAt: 1 })
-            .lean<TradeFodderDoc[]>(),
+        description:
+          "Every account's Pokémon to trade (not the bulk ones), in each account's own order " +
+          "(then oldest first).",
+        resolve: async (u) => inOutboxOrder(await fodderOnPage({ ownerId: u._id }, false)),
       }),
       bulkTradeFodder: t.field({
         type: [TradeFodderRef],
         description:
-          "Every account's bulk Pokémon to trade (the Outbox's Bulk page), oldest first.",
-        resolve: (u) =>
-          TradeFodderModel.find({ ownerId: u._id, bulk: true })
-            .sort({ createdAt: 1 })
-            .lean<TradeFodderDoc[]>(),
+          "Every account's bulk Pokémon to trade (the Outbox's Bulk page), in each account's " +
+          "own order (then oldest first).",
+        resolve: async (u) => inOutboxOrder(await fodderOnPage({ ownerId: u._id }, true)),
       }),
       gyms: t.field({
         type: [GymRef],
@@ -1965,13 +1979,16 @@ function buildSchema() {
         description:
           "Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to " +
           "that entry's quantity (and adds its note on a new line). `bulk` adds it to the Bulk page instead, " +
-          "kept apart from the regular entries. Returns the owner.",
+          "kept apart from the regular entries. `position` puts a new entry at that place in " +
+          "the account's own order (Undo uses it); an entry added to keeps its place. Returns " +
+          "the owner.",
         args: {
           accountId: t.arg.id({ required: true }),
           pokemon: t.arg({ type: OwnedPokemonInput, required: true }),
           quantity: t.arg.int({ defaultValue: 1 }),
           note: t.arg.string(),
           bulk: t.arg.boolean({ defaultValue: false }),
+          position: t.arg.float(),
         },
         resolve: async (_root, args, ctx) => {
           const account = await ownedAccount(ctx, args.accountId);
@@ -2023,6 +2040,9 @@ function buildSchema() {
                       },
                     },
                     bulk: { $literal: bulk },
+                    ...(args.position != null && {
+                      position: { $ifNull: ["$position", { $literal: args.position }] },
+                    }),
                     quantity: {
                       $min: [{ $add: [{ $ifNull: ["$quantity", 0] }, quantity] }, QUANTITY_MAX],
                     },
@@ -2085,6 +2105,49 @@ function buildSchema() {
           } else {
             await TradeFodderModel.updateOne({ _id: entry._id }, { $set });
           }
+          return me(ctx);
+        },
+      }),
+
+      reorderTradeFodder: t.field({
+        type: UserRef,
+        description:
+          "Put Outbox Pokémon (or, with `bulk`, the Bulk page's) in the order of `ids`: each " +
+          "account's own order follows the order its entries are listed in (they can be from " +
+          "several accounts). Entries of those accounts left out keep their order after the " +
+          "listed ones. Returns the owner.",
+        args: {
+          ids: t.arg.idList({ required: true }),
+          bulk: t.arg.boolean({ defaultValue: false }),
+        },
+        resolve: async (_root, args, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const ids = args.ids.map(String);
+          if (ids.length === 0) throw badInput("Pick at least one Pokémon to move");
+          if (new Set(ids).size !== ids.length) throw badInput("Each Pokémon can be listed once");
+          const bulk = args.bulk ?? false;
+          const objectIds = ids.map((id) => objectId(id, "Trade entry"));
+          const listed = await fodderOnPage({ _id: { $in: objectIds }, ownerId }, bulk);
+          if (listed.length !== ids.length) throw notFound("Trade entry");
+          const byId = new Map(listed.map((e) => [e._id.toString(), e]));
+          // The same accounts' other entries go after, in their own order.
+          const rest = inOutboxOrder(
+            await fodderOnPage(
+              {
+                accountId: { $in: [...new Set(listed.map((e) => e.accountId))] },
+                _id: { $nin: objectIds },
+              },
+              bulk,
+            ),
+          );
+          const ordered = [...ids.map((id) => byId.get(id)!), ...rest];
+          const moves = ordered
+            .map((e, i) => ({ e, i }))
+            .filter(({ e, i }) => e.position !== i)
+            .map(({ e, i }) => ({
+              updateOne: { filter: { _id: e._id }, update: { $set: { position: i } } },
+            }));
+          if (moves.length) await TradeFodderModel.bulkWrite(moves);
           return me(ctx);
         },
       }),

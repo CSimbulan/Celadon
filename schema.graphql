@@ -332,9 +332,9 @@ type Mutation {
   addGym(accountIds: [ID!]!, input: GymInput!): User!
 
   """
-  Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to that entry's quantity (and adds its note on a new line). `bulk` adds it to the Bulk page instead, kept apart from the regular entries. Returns the owner.
+  Add a Pokémon an account has to trade. The same Pokémon with the same tags adds to that entry's quantity (and adds its note on a new line). `bulk` adds it to the Bulk page instead, kept apart from the regular entries. `position` puts a new entry at that place in the account's own order (Undo uses it); an entry added to keeps its place. Returns the owner.
   """
-  addTradeFodder(accountId: ID!, bulk: Boolean = false, note: String, pokemon: OwnedPokemonInput!, quantity: Int = 1): User!
+  addTradeFodder(accountId: ID!, bulk: Boolean = false, note: String, pokemon: OwnedPokemonInput!, position: Float, quantity: Int = 1): User!
 
   """
   Add a Pokémon (with tags) to the end of the Wishlist, with `count` boxes per account. Returns the owner.
@@ -446,6 +446,11 @@ type Mutation {
   Put a Wishlist column between two others: `beforeId` is the column directly left of it, `afterId` the one directly right (neither: the end). Returns the owner.
   """
   moveWishlistColumn(afterId: ID, beforeId: ID, id: ID!): User!
+
+  """
+  Put Outbox Pokémon (or, with `bulk`, the Bulk page's) in the order of `ids`: each account's own order follows the order its entries are listed in (they can be from several accounts). Entries of those accounts left out keep their order after the listed ones. Returns the owner.
+  """
+  reorderTradeFodder(bulk: Boolean = false, ids: [ID!]!): User!
 
   """
   Without a key, add a medal of the owner's own. With a built-in key, change its targets (the built-in name stays). With the key of their own medal, change it. Returns the owner.
@@ -784,6 +789,11 @@ type TradeFodder {
   id: ID!
   note: String!
   pokemon: OwnedPokemon!
+
+  """
+  Its place in the account's own order, once that account's Pokémon have been dragged; null before that and for ones added since (they come after, oldest first).
+  """
+  position: Float
   quantity: Int!
 }
 
@@ -814,7 +824,7 @@ type User {
   accounts: [GoAccount!]!
 
   """
-  Every account's bulk Pokémon to trade (the Outbox's Bulk page), oldest first.
+  Every account's bulk Pokémon to trade (the Outbox's Bulk page), in each account's own order (then oldest first).
   """
   bulkTradeFodder: [TradeFodder!]!
   email: String!
@@ -846,7 +856,9 @@ type User {
   """
   notes: [Note!]!
 
-  """Every account's Pokémon to trade (not the bulk ones), oldest first."""
+  """
+  Every account's Pokémon to trade (not the bulk ones), in each account's own order (then oldest first).
+  """
   tradeFodder: [TradeFodder!]!
 
   """

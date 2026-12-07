@@ -1,5 +1,24 @@
 "use client";
 
+import {
+  type Announcements,
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  rectSortingStrategy,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Plus, StickyNote, X } from "lucide-react";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { locationCardLabel, locationCardUrl } from "@/lib/location-cards";
@@ -43,24 +62,45 @@ export function OutboxTile({
   onEdit,
   onRemove,
   showLevel = false,
+  dragOff,
 }: {
   entry: OutboxEntry;
   accountName: string;
   onEdit: () => void;
   onRemove: () => void;
   showLevel?: boolean;
+  /** Dragging is off (the search hides some of the account's Pokémon). */
+  dragOff: boolean;
 }) {
   const p = entry.pokemon;
   const name = ownedName(p, TRADE_FLAGS);
   const level = showLevel && p.level != null ? p.level : null;
+  // Dragged by the picture button. No touch-none: on a phone a swipe over the tiles still scrolls
+  // (dragging waits for a press and hold), and a long press doesn't select or open the image menu.
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: entry.id, disabled: dragOff });
   return (
-    <li className="relative isolate">
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={"relative isolate " + (isDragging ? "z-10 rounded-lg shadow-lg" : "")}
+    >
       <button
         type="button"
+        ref={setActivatorNodeRef}
+        // Not while dragging is off: they'd mark the button disabled for screen readers.
+        {...(dragOff ? {} : { ...attributes, ...listeners })}
         onClick={onEdit}
         aria-label={`Edit ${name}${level != null ? `, level ${level}` : ""} (${entry.quantity})`}
         title={entry.note ? `${name}: ${entry.note}` : name}
-        className={`border-border bg-background/40 hover:bg-highlight flex flex-col items-center overflow-hidden rounded-lg border text-center transition-colors ${OUTBOX_TILE_SIZE}`}
+        className={`border-border hover:bg-highlight flex flex-col items-center overflow-hidden rounded-lg border text-center transition-colors select-none [-webkit-touch-callout:none] ${isDragging ? "bg-surface" : "bg-background/40"} ${dragOff ? "" : "cursor-grab active:cursor-grabbing"} ${OUTBOX_TILE_SIZE}`}
       >
         {/* The picture is 5px below the top of the li: the card's 1px border and the band's pt-1. */}
         <MaxSymbol pokemon={p} picture={PICTURE} pictureTop={5} decorative />
@@ -151,5 +191,103 @@ export function OutboxAddTile({ accountName, onAdd }: { accountName: string; onA
         <Plus size={22} aria-hidden />
       </button>
     </li>
+  );
+}
+
+// Sensor options at module level, so they aren't new objects on every render.
+const MOUSE = { activationConstraint: { distance: 4 } };
+// On touch, dragging starts after a short press so swipes still scroll the page.
+const TOUCH = { activationConstraint: { delay: 200, tolerance: 6 } };
+// Space picks a Pokémon up (Enter still opens Edit); arrows move it, Space or Enter drops it.
+const KEYBOARD = {
+  coordinateGetter: sortableKeyboardCoordinates,
+  keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
+};
+const SCREEN_READER_HELP = {
+  draggable:
+    "To reorder, press Space to pick up the Pokémon, use the arrow keys to move it, then Space " +
+    "again to drop it, or Escape to cancel. Enter edits it.",
+};
+
+/**
+ * One account's Outbox Pokémon, in the order given, then the dashed add card. Dragging a Pokémon
+ * (unless `dragOff`) calls `onReorder` with every id in the new order; it moves only inside this
+ * account.
+ */
+export function OutboxPokemonList({
+  entries,
+  accountName,
+  className,
+  dragOff,
+  showLevel,
+  onReorder,
+  onEdit,
+  onRemove,
+  onAdd,
+}: {
+  entries: OutboxEntry[];
+  accountName: string;
+  className: string;
+  dragOff: boolean;
+  showLevel: boolean;
+  onReorder: (ids: string[]) => void;
+  onEdit: (entry: OutboxEntry) => void;
+  onRemove: (entry: OutboxEntry) => void;
+  onAdd: () => void;
+}) {
+  const sensors = useSensors(
+    useSensor(MouseSensor, MOUSE),
+    useSensor(TouchSensor, TOUCH),
+    useSensor(KeyboardSensor, KEYBOARD),
+  );
+  const ids = entries.map((e) => e.id);
+  const nameOf = (id: string | number) => {
+    const entry = entries.find((e) => e.id === id);
+    return entry ? ownedName(entry.pokemon, TRADE_FLAGS) : "the Pokémon";
+  };
+  const placeOf = (id: string | number) => `place ${ids.indexOf(String(id)) + 1} of ${ids.length}`;
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
+    onDragOver: ({ active, over }) =>
+      over ? `${nameOf(active.id)} moved to ${placeOf(over.id)}.` : undefined,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `Dropped ${nameOf(active.id)} at ${placeOf(over.id)}.`
+        : `Dropped ${nameOf(active.id)}.`,
+    onDragCancel: ({ active }) => `Moving ${nameOf(active.id)} was cancelled.`,
+  };
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    if (!over || active.id === over.id) return;
+    const from = ids.indexOf(String(active.id));
+    const to = ids.indexOf(String(over.id));
+    if (from === -1 || to === -1) return;
+    onReorder(arrayMove(ids, from, to));
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={onDragEnd}
+      accessibility={{ announcements, screenReaderInstructions: SCREEN_READER_HELP }}
+    >
+      <SortableContext items={ids} strategy={rectSortingStrategy} disabled={dragOff}>
+        <ol className={className} aria-label={`${accountName}'s Outbox`}>
+          {entries.map((entry) => (
+            <OutboxTile
+              key={entry.id}
+              entry={entry}
+              accountName={accountName}
+              onEdit={() => onEdit(entry)}
+              onRemove={() => onRemove(entry)}
+              showLevel={showLevel}
+              dragOff={dragOff}
+            />
+          ))}
+          <OutboxAddTile accountName={accountName} onAdd={onAdd} />
+        </ol>
+      </SortableContext>
+    </DndContext>
   );
 }

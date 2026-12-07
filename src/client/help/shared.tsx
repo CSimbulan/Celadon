@@ -50,12 +50,15 @@ export function SearchHelp({
 
 /** The Sort By dropdown on every page but Accounts. */
 export function SortByHelp({
+  label = "Sort By",
   own,
   ownDefault,
   count,
   countMeaning,
   shared,
 }: {
+  /** The dropdown's label, if not "Sort By" ("Sort Accounts By" on the Outbox). */
+  label?: string;
   /** The page's own drag order ("Battle Order"). */
   own: string;
   /** Whether that order (rather than Same as Accounts) is the page's default. */
@@ -67,9 +70,9 @@ export function SortByHelp({
   shared?: ReactNode;
 }) {
   return (
-    <HelpSection title="Sort By">
+    <HelpSection title={label}>
       <p>
-        <Ui>Sort By</Ui> picks the order of the accounts on this page:
+        <Ui>{label}</Ui> picks the order of the accounts on this page:
       </p>
       <HelpList>
         <li>
@@ -108,6 +111,7 @@ export function DraggingHelp({
   extra,
   sortedLine,
   note,
+  sortLabel = "Sort By",
 }: {
   handle: "row" | "card" | "account";
   /** The order dragging sets ("Battle Order"). */
@@ -120,6 +124,8 @@ export function DraggingHelp({
   sortedLine?: ReactNode;
   /** One more line about this page. */
   note?: ReactNode;
+  /** The account sort's label, if not "Sort By". */
+  sortLabel?: string;
 }) {
   const what =
     handle === "row" ? (
@@ -147,7 +153,7 @@ export function DraggingHelp({
           {sortedLine ?? (
             <>
               If the page is sorted another way, dragging saves the order you see (with your move)
-              as {own} and switches <Ui>Sort By</Ui> to it.
+              as {own} and switches <Ui>{sortLabel}</Ui> to it.
             </>
           )}
         </li>
@@ -179,7 +185,7 @@ export function BulkAccountsHelp() {
   );
 }
 
-/** Favorites Only and the group tag dropdown. */
+/** Favorites Only. */
 export function GroupFiltersHelp() {
   return (
     <HelpSection title="Group Filters">
@@ -189,13 +195,13 @@ export function GroupFiltersHelp() {
           <Ui>Favorites Only</Ui> keeps starred accounts and the accounts in starred groups.
         </li>
         <li>
-          <Ui>All group tags</Ui> narrows the page to groups with the tag you pick (group tags are
-          set in <Ui>Manage Groups</Ui> on the Accounts tab).
+          To narrow the page to groups with a tag, type the tag in the search (group tags are set in{" "}
+          <Ui>Manage Groups</Ui> on the Accounts tab).
         </li>
       </HelpList>
       <p>
-        They show once you have groups or starred accounts. They aren&apos;t remembered, and
-        dragging is off while either is on.
+        Favorites Only shows once you have groups or starred accounts. It isn&apos;t remembered, and
+        dragging is off while it&apos;s on.
       </p>
     </HelpSection>
   );

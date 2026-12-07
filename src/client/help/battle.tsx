@@ -15,7 +15,7 @@ import {
 const POKEMON_TAGS =
   "Shiny, Shadow, Purified, Mega, Dynamax, Gigantamax, Legendary, Mythical, Ultra Beast, Costume";
 const POKEMON_FINDS =
-  "Text matches a Pokémon's name with its tags (“shadow mewtwo”), its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group and team.";
+  "Text matches a Pokémon's name with its tags (“shadow mewtwo”), its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group, group tags and team.";
 
 /** Ranks and what needs work, said the same way on the grid and the type pages. */
 function RanksHelp() {

@@ -99,8 +99,15 @@ test("group accounts, see and move them as a box, favorite and filter", async ({
   await page.getByRole("button", { name: "Favorites Only" }).click();
   await expect(page.getByRole("listitem", { name: "Misty", exact: true })).toBeHidden();
   await expect(box).toBeVisible();
-  await page.getByLabel("Group Tag").selectOption("Raids");
-  await expect(box).toBeVisible();
+  // There's no group tag dropdown: the search finds a group's accounts by its tags instead.
+  await expect(page.getByLabel("Group Tag")).toHaveCount(0);
+  await page.goto("/accounts");
+  const table = page.getByRole("table");
+  await expect(table.getByText("Misty", { exact: true })).toBeVisible();
+  await page.getByRole("combobox", { name: "Search" }).fill("raids");
+  await expect(table.getByText("Misty", { exact: true })).toHaveCount(0);
+  await expect(table.getByText("Ash", { exact: true })).toBeVisible();
+  await expect(table.getByText("Brock", { exact: true })).toBeVisible();
 });
 
 /** The General table's boxes and single accounts, in order ("Raid Team group" or a name). */

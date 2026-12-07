@@ -6,6 +6,12 @@ import { Check, ChevronDown, Plus, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { TRADE_FLAGS } from "@/lib/owned-pokemon";
+import {
+  OUTBOX_POKEMON_SORT_LABELS,
+  OUTBOX_POKEMON_SORTS,
+  outboxComparator,
+  type OutboxPokemonSort,
+} from "@/lib/trade";
 import { BULK_SUB_TAB, noteOnPage, type NoteTab } from "@/lib/notes";
 import {
   AddBulkTradeFodderMutation,
@@ -13,6 +19,8 @@ import {
   BulkTradeFodderQuery,
   DeleteBulkTradeFodderMutation,
   DeleteTradeFodderMutation,
+  ReorderBulkTradeFodderMutation,
+  ReorderTradeFodderMutation,
   TradeFodderQuery,
 } from "../operations";
 import { outboxHelp } from "../help/outbox";
@@ -30,7 +38,7 @@ import {
 } from "./Groups";
 import { NotesDialog } from "./Notes";
 import { OutboxDialog, type OutboxDialogMode, type OutboxEntry } from "./OutboxDialog";
-import { OutboxAddTile, OutboxTile } from "./OutboxTile";
+import { OutboxPokemonList } from "./OutboxTile";
 import { ownedName, toInput, toView } from "./OwnedPokemon";
 import { ACCOUNT_CARD_REM, SLOT_GRID_FIXED } from "./PokemonTile";
 import { useBulkFilter } from "./BulkToggle";
@@ -40,16 +48,6 @@ import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
 import { UndoBar, useUndoAfterRemove } from "./UndoBar";
 import { useSavedView, ViewToggle } from "./ViewToggle";
-
-/** Dex order, then name, so an account's list reads like the Pokédex. */
-function compareEntries(a: OutboxEntry, b: OutboxEntry) {
-  const dex = (e: OutboxEntry) => e.pokemon.pokemon?.dex ?? Number.MAX_SAFE_INTEGER;
-  return (
-    dex(a) - dex(b) ||
-    ownedName(a.pokemon).localeCompare(ownedName(b.pokemon)) ||
-    a.id.localeCompare(b.id)
-  );
-}
 
 /** List: a row per account. Cards: a card per account, like /battle/fire. */
 const VIEWS = ["list", "cards"] as const;
@@ -61,6 +59,12 @@ const NONE: never[] = [];
 /** Lucky with Main's Highlight, saved per device; on by default. */
 const LUCKY_MAIN_KEY = "celadon.outboxLuckyMain";
 const ON_OFF = ["on", "off"] as const;
+
+/**
+ * Sort Pokémon By (the order inside each account), saved per device and shared by the Outbox and
+ * Bulk pages; Your Order by default.
+ */
+const POKEMON_SORT_KEY = "celadon.outboxPokemonSort";
 
 /** The Bulk page's Show level switch, saved per device; on by default. */
 const SHOW_LEVEL_KEY = "celadon.outboxBulkLevel";
@@ -74,18 +78,20 @@ const DOCS = {
     query: TradeFodderQuery,
     add: AddTradeFodderMutation,
     remove: DeleteTradeFodderMutation,
+    reorder: ReorderTradeFodderMutation,
   },
   bulk: {
     query: BulkTradeFodderQuery as typeof TradeFodderQuery,
     add: AddBulkTradeFodderMutation as typeof AddTradeFodderMutation,
     remove: DeleteBulkTradeFodderMutation as typeof DeleteTradeFodderMutation,
+    reorder: ReorderBulkTradeFodderMutation as typeof ReorderTradeFodderMutation,
   },
 };
 
 /**
  * The Outbox: the Pokémon each account will send to the main account (stored as Trade Fodder).
  * Shown as a row per account (its Pokémon side by side) or as account cards; both drag to
- * reorder. One search box (account, group, team, tag and text chips, any of which can match)
+ * reorder, and an account's Pokémon drag to reorder inside it (Sort Pokémon By picks their order). One search box (account, group, team, tag and text chips, any of which can match)
  * narrows both; + on an account adds to it, and
  * X on a Pokémon removes it, with Undo (which adds it back, same id, so its notes return too).
  * With `scopeId` (/outbox/<id>, from the side nav) it shows only that account or group.
@@ -102,6 +108,8 @@ export function Outbox({
   const { data, loading, error } = useQuery(docs.query);
   const [deleteEntry] = useMutation(docs.remove);
   const [addEntry] = useMutation(docs.add);
+  const [reorderEntries] = useMutation(docs.reorder);
+  const [pokemonSort, setPokemonSort] = useSavedView(POKEMON_SORT_KEY, OUTBOX_POKEMON_SORTS, "own");
   const [showLevel, setShowLevel] = useSavedView(SHOW_LEVEL_KEY, ON_OFF, "on");
   const levelsShown = bulkPage && showLevel === "on";
   const [dialog, setDialog] = useState<OutboxDialogMode | null>(null);
@@ -142,15 +150,21 @@ export function Outbox({
     groupInfo,
   });
   const accountIds = new Set(accounts.map((a) => a.id));
-  const entries: OutboxEntry[] = (me?.tradeFodder ?? [])
-    .filter((e) => accountIds.has(e.accountId))
-    .map((e) => ({
-      id: e.id,
-      accountId: e.accountId,
-      quantity: e.quantity,
-      note: e.note,
-      pokemon: toView(e.pokemon),
-    }));
+  // Every account's entries on this page (hidden accounts' too), then the ones shown here.
+  const allEntries: OutboxEntry[] = (me?.tradeFodder ?? []).map((e) => ({
+    id: e.id,
+    accountId: e.accountId,
+    quantity: e.quantity,
+    note: e.note,
+    createdAt: e.createdAt,
+    position: e.position ?? null,
+    pokemon: toView(e.pokemon),
+  }));
+  const entries = allEntries.filter((e) => accountIds.has(e.accountId));
+  const comparePokemon = outboxComparator<OutboxEntry>(pokemonSort, {
+    dexOf: (e) => e.pokemon.pokemon?.dex ?? null,
+    nameOf: (e) => ownedName(e.pokemon),
+  });
   const notesAccount = accounts.find((a) => a.id === notesFor) ?? null;
 
   // Accounts that are lucky friends with the main account get a gold border (unless switched off).
@@ -190,7 +204,7 @@ export function Outbox({
       const account = accountOf.get(e.accountId);
       return !!account && search.matchesAny(account, e.pokemon, [e.note]);
     })
-    .sort(compareEntries);
+    .sort(comparePokemon);
   const itemsOf = (accountId: string) => shown.filter((e) => e.accountId === accountId);
   const countOf = (accountId: string) => itemsOf(accountId).reduce((sum, e) => sum + e.quantity, 0);
   const sections = accounts
@@ -228,6 +242,35 @@ export function Outbox({
     removal.removing(deleted);
   }
 
+  /**
+   * Saves one account's Pokémon in the order dragged (`ids` is every one of them: dragging is off
+   * while the search hides some). Sorted another way, like dragging accounts, the order shown
+   * becomes Your Order for every account on the page (hidden ones too, so none jumps back to an
+   * older order) and the sort switches to it.
+   */
+  function reorder(accountId: string, ids: string[]) {
+    if (!me) return;
+    setProblem(null);
+    if (pokemonSort !== "own") {
+      setPokemonSort("own");
+      const others = allEntries.filter((e) => e.accountId !== accountId).sort(comparePokemon);
+      ids = [...others.map((e) => e.id), ...ids];
+    }
+    const place = new Map(ids.map((id, i) => [id, i]));
+    reorderEntries({
+      variables: { ids },
+      optimisticResponse: {
+        reorderTradeFodder: {
+          __typename: "User",
+          id: me.id,
+          tradeFodder: me.tradeFodder.map((e) =>
+            place.has(e.id) ? { ...e, position: place.get(e.id)! } : e,
+          ),
+        },
+      },
+    }).catch((err: Error) => setProblem(`Couldn't reorder the Pokémon: ${err.message}`));
+  }
+
   function undo() {
     if (!removed) return;
     const { entry } = removed;
@@ -239,6 +282,8 @@ export function Outbox({
           pokemon: toInput(entry.pokemon),
           quantity: entry.quantity,
           note: entry.note,
+          // Back in its place in the account's own order.
+          position: entry.position,
         },
       }).catch((err: Error) =>
         setProblem(`Couldn't put back ${ownedName(entry.pokemon, TRADE_FLAGS)}: ${err.message}`),
@@ -268,6 +313,21 @@ export function Outbox({
       </button>
     );
   };
+
+  // One account's Pokémon (in the List row or the card), draggable unless the search hides some.
+  const pokemonList = (account: { id: string; name: string }, className: string) => (
+    <OutboxPokemonList
+      entries={itemsOf(account.id)}
+      accountName={account.name}
+      className={className}
+      dragOff={filtering}
+      showLevel={levelsShown}
+      onReorder={(ids) => reorder(account.id, ids)}
+      onEdit={(entry) => setDialog({ kind: "edit", entry })}
+      onRemove={remove}
+      onAdd={() => addTo(account.id)}
+    />
+  );
 
   const listProps = {
     accounts: sections,
@@ -336,7 +396,8 @@ export function Outbox({
           {search.box}
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            {!pageScope.single && <SortBy {...sortBy} />}
+            {!pageScope.single && <SortBy {...sortBy} label="Sort Accounts By" />}
+            <PokemonSortBy value={pokemonSort} onChange={setPokemonSort} />
             {!pageScope.scoped && bulk.toggle}
             <ViewToggle views={VIEWS} labels={VIEW_LABELS} value={view} onChange={setView} />
             {bulkPage && (
@@ -426,22 +487,7 @@ export function Outbox({
                           )}
                         </div>
                       </div>
-                      <ol
-                        className="flex min-w-0 flex-1 flex-wrap gap-1.5 p-2"
-                        aria-label={`${account.name}'s Outbox`}
-                      >
-                        {itemsOf(account.id).map((entry) => (
-                          <OutboxTile
-                            key={entry.id}
-                            entry={entry}
-                            accountName={account.name}
-                            onEdit={() => setDialog({ kind: "edit", entry })}
-                            onRemove={() => remove(entry)}
-                            showLevel={levelsShown}
-                          />
-                        ))}
-                        <OutboxAddTile accountName={account.name} onAdd={() => addTo(account.id)} />
-                      </ol>
+                      {pokemonList(account, "flex min-w-0 flex-1 flex-wrap gap-1.5 p-2")}
                     </section>
                   </li>
                 );
@@ -468,19 +514,7 @@ export function Outbox({
                     </>
                   }
                 >
-                  <ol className={SLOT_GRID_FIXED} aria-label={`${account.name}'s Outbox`}>
-                    {itemsOf(account.id).map((entry) => (
-                      <OutboxTile
-                        key={entry.id}
-                        entry={entry}
-                        accountName={account.name}
-                        onEdit={() => setDialog({ kind: "edit", entry })}
-                        onRemove={() => remove(entry)}
-                        showLevel={levelsShown}
-                      />
-                    ))}
-                    <OutboxAddTile accountName={account.name} onAdd={() => addTo(account.id)} />
-                  </ol>
+                  {pokemonList(account, SLOT_GRID_FIXED)}
                 </AccountCardShell>
               )}
             />
@@ -515,6 +549,35 @@ export function Outbox({
         onClose={() => setNotesFor(null)}
       />
     </div>
+  );
+}
+
+/**
+ * Sort Pokémon By: the order of the Pokémon inside each account (the accounts' own order is Sort
+ * Accounts By). Your Order is the one set by dragging.
+ */
+function PokemonSortBy({
+  value,
+  onChange,
+}: {
+  value: OutboxPokemonSort;
+  onChange: (next: OutboxPokemonSort) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm font-medium">
+      Sort Pokémon By
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value as OutboxPokemonSort)}
+        className="border-border bg-field text-foreground rounded-full border px-3 py-1.5 font-normal"
+      >
+        {OUTBOX_POKEMON_SORTS.map((key) => (
+          <option key={key} value={key}>
+            {OUTBOX_POKEMON_SORT_LABELS[key]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

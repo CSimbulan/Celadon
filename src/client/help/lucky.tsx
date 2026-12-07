@@ -77,7 +77,7 @@ export const luckyChartHelp: HelpTopic = {
 
       <SearchHelp
         example="(ash, misty) & mystic"
-        finds="Text matches an account's name, group, team, friend code (with or without spaces) and referral code."
+        finds="Text matches an account's name, group, group tags, team, friend code (with or without spaces) and referral code."
         picks="Every chip widens the search. Only rows (and cards) are narrowed: every account stays a column, and on phones in the list."
       />
 
@@ -153,7 +153,7 @@ export const luckyPairsHelp: HelpTopic = {
       <SearchHelp
         example="(ash, misty) & lucky"
         tags="Shiny, Lucky, Shadow, Purified, Dynamax, Gigantamax, Legendary, Mythical, Ultra Beast, Costume"
-        finds="Text matches a Pokémon's name with its tags, its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group and team."
+        finds="Text matches a Pokémon's name with its tags, its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group, group tags and team."
         picks="Account, group and team chips pick which friends show; tag and text chips pick Pokémon, in this account's row and in its friends'."
       />
     </>

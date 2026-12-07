@@ -18,7 +18,7 @@ import {
   type OwnedPokemon,
 } from "../../lib/owned-pokemon";
 import { positionsAfter, sortByPosition } from "../../lib/position";
-import { isTradeFlag, QUANTITY_MAX } from "../../lib/trade";
+import { compareOutboxPosition, isTradeFlag, QUANTITY_MAX } from "../../lib/trade";
 import { sortLetters, UNOWN_VARIANTS } from "../../lib/unown";
 import { COLUMN_LIMIT, trimSlots, WISHLIST_FLAGS } from "../../lib/wishlist";
 import {
@@ -111,7 +111,8 @@ export async function buildExport(
   };
   const notesOf = byAccount(notes);
   const partiesOf = byAccount(parties);
-  const fodderOf = byAccount(fodder);
+  // In each account's own Outbox order, which the import keeps.
+  const fodderOf = byAccount(fodder.sort(compareOutboxPosition));
   const gymsOf = byAccount(gyms);
   const unownOf = new Map(unowns.map((u) => [u.accountId.toString(), u]));
   const progressOf = byAccount(progress);
@@ -571,7 +572,14 @@ export async function importAccounts({
           ),
         fodder.size &&
           TradeFodderModel.insertMany(
-            [...fodder.entries()].map(([key, f]) => ({ ...f, key, ownerId, accountId })),
+            // In the file's order.
+            [...fodder.entries()].map(([key, f], position) => ({
+              ...f,
+              key,
+              ownerId,
+              accountId,
+              position,
+            })),
           ),
         gyms.size &&
           GymModel.insertMany(

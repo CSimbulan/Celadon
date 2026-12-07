@@ -57,7 +57,7 @@ export const gymsHelp: HelpTopic = {
 
       <SearchHelp
         example="(ash, misty) & gym"
-        finds="Text matches gym names and coordinates, and an account's name, group, team, friend code and referral code."
+        finds="Text matches gym names and coordinates, and an account's name, group, group tags, team, friend code and referral code."
         picks="Each gym is offered as a Gym chip too. Every chip widens the search."
       />
 

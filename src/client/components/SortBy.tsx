@@ -103,6 +103,8 @@ export function usePageSort<T extends PageAccount>(
 }
 
 type SortByProps = {
+  /** The dropdown's label: "Sort By", or "Sort Accounts By" where the Pokémon have one too. */
+  label?: string;
   sort: PageSort;
   onChange: (next: PageSort) => void;
   general: AccountSort;
@@ -116,7 +118,14 @@ const describeGeneral = (general: AccountSort) =>
     : `Accounts is sorted by ${SORT_LABELS[general.key]}, ${general.dir === "asc" ? "ascending" : "descending"}.`;
 
 /** The Sort By dropdown, a direction button for the column sorts, and what Accounts is set to. */
-export function SortBy({ sort, onChange, general, ownLabel, extraLabel }: SortByProps) {
+export function SortBy({
+  label = "Sort By",
+  sort,
+  onChange,
+  general,
+  ownLabel,
+  extraLabel,
+}: SortByProps) {
   const options: { key: PageSortKey; label: string }[] = [
     { key: "general", label: "Same as Accounts" },
     ...(ownLabel ? [{ key: "own" as const, label: ownLabel }] : []),
@@ -132,7 +141,7 @@ export function SortBy({ sort, onChange, general, ownLabel, extraLabel }: SortBy
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <label className="flex items-center gap-2 font-medium">
-        Sort By
+        {label}
         <select
           value={sort.key}
           onChange={(e) => {

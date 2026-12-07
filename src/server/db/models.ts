@@ -215,6 +215,12 @@ export interface TradeFodderDoc extends Timestamps {
   note: string;
   /** Missing on entries saved before the Bulk page: those are regular. */
   bulk?: boolean;
+  /**
+   * Its place in the account's own order (0, 1, 2…), set when that account's Pokémon are dragged
+   * (`reorderTradeFodder`). Missing until then, and on entries added since: those come after,
+   * oldest first.
+   */
+  position?: number;
 }
 
 /**
@@ -481,6 +487,7 @@ const tradeFodderSchema = new Schema<TradeFodderDoc>(
     quantity: { type: Number, required: true, default: 1 },
     note: { type: String, default: "" },
     bulk: { type: Boolean, default: false },
+    position: { type: Number },
   },
   { timestamps: true },
 );

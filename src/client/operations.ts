@@ -707,6 +707,7 @@ export const TradeFodderFields = graphql(`
     quantity
     note
     createdAt
+    position
     pokemon {
       ...OwnedPokemonFields
     }
@@ -749,8 +750,15 @@ export const AddTradeFodderMutation = graphql(`
     $pokemon: OwnedPokemonInput!
     $quantity: Int
     $note: String
+    $position: Float
   ) {
-    addTradeFodder(accountId: $accountId, pokemon: $pokemon, quantity: $quantity, note: $note) {
+    addTradeFodder(
+      accountId: $accountId
+      pokemon: $pokemon
+      quantity: $quantity
+      note: $note
+      position: $position
+    ) {
       id
       tradeFodder {
         ...TradeFodderFields
@@ -762,6 +770,18 @@ export const AddTradeFodderMutation = graphql(`
 export const UpdateTradeFodderMutation = graphql(`
   mutation UpdateTradeFodder($id: ID!, $pokemon: OwnedPokemonInput, $quantity: Int, $note: String) {
     updateTradeFodder(id: $id, pokemon: $pokemon, quantity: $quantity, note: $note) {
+      id
+      tradeFodder {
+        ...TradeFodderFields
+      }
+    }
+  }
+`);
+
+/** Puts Outbox Pokémon in the order of `ids` (dragged): each account's in the order listed. */
+export const ReorderTradeFodderMutation = graphql(`
+  mutation ReorderTradeFodder($ids: [ID!]!) {
+    reorderTradeFodder(ids: $ids) {
       id
       tradeFodder {
         ...TradeFodderFields
@@ -821,12 +841,14 @@ export const AddBulkTradeFodderMutation = graphql(`
     $pokemon: OwnedPokemonInput!
     $quantity: Int
     $note: String
+    $position: Float
   ) {
     addTradeFodder(
       accountId: $accountId
       pokemon: $pokemon
       quantity: $quantity
       note: $note
+      position: $position
       bulk: true
     ) {
       id
@@ -845,6 +867,17 @@ export const UpdateBulkTradeFodderMutation = graphql(`
     $note: String
   ) {
     updateTradeFodder(id: $id, pokemon: $pokemon, quantity: $quantity, note: $note) {
+      id
+      tradeFodder: bulkTradeFodder {
+        ...TradeFodderFields
+      }
+    }
+  }
+`);
+
+export const ReorderBulkTradeFodderMutation = graphql(`
+  mutation ReorderBulkTradeFodder($ids: [ID!]!) {
+    reorderTradeFodder(ids: $ids, bulk: true) {
       id
       tradeFodder: bulkTradeFodder {
         ...TradeFodderFields

@@ -143,29 +143,25 @@ export function nameWithGroup(name: string, info: GroupInfo | undefined): string
 // ---------------------------------------------------------------------------------------------
 // Filters
 
-export type GroupFilter = { favoritesOnly: boolean; tag: string };
-export const NO_GROUP_FILTER: GroupFilter = { favoritesOnly: false, tag: "" };
+/** Favorites Only. (Group tags are found with the search instead.) */
+export type GroupFilter = { favoritesOnly: boolean };
+export const NO_GROUP_FILTER: GroupFilter = { favoritesOnly: false };
 
-export const isGroupFilterOn = (f: GroupFilter) => f.favoritesOnly || f.tag !== "";
+export const isGroupFilterOn = (f: GroupFilter) => f.favoritesOnly;
 
 /**
  * Whether an account passes the filter: Favorites Only keeps starred accounts and accounts in a
- * starred group; a tag keeps accounts in a group with that tag.
+ * starred group.
  */
 export function passesGroupFilter(
   filter: GroupFilter,
   info: GroupInfo | undefined,
   account: { favorite?: boolean | null },
 ): boolean {
-  if (filter.favoritesOnly && !account.favorite && !info?.group.favorite) return false;
-  if (filter.tag) {
-    const tag = filter.tag.toLowerCase();
-    if (!info?.group.tags.some((t) => t.toLowerCase() === tag)) return false;
-  }
-  return true;
+  return !filter.favoritesOnly || !!account.favorite || !!info?.group.favorite;
 }
 
-/** "Favorites Only" and a tag dropdown. Hidden while the owner has no groups or starred accounts. */
+/** "Favorites Only". Hidden while the owner has no groups or starred accounts. */
 export function GroupFilterBar({
   groups,
   accounts,
@@ -177,12 +173,6 @@ export function GroupFilterBar({
   value: GroupFilter;
   onChange: (next: GroupFilter) => void;
 }) {
-  const tags = useMemo(() => {
-    const byKey = new Map<string, string>();
-    for (const g of groups)
-      for (const t of g.tags) if (!byKey.has(t.toLowerCase())) byKey.set(t.toLowerCase(), t);
-    return [...byKey.values()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
-  }, [groups]);
   if (groups.length === 0 && !accounts.some((a) => a.favorite)) return null;
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Group filters">
@@ -200,21 +190,6 @@ export function GroupFilterBar({
         <Star size={14} aria-hidden className={value.favoritesOnly ? "fill-current" : ""} />
         Favorites Only
       </button>
-      {tags.length > 0 && (
-        <select
-          aria-label="Group Tag"
-          value={value.tag}
-          onChange={(e) => onChange({ ...value, tag: e.target.value })}
-          className="border-border bg-field text-foreground rounded-full border px-3 py-1.5 text-sm"
-        >
-          <option value="">All group tags</option>
-          {tags.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-      )}
     </div>
   );
 }
