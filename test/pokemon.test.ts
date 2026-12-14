@@ -396,23 +396,72 @@ describe("pokemonIndex", () => {
     expect(api).not.toHaveBeenCalled();
   });
 
-  it("refreshes an old copy, and keeps using it if the API is down", async () => {
+  /** Collects the work pokemonIndex leaves for after the response, so a test can run it. */
+  function later() {
+    const tasks: (() => Promise<void>)[] = [];
+    return {
+      runLater: (task: () => Promise<void>) => void tasks.push(task),
+      tasks,
+      runAll: () => Promise.all(tasks.splice(0).map((t) => t())),
+    };
+  }
+
+  async function saveOldCopy() {
     await PokemonCacheModel.create({
       _id: CACHE_ID,
       fetchedAt: new Date(Date.now() - SAVED_TTL_MS - 1),
       entries: parsePokemonList(API_LIST).slice(0, 1),
     });
-    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
-    fakeApi(() => new Response("asleep", { status: 503 }));
-    expect((await pokemonIndex()).map((p) => p.id)).toEqual(["RATTATA"]);
-    expect(quiet).toHaveBeenCalled();
+  }
 
-    // The memory copy lasts an hour; after that the API is asked again.
-    vi.useFakeTimers({ now: Date.now() + MEMORY_TTL_MS + 1, toFake: ["Date"] });
-    fakeApi(() => Response.json(API_LIST));
-    expect(await pokemonIndex()).toHaveLength(5);
+  it("answers with an old copy straight away and refreshes it after the response", async () => {
+    await saveOldCopy();
+    const api = fakeApi(() => Response.json(API_LIST));
+    const after = later();
+    const [a, b] = await Promise.all([pokemonIndex(after.runLater), pokemonIndex(after.runLater)]);
+    expect(a.map((p) => p.id)).toEqual(["RATTATA"]);
+    expect(b).toBe(a);
+    // Nobody waited for the API: it's only called once the response is done, and only once.
+    expect(api).not.toHaveBeenCalled();
+    expect(after.tasks).toHaveLength(1);
+
+    await after.runAll();
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(await pokemonIndex(after.runLater)).toHaveLength(5);
     const saved = await PokemonCacheModel.findById(CACHE_ID).lean();
     expect(saved!.entries).toHaveLength(5);
+    expect(Date.now() - saved!.fetchedAt.getTime()).toBeLessThan(60_000);
+    expect(after.tasks).toHaveLength(0);
+  });
+
+  it("keeps using an old copy while the API is down, and tries again an hour later", async () => {
+    await saveOldCopy();
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    fakeApi(() => new Response("asleep", { status: 503 }));
+    const after = later();
+    expect((await pokemonIndex(after.runLater)).map((p) => p.id)).toEqual(["RATTATA"]);
+    await after.runAll();
+    expect(quiet).toHaveBeenCalled();
+    expect((await pokemonIndex(after.runLater)).map((p) => p.id)).toEqual(["RATTATA"]);
+    expect(after.tasks).toHaveLength(0);
+
+    // The memory copy lasts an hour; after that the old saved copy is read and refreshed again.
+    vi.useFakeTimers({ now: Date.now() + MEMORY_TTL_MS + 1, toFake: ["Date"] });
+    fakeApi(() => Response.json(API_LIST));
+    expect(await pokemonIndex(after.runLater)).toHaveLength(1);
+    await after.runAll();
+    expect(await pokemonIndex(after.runLater)).toHaveLength(5);
+  });
+
+  it("refreshes in the background by itself when not given a way to run work later", async () => {
+    await saveOldCopy();
+    const api = fakeApi(() => Response.json(API_LIST));
+    expect(await pokemonIndex()).toHaveLength(1);
+    await vi.waitFor(async () => {
+      expect(api).toHaveBeenCalledTimes(1);
+      expect((await PokemonCacheModel.findById(CACHE_ID).lean())!.entries).toHaveLength(5);
+    });
+    expect(await pokemonIndex()).toHaveLength(5);
   });
 
   it("says the data is unavailable when there's nothing saved and the API fails", async () => {

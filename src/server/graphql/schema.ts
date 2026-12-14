@@ -508,7 +508,7 @@ async function ownedMedal(ownerId: Types.ObjectId, key: string): Promise<OwnerMe
 async function pokemonList(ctx: Context): Promise<PokemonEntry[]> {
   requireUserId(ctx);
   try {
-    return await pokemonIndex();
+    return await pokemonIndex(ctx.runLater);
   } catch (err) {
     if (err instanceof PokemonDataUnavailable) throw pokemonUnavailable();
     throw err;

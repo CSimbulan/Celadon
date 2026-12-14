@@ -5,7 +5,10 @@
 //   1. in memory on this server instance (an hour);
 //   2. in MongoDB (PokemonCache, a day), shared by every instance (Vercel runs many);
 //   3. from the API, saving the result to 1 and 2.
-// If the API can't be reached, an older saved copy is used rather than failing. Without an API
+// A saved copy older than a day is still used straight away, and refreshed after the response
+// (`runLater`, Next's `after()` in the GraphQL route), so nobody waits for the API to wake up.
+// Only with nothing saved at all does a request wait for the API. If the API can't be reached,
+// the older saved copy keeps being used rather than failing. Without an API
 // key outside production, a small built-in sample list is used instead (development, tests, CI).
 // Framework-free, like the rest of src/server.
 
@@ -24,15 +27,31 @@ const DEFAULT_API_URL = "https://pokemon-go-api.onrender.com";
 /** The Pokémon list can't be loaded at all (no saved copy and the API is unreachable). */
 export class PokemonDataUnavailable extends Error {}
 
+/**
+ * Runs a task after the response has been sent, keeping the server alive until it finishes
+ * (Next's `after()`). The default just starts it, which is enough on a long-running server.
+ */
+export type RunLater = (task: () => Promise<void>) => void;
+const startNow: RunLater = (task) => void task();
+
 type Memory = { entries: PokemonEntry[]; loadedAt: number } | null;
-const state = ((
-  globalThis as { __celadonPokemon?: { memory: Memory; pending: Promise<PokemonEntry[]> | null } }
-).__celadonPokemon ??= { memory: null, pending: null });
+type State = {
+  memory: Memory;
+  pending: Promise<PokemonEntry[]> | null;
+  /** Whether this instance is already refreshing an old saved copy in the background. */
+  refreshing: boolean;
+};
+const state = ((globalThis as { __celadonPokemon?: State }).__celadonPokemon ??= {
+  memory: null,
+  pending: null,
+  refreshing: false,
+});
 
 /** Forget the in-memory copy (tests). */
 export function resetPokemonMemory() {
   state.memory = null;
   state.pending = null;
+  state.refreshing = false;
 }
 
 async function fetchFromApi(): Promise<PokemonEntry[]> {
@@ -54,7 +73,34 @@ async function fetchFromApi(): Promise<PokemonEntry[]> {
  */
 export const CACHE_ID = "index-v9";
 
-async function load(): Promise<PokemonEntry[]> {
+/** Fetches a fresh list from the API and saves it (MongoDB and this instance's memory). */
+async function refresh(): Promise<PokemonEntry[]> {
+  const entries = await fetchFromApi();
+  await PokemonCacheModel.updateOne(
+    { _id: CACHE_ID },
+    { $set: { entries, fetchedAt: new Date() } },
+    { upsert: true },
+  );
+  state.memory = { entries, loadedAt: Date.now() };
+  return entries;
+}
+
+/** Refreshes an old saved copy without making anyone wait (once at a time per instance). */
+function refreshLater(runLater: RunLater) {
+  if (state.refreshing) return;
+  state.refreshing = true;
+  runLater(async () => {
+    try {
+      await refresh();
+    } catch (err) {
+      console.error("[pokemon] Couldn't refresh the Pokémon list:", err);
+    } finally {
+      state.refreshing = false;
+    }
+  });
+}
+
+async function load(runLater: RunLater): Promise<PokemonEntry[]> {
   if (!process.env.POKEMON_API_KEY?.trim()) {
     if (process.env.NODE_ENV === "production") {
       throw new PokemonDataUnavailable("POKEMON_API_KEY isn't set");
@@ -63,32 +109,34 @@ async function load(): Promise<PokemonEntry[]> {
   }
   await connectDb();
   const saved = await PokemonCacheModel.findById(CACHE_ID).lean();
-  if (saved && Date.now() - saved.fetchedAt.getTime() < SAVED_TTL_MS) return saved.entries;
+  if (saved) {
+    if (Date.now() - saved.fetchedAt.getTime() >= SAVED_TTL_MS) refreshLater(runLater);
+    return saved.entries;
+  }
   try {
-    const entries = await fetchFromApi();
-    await PokemonCacheModel.updateOne(
-      { _id: CACHE_ID },
-      { $set: { entries, fetchedAt: new Date() } },
-      { upsert: true },
-    );
-    return entries;
+    return await refresh();
   } catch (err) {
-    console.error("[pokemon] Couldn't refresh the Pokémon list:", err);
-    if (saved) return saved.entries;
+    console.error("[pokemon] Couldn't load the Pokémon list:", err);
     throw new PokemonDataUnavailable("pokemon-go-api couldn't be reached");
   }
 }
 
-/** Every Pokémon and form Celadon knows about. */
-export async function pokemonIndex(): Promise<PokemonEntry[]> {
+/**
+ * Every Pokémon and form Celadon knows about. `runLater` runs the refresh of an old saved copy
+ * after the response (see RunLater).
+ */
+export async function pokemonIndex(runLater: RunLater = startNow): Promise<PokemonEntry[]> {
   if (state.memory && Date.now() - state.memory.loadedAt < MEMORY_TTL_MS) {
     return state.memory.entries;
   }
-  // One load at a time: many searches arriving while the API wakes up share the same fetch.
-  state.pending ??= load()
+  // One load at a time: many requests arriving together share the same database read.
+  state.pending ??= load(runLater)
     .then((entries) => {
-      state.memory = { entries, loadedAt: Date.now() };
-      return entries;
+      // A background refresh that already finished has put a newer list in memory.
+      if (!state.memory || Date.now() - state.memory.loadedAt >= MEMORY_TTL_MS) {
+        state.memory = { entries, loadedAt: Date.now() };
+      }
+      return state.memory.entries;
     })
     .finally(() => {
       state.pending = null;

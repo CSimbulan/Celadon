@@ -17,6 +17,7 @@ import {
   type UnownDoc,
   type WishlistMarkDoc,
 } from "../db/models";
+import type { RunLater } from "../pokemon";
 import { noteTagsOf } from "./note-tags";
 
 export type Loaders = ReturnType<typeof createLoaders>;
@@ -25,6 +26,8 @@ export type Context = {
   /** Signed-in user's id, or null for anonymous requests. */
   userId: string | null;
   loaders: Loaders;
+  /** Runs work after the response is sent (Next's `after()`); by default it just starts it. */
+  runLater?: RunLater;
 };
 
 const ids = (keys: readonly string[]) => keys.map((k) => new Types.ObjectId(k));
@@ -85,6 +88,6 @@ export function createLoaders() {
   };
 }
 
-export function createContext(userId: string | null): Context {
-  return { userId, loaders: createLoaders() };
+export function createContext(userId: string | null, runLater?: RunLater): Context {
+  return { userId, loaders: createLoaders(), runLater };
 }

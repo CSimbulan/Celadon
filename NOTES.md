@@ -63,9 +63,10 @@ redirect there with a 308; HTTPS certificates are Vercel's (Let's Encrypt, renew
   DMARC `p=none`); "Block unknown IP addresses" must stay off or Brevo refuses Vercel. DNS is at
   Namecheap, which also forwards contact@. At launch Gmail put the emails in spam (new domain; SPF
   doesn't include `spf.brevo.com` yet): open follow-up.
-- **Pokémon data**: pokemon-go-api sleeps on Render's free tier (about 30 s to wake). After a
-  `CACHE_ID` change or an empty `PokemonCache`, do one Pokémon search on the live site so the list
-  is saved.
+- **Pokémon data**: pokemon-go-api sleeps on Render's free tier (about 30 s to wake). An old saved
+  list is refreshed in the background, but after a `CACHE_ID` change or an empty `PokemonCache`
+  the first request waits for the API: do one Pokémon search on the live site so the list is
+  saved.
 - **Checks from outside**: `GET /api/health` (`{"ok":true}`, or 503 naming missing settings or the
   database); `GET /api/auth/providers` lists the callback addresses. Don't `HEAD` `/api/auth/*`
   (Auth.js logs `UnknownAction`).
@@ -688,9 +689,14 @@ has no search or pagination, sends no cache headers and sleeps on Render's free 
 minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the browser).
 
 - `src/server/pokemon/index.ts` loads `GET /pokemon?full=true` (~5 MB, the only way to get each
-  form's own types) at most once a day: memory (1 hour) → MongoDB `PokemonCache` (1 day, shared
-  by every instance) → the API. If the API is down, an older saved copy is used; with nothing
-  saved, GraphQL returns `POKEMON_DATA_UNAVAILABLE`.
+  form's own types; ~0.7 MB once parsed and saved) at most once a day: memory (1 hour) → MongoDB
+  `PokemonCache` (1 day, shared by every instance) → the API. A saved copy older than a day is
+  still answered with at once and refreshed after the response (`runLater`: Next's `after()`,
+  passed from `src/app/api/graphql/route.ts` through `createGraphQLServer` and the GraphQL
+  context). Waking the API took 25 s when measured, and every page showing an owned Pokémon (Home,
+  Accounts, Battle, Outbox) used to wait for it once a day. Only with nothing saved does a request
+  wait for the API; if that fails, GraphQL returns `POKEMON_DATA_UNAVAILABLE`. If the API is down,
+  the old copy keeps being used and the refresh is tried again an hour later.
 - Without `POKEMON_API_KEY` outside production, a built-in sample list is used
   (`src/server/pokemon/sample.ts`): dev:memory, tests and CI never call the API.
 - `parse.ts` turns the API's objects into `PokemonEntry` (`src/lib/pokemon.ts`: names like

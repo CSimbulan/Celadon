@@ -1,6 +1,7 @@
 import { NoSchemaIntrospectionCustomRule } from "graphql";
 import { createYoga, type Plugin } from "graphql-yoga";
 import { connectDb } from "../db/connect";
+import type { RunLater } from "../pokemon";
 import { createContext } from "./context";
 import { queryLimitsRule } from "./limits";
 import { schema } from "./schema";
@@ -44,6 +45,8 @@ function securityPlugin(production: boolean): Plugin {
 export function createGraphQLServer(options: {
   endpoint: string;
   getUserId: (request: Request) => Promise<string | null>;
+  /** Runs work after the response is sent (Next's `after()`), such as refreshing Pokémon data. */
+  runLater?: RunLater;
   /** Defaults to NODE_ENV === "production"; tests set it. */
   production?: boolean;
 }) {
@@ -59,7 +62,7 @@ export function createGraphQLServer(options: {
     plugins: [securityPlugin(production)],
     context: async ({ request }) => {
       await connectDb();
-      return createContext(await options.getUserId(request));
+      return createContext(await options.getUserId(request), options.runLater);
     },
   });
 }
