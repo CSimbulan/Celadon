@@ -128,6 +128,12 @@ export const MAX_ICONS = {
   gigantamax: "v1796614899/Pokemon-Go-Assets/status-icons/ic_gigantamax.png",
 } as const;
 
+/** Item pictures (256×256, from the Pokémon GO wiki), used as column headings. */
+export const ITEM_ICONS = {
+  rareCandy: "v1797510751/Pokemon-Go-Assets/items/rare-candy.png",
+  rareCandyXl: "v1797510751/Pokemon-Go-Assets/items/rare-candy-xl.png",
+} as const;
+
 /** Round type badges (64×64). */
 export const TYPE_ICONS: Record<PokemonType, string> = {
   NORMAL: "v1796116568/Pokemon-Go-Assets/types/normal_xobavp.png",

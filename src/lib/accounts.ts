@@ -60,6 +60,8 @@ export const accountPatchSchema = z.object({
   remoteRaidPasses: count("Remote raid passes").optional(),
   maxParticles: count("Max Particles").optional(),
   coins: count("Coins").optional(),
+  rareCandy: count("Rare Candy").optional(),
+  rareCandyXl: count("Rare Candy XL").optional(),
   bulk: z.boolean().optional(),
   favorite: z.boolean().optional(),
 });
@@ -80,12 +82,21 @@ export const ACCOUNT_DEFAULTS = {
   remoteRaidPasses: 0,
   maxParticles: 0,
   coins: 0,
+  rareCandy: 0,
+  rareCandyXl: 0,
   bulk: false,
   favorite: false,
 } as const;
 
 /** The counts that remember when they last changed (shown when hovering their General cell). */
-export const TRACKED_COUNTS = ["raidPasses", "remoteRaidPasses", "maxParticles", "coins"] as const;
+export const TRACKED_COUNTS = [
+  "raidPasses",
+  "remoteRaidPasses",
+  "maxParticles",
+  "coins",
+  "rareCandy",
+  "rareCandyXl",
+] as const;
 export type TrackedCount = (typeof TRACKED_COUNTS)[number];
 export type UpdatedAtKey = `${TrackedCount}UpdatedAt`;
 

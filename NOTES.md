@@ -171,12 +171,15 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   takes neighbour ids. Column sorts are `src/lib/account-sort.ts`, remembered per device in
   localStorage (`celadon.accountSort`). Rows drag only by their grip.
 - Counts with a time (`TRACKED_COUNTS` in `src/lib/accounts.ts`: raid passes, remote raid passes,
-  Max Particles, coins): the server sets `<count>UpdatedAt` when `updateAccount` changes the number
+  Max Particles, coins, Rare Candy, Rare Candy XL): the server sets `<count>UpdatedAt` when `updateAccount` changes the number
   (the same number doesn't count) and when `createAccount` gets one above 0. General shows it as
   the cell's tooltip (`describeUpdated` in `src/lib/updated.ts`, worked out on hover so it's
-  current and SSR-safe). Accounts saved before coins existed read `coins` as 0.
-- General's table fits 1440px with the side nav open (checked in `e2e/accounts.spec.ts`): count
-  headings wrap to two lines in fixed-width columns, the name column has room for a typical
+  current and SSR-safe). Accounts saved before coins (or Rare Candy) existed read them as 0. Rare
+  Candy and Rare Candy XL headings are the items' pictures (`ITEM_ICONS` in `game-images.ts`,
+  Cloudinary `Pokemon-Go-Assets/items`, from the Fandom wiki), with the name as alt text and tooltip.
+- General's table fits 1440px with the side nav open (checked in `e2e/accounts.spec.ts`, with
+  four-digit counts and five-digit coins; a bigger number widens its column): count headings wrap
+  (Remote Raid Passes to three lines) in narrow columns, number columns use `px-1.5`, the name column has room for a typical
   15-character name (`NAME_MAX`, Pokémon GO's trainer name limit) and its marks (only all-W/M names
   are cut short), cells use `px-2`. Check the width again when adding a column.
 - Tables (General, Battle Parties, Lucky Chart, Unown, Wishlist, Medals) box groups and drag like the card pages:

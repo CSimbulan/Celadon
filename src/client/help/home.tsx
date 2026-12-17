@@ -97,9 +97,9 @@ export const homeHelp: HelpTopic = {
 
       <HelpSection title="Account Summary">
         <p>
-          Your totals of coins, raid passes, remote raid passes and Max Particles, leaving bulk
-          accounts out. <Ui>Stale Counts</Ui> lists accounts none of whose four counts changed in 14
-          days (or ever), so you know which to check in the game.
+          Your totals of coins, raid passes, remote raid passes, Max Particles, Rare Candy and Rare
+          Candy XL, leaving bulk accounts out. <Ui>Stale Counts</Ui> lists accounts none of whose
+          counts changed in 14 days (or ever), so you know which to check in the game.
         </p>
       </HelpSection>
 

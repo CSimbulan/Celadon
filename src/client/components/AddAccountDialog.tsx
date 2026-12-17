@@ -29,10 +29,20 @@ const EMPTY = {
   remoteRaidPasses: "0",
   maxParticles: "0",
   coins: "0",
+  rareCandy: "0",
+  rareCandyXl: "0",
 };
 type Draft = typeof EMPTY;
 
-const NUMBER_FIELDS = ["level", "raidPasses", "remoteRaidPasses", "maxParticles", "coins"] as const;
+const NUMBER_FIELDS = [
+  "level",
+  "raidPasses",
+  "remoteRaidPasses",
+  "maxParticles",
+  "coins",
+  "rareCandy",
+  "rareCandyXl",
+] as const;
 
 /** A typed count ("1,500" is fine, like the table's cells); not a number, or blank, is NaN. */
 const typedNumber = (raw: string) => (raw.trim() === "" ? NaN : Number(raw.replace(/,/g, "")));
@@ -266,6 +276,8 @@ export function AddAccountDialog({
         {field("remoteRaidPasses", "Remote Raid Passes", { inputMode: "numeric" })}
         {field("maxParticles", "Max Particles", { inputMode: "numeric" })}
         {field("coins", "Coins", { inputMode: "numeric" })}
+        {field("rareCandy", "Rare Candy", { inputMode: "numeric" })}
+        {field("rareCandyXl", "Rare Candy XL", { inputMode: "numeric" })}
         <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
           <input
             type="checkbox"
