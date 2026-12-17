@@ -12,6 +12,7 @@ import {
   type MedalEntry,
   type MedalTier,
 } from "@/lib/medals";
+import { describeUpdated } from "@/lib/updated";
 import { medalProgressHelp } from "../help/medals";
 import { Dialog } from "./Dialog";
 import { MedalPicture, NextTierBar, nextTierText } from "./MedalBadges";
@@ -28,6 +29,8 @@ export type ProgressTarget = {
   account: { id: string; name: string };
   medal: MedalFieldsFragment;
   entry: MedalEntry;
+  /** When this entry was last saved (null when there's none). */
+  updatedAt?: string | null;
 };
 
 /** An entry as saved: a count above 0 wins over a tier; 0 or blank with no tier is nothing. */
@@ -37,8 +40,9 @@ const normalize = ({ progress, tier }: MedalEntry): MedalEntry =>
 /**
  * One account's progress on one medal: the medal's details, rank buttons (None, Bronze, Silver,
  * Gold, Platinum), the count, and the bar to the next tier. Picking a rank saves just the rank
- * (the count is left empty); typing a count picks the rank it reaches. Save saves; Exit, Escape
- * and a click outside ask before discarding a change.
+ * (the count is left empty); typing a count picks the rank it reaches. Save saves, even an
+ * unchanged entry (it marks it checked: "Updated just now"); Exit, Escape and a click outside ask
+ * before discarding a change.
  */
 export function MedalProgressDialog({
   target,
@@ -65,7 +69,7 @@ export function MedalProgressDialog({
 }
 
 function ProgressEditor({
-  target: { account, medal, entry },
+  target: { account, medal, entry, updatedAt },
   pictures,
   onClose,
   onSave,
@@ -98,7 +102,8 @@ function ProgressEditor({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (problem) return;
-    if (dirty) onSave(next);
+    // Saved even when unchanged: saving says "still right", so it counts as an update.
+    onSave(next);
     onClose();
   }
 
@@ -166,6 +171,7 @@ function ProgressEditor({
             {CATEGORY_LABELS[medal.category]} ·{" "}
             <span className="tabular-nums">{medal.targets.map(formatNumber).join(" · ")}</span>
           </p>
+          {updatedAt && <p className="text-muted mt-1 text-xs">{describeUpdated(updatedAt)}</p>}
         </div>
         <div className="flex flex-col gap-2">
           <p id="medal-rank-label" className="text-sm font-medium">
