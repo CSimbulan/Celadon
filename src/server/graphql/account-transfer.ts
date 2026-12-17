@@ -72,6 +72,7 @@ const ACCOUNT_FIELDS = [
   "remoteRaidPassesUpdatedAt",
   "maxParticlesUpdatedAt",
   "coinsUpdatedAt",
+  "medalsUpdatedAt",
   "bulk",
 ] as const satisfies readonly (keyof ExportedAccount)[];
 
@@ -185,6 +186,7 @@ export async function buildExport(
         remoteRaidPassesUpdatedAt: iso(a.remoteRaidPassesUpdatedAt),
         maxParticlesUpdatedAt: iso(a.maxParticlesUpdatedAt),
         coinsUpdatedAt: iso(a.coinsUpdatedAt),
+        medalsUpdatedAt: iso(a.medalsUpdatedAt),
         bulk: a.bulk ?? false,
         favorite: a.favorite ?? false,
         main: a.main ?? false,
@@ -224,6 +226,7 @@ export async function buildExport(
           key: m.medalKey,
           progress: m.progress,
           tier: m.tier ?? null,
+          updatedAt: iso(m.updatedAt),
         })),
         wishlist: (marksOf.get(id) ?? []).flatMap((m) => {
           const column = columnIndex.get(m.columnId.toString());
@@ -589,13 +592,17 @@ export async function importAccounts({
         else fodder.set(key, { ...o, pokemon: renew(o.pokemon) });
       }
       const gyms = new Map(a.gyms.map((g) => [gymKey(g.latitude, g.longitude), g]));
-      const progress = new Map<string, { progress: number | null; tier: string | null }>();
+      const progress = new Map<
+        string,
+        { progress: number | null; tier: string | null; updatedAt: Date | null }
+      >();
       for (const m of a.medals) {
         const medalKey = medalKeyFor.get(m.key);
         if (!medalKey) continue;
         const count = m.progress && m.progress > 0 ? m.progress : null;
         const tier = count ? null : m.tier;
-        if (count || tier) progress.set(medalKey, { progress: count, tier });
+        if (count || tier)
+          progress.set(medalKey, { progress: count, tier, updatedAt: m.updatedAt });
       }
       const marks = new Map<string, string[]>();
       for (const mark of a.wishlist) {
@@ -653,8 +660,10 @@ export async function importAccounts({
           UnownModel.create({ ...letters, ownerId, accountId }),
         progress.size &&
           MedalProgressModel.insertMany(
-            [...progress.entries()].map(([medalKey, p]) => ({
+            [...progress.entries()].map(([medalKey, { updatedAt, ...p }]) => ({
               ...p,
+              // Keep when it was last saved; the time it's imported otherwise.
+              ...(updatedAt ? { createdAt: updatedAt, updatedAt } : {}),
               medalKey,
               ownerId,
               accountId,

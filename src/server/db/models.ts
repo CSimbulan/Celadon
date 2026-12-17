@@ -102,6 +102,9 @@ export interface GoAccountDoc extends Timestamps {
   remoteRaidPassesUpdatedAt?: Date | null;
   maxParticlesUpdatedAt?: Date | null;
   coinsUpdatedAt?: Date | null;
+  /** When any of its medal progress was last saved (even unchanged or cleared), or null/missing
+   * if it never has. Each medal's own time is its MedalProgressDoc's `updatedAt`. */
+  medalsUpdatedAt?: Date | null;
   /** Fractional-index key for the owner's order (src/lib/position.ts) on each dashboard tab,
    * so dragging on one tab doesn't reorder the others. Unset until the account is dragged on
    * that tab; GENERAL is always set and is what every other tab falls back to until then. */
@@ -403,6 +406,7 @@ const goAccountSchema = new Schema<GoAccountDoc>(
     remoteRaidPassesUpdatedAt: { type: Date, default: null },
     maxParticlesUpdatedAt: { type: Date, default: null },
     coinsUpdatedAt: { type: Date, default: null },
+    medalsUpdatedAt: { type: Date, default: null },
     bulk: { type: Boolean, default: false },
     favorite: { type: Boolean, default: false },
     main: { type: Boolean, default: false },

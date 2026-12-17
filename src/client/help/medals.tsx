@@ -28,6 +28,15 @@ export const medalsHelp: HelpTopic = {
         </p>
       </HelpSection>
 
+      <HelpSection title="Last Updated">
+        <p>
+          Hover an account&apos;s name to see when any of its medals was last saved, and a cell to
+          see when that medal was (“Updated 3 days ago”); the progress dialog shows it too. Every{" "}
+          <Ui>Save</Ui> counts, even of the same number, so saving an unchanged count marks it as
+          checked.
+        </p>
+      </HelpSection>
+
       <HelpSection title="Medal Names">
         <p>
           Hover a medal&apos;s name to see it in full with what it counts, and to light up its
@@ -124,7 +133,9 @@ export const medalProgressHelp: HelpTopic = {
     <>
       <p>
         One account&apos;s progress on one medal. The line under its description gives the four
-        targets. <Ui>Save</Ui> keeps it; <Ui>Exit</Ui> asks first if you&apos;ve changed something.
+        targets, and the line under that when it was last saved. <Ui>Save</Ui> keeps it, and counts
+        as an update even if nothing changed (it marks the medal as checked); <Ui>Exit</Ui> asks
+        first if you&apos;ve changed something.
       </p>
       <HelpSection title="Progress">
         <p>

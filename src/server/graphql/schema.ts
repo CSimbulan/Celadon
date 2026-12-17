@@ -1004,6 +1004,10 @@ function buildSchema() {
         description: "The tier picked without a count; null when there's a count.",
         resolve: (p) => (p.progress == null ? (p.tier ?? null) : null),
       }),
+      updatedAt: t.string({
+        description: "When it was last saved (saving the same value again counts).",
+        resolve: (p) => iso(p.updatedAt),
+      }),
     }),
   });
 
@@ -1286,6 +1290,13 @@ function buildSchema() {
           }),
         ]),
       ),
+      medalsUpdatedAt: t.string({
+        nullable: true,
+        description:
+          "When any of its medal progress was last saved (even unchanged or cleared), or null " +
+          "if it never has.",
+        resolve: (a) => (a.medalsUpdatedAt ? iso(a.medalsUpdatedAt) : null),
+      }),
       bulk: t.boolean({
         description: "A bulk account: pages hide it unless their Show bulk accounts toggle is on.",
         resolve: (a) => a.bulk ?? false,
@@ -2084,6 +2095,8 @@ function buildSchema() {
             : tier
               ? { progress: null, tier }
               : null;
+          // Every save is an update, even of the same value ("still right") or a clear: the
+          // progress's own updatedAt (Mongoose sets it on every update) and the account's.
           if (!fields) await MedalProgressModel.deleteOne(filter);
           else
             await MedalProgressModel.updateOne(
@@ -2095,8 +2108,13 @@ function buildSchema() {
               if (err.code !== 11000) throw err;
               await MedalProgressModel.updateOne(filter, { $set: fields });
             });
+          const updated = await GoAccountModel.findByIdAndUpdate(
+            account._id,
+            { $set: { medalsUpdatedAt: new Date() } },
+            { returnDocument: "after" },
+          ).lean<GoAccountDoc>();
           forget(ctx, account._id);
-          return account;
+          return updated ?? account;
         },
       }),
 

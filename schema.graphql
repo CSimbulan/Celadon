@@ -123,6 +123,11 @@ type GoAccount {
 
   """Its progress on each medal above 0."""
   medalProgress: [MedalProgress!]!
+
+  """
+  When any of its medal progress was last saved (even unchanged or cleared), or null if it never has.
+  """
+  medalsUpdatedAt: String
   name: String!
 
   """
@@ -300,6 +305,9 @@ type MedalProgress {
 
   """The tier picked without a count; null when there's a count."""
   tier: MedalTier
+
+  """When it was last saved (saving the same value again counts)."""
+  updatedAt: String!
 }
 
 enum MedalTier {
