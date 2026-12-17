@@ -309,7 +309,7 @@ function TradeForm({
             type="button"
             aria-expanded={showDetails}
             onClick={() => setShowDetails((v) => !v)}
-            className="text-blue-text inline-flex items-center gap-1 self-start text-sm font-medium"
+            className="text-blue-text inline-flex items-center gap-1 self-start text-sm font-medium hover:underline"
           >
             <ChevronDown
               size={15}

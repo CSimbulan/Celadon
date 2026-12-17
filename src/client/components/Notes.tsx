@@ -190,7 +190,7 @@ function DueDateFields({
         <button
           type="button"
           onClick={() => onChange(null)}
-          className="text-brand-text text-xs underline"
+          className="text-brand-text text-xs underline hover:decoration-2"
         >
           Clear
         </button>
@@ -548,7 +548,7 @@ function NoteLocation({ note }: { note: Note }) {
         <Fragment key={link.href}>
           {i > 0 && <span aria-hidden> › </span>}
           {ready ? (
-            <Link href={link.href} className="underline">
+            <Link href={link.href} className="underline hover:decoration-2">
               {link.label}
             </Link>
           ) : (

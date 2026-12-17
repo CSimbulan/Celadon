@@ -199,7 +199,7 @@ function MedalForm({
           The game&apos;s targets: {medal!.defaultTargets.map(formatNumber).join(" · ")}.{" "}
           <button
             type="button"
-            className="text-blue-text font-medium underline"
+            className="text-blue-text font-medium underline hover:decoration-2"
             onClick={() => setTargets(medal!.defaultTargets!.map(String))}
           >
             Use These
@@ -210,7 +210,7 @@ function MedalForm({
         <button
           type="button"
           onClick={onDelete}
-          className="text-danger-text self-start text-sm font-medium underline"
+          className="text-danger-text self-start text-sm font-medium underline hover:decoration-2"
         >
           Delete This Medal
         </button>

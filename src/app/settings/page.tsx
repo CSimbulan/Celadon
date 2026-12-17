@@ -81,11 +81,11 @@ export default async function SettingsPage({
         <Section title="Your Data">
           <p className="text-muted text-sm">
             To ask what we store about you, write to{" "}
-            <a href={`mailto:${email}`} className="underline">
+            <a href={`mailto:${email}`} className="underline hover:decoration-2">
               {email}
             </a>
             . See the{" "}
-            <Link href="/privacy" className="underline">
+            <Link href="/privacy" className="underline hover:decoration-2">
               Privacy Policy
             </Link>
             .

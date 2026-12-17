@@ -277,7 +277,7 @@ function PartyEditor({
                     aria-expanded={expanded.has(m.key)}
                     aria-label={`Details for ${baseName(m)}`}
                     onClick={() => toggleDetails(m.key)}
-                    className="text-blue-text inline-flex items-center gap-1 text-sm font-medium"
+                    className="text-blue-text inline-flex items-center gap-1 text-sm font-medium hover:underline"
                   >
                     <ChevronDown
                       size={15}
@@ -423,7 +423,7 @@ function ImportFromParty({
         aria-expanded={open}
         aria-controls={`${id}-panel`}
         onClick={() => setOpen((o) => !o)}
-        className="text-blue-text inline-flex items-center gap-1.5 self-start text-sm font-medium"
+        className="text-blue-text inline-flex items-center gap-1.5 self-start text-sm font-medium hover:underline"
       >
         <Import size={15} aria-hidden />
         Import Pokémon

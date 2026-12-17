@@ -22,9 +22,9 @@ export const slotsFor = (account: WishAccount, column: WishlistColumn) =>
 /** Each state looks different by its icon and its outline, not just its color. */
 const BOX_CLASS: Record<WishState, string> = {
   NEED: "border-2 border-foreground/60 bg-surface hover:bg-highlight",
-  HAS: "border-2 border-brand bg-brand text-on-brand",
-  REPLACE: "border-2 border-gold bg-gold text-on-gold",
-  SKIP: "border-2 border-dashed border-border text-muted",
+  HAS: "border-2 border-brand bg-brand text-on-brand hover:border-brand-hover hover:bg-brand-hover",
+  REPLACE: "border-2 border-gold bg-gold text-on-gold hover:brightness-110",
+  SKIP: "border-2 border-dashed border-border text-muted hover:bg-highlight",
 };
 
 function BoxIcon({ state }: { state: WishState }) {

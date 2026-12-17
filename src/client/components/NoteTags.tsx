@@ -52,7 +52,7 @@ export function TagPicker(props: {
       {...props}
       tags={tags}
       footer={
-        <Link href="/tags" className="text-brand-text text-xs underline">
+        <Link href="/tags" className="text-brand-text text-xs underline hover:decoration-2">
           Edit Tags
         </Link>
       }

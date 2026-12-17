@@ -350,7 +350,7 @@ function MoveSelect({
     <Listbox value={value} onChange={onChange} disabled={disabled}>
       <ListboxButton
         id={id}
-        className={`${INPUT} flex items-center justify-between gap-2 text-left`}
+        className={`${INPUT} hover:border-muted flex items-center justify-between gap-2 text-left`}
       >
         {current ? <MoveName {...current} /> : <span className="text-muted">None</span>}
         <ChevronDown size={16} aria-hidden className="shrink-0 opacity-70" />

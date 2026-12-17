@@ -25,11 +25,11 @@ export default async function SignUpPage() {
       <SignUpForm />
       <p className="text-muted text-center text-xs">
         By creating an account, you agree to the{" "}
-        <Link href="/terms" className="underline">
+        <Link href="/terms" className="underline hover:decoration-2">
           Terms of Use
         </Link>{" "}
         and{" "}
-        <Link href="/privacy" className="underline">
+        <Link href="/privacy" className="underline hover:decoration-2">
           Privacy Policy
         </Link>
         .

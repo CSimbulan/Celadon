@@ -176,7 +176,7 @@ export function HomeTab({ scopeId }: { scopeId?: string } = {}) {
               <button
                 type="button"
                 onClick={() => setTabsShown(null)}
-                className="text-blue-text text-sm underline"
+                className="text-blue-text text-sm underline hover:decoration-2"
               >
                 Reset
               </button>
@@ -412,7 +412,10 @@ function AccountSummary({
                 key={account.id}
                 className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
               >
-                <Link href={`/accounts/${account.id}`} className="font-medium underline">
+                <Link
+                  href={`/accounts/${account.id}`}
+                  className="font-medium underline hover:decoration-2"
+                >
                   {account.name}
                 </Link>
                 <span className="text-muted text-sm">

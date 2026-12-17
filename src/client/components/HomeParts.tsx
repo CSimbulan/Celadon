@@ -40,7 +40,7 @@ export function Empty({ children }: { children: ReactNode }) {
 /** A small underlined link, for a section's extra ("Open Medals") or "and 3 more". */
 export function SectionLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="text-blue-text text-sm font-medium underline">
+    <Link href={href} className="text-blue-text text-sm font-medium underline hover:decoration-2">
       {children}
     </Link>
   );

@@ -343,7 +343,7 @@ function GymForm({
           <button
             type="button"
             onClick={() => setWhen(localParts(new Date()))}
-            className="text-brand-text text-xs underline"
+            className="text-brand-text text-xs underline hover:decoration-2"
           >
             Now
           </button>

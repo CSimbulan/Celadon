@@ -57,7 +57,7 @@ export function TabNav() {
         <MenuButton
           aria-label={currentTab ? `Tab: ${currentTab.label}` : "Tabs"}
           className={
-            "relative flex min-w-0 items-center gap-1 border-b-2 border-transparent px-3 text-sm font-semibold outline-none data-focus:underline md:hidden " +
+            "relative flex min-w-0 items-center gap-1 border-b-2 border-transparent px-3 text-sm font-semibold outline-none hover:underline data-focus:underline md:hidden " +
             (currentTab ? "bg-highlight text-brand-text" : "text-muted")
           }
         >
