@@ -2142,6 +2142,53 @@ describe("medals", () => {
     );
   });
 
+  it("remembers when each medal and the account's medals were last saved", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const id = new mongoose.Types.ObjectId(ash.id);
+    const SET = `mutation ($a: ID!, $k: ID!, $p: Int) {
+      setMedalProgress(accountId: $a, medalKey: $k, progress: $p) {
+        medalsUpdatedAt medalProgress { medalKey updatedAt }
+      }
+    }`;
+    const save = async (p: number) =>
+      (await run(ann, SET, { a: ash.id, k: "JOGGER", p })).setMedalProgress;
+    const LONG_AGO = new Date("2026-01-01T00:00:00Z");
+    const backdate = async () => {
+      await GoAccountModel.collection.updateOne(
+        { _id: id },
+        { $set: { medalsUpdatedAt: LONG_AGO } },
+      );
+      await MedalProgressModel.collection.updateMany(
+        { accountId: id },
+        { $set: { updatedAt: LONG_AGO } },
+      );
+    };
+
+    const fresh = await run(ann, `{ me { accounts { medalsUpdatedAt } } }`);
+    expect(fresh.me.accounts).toEqual([{ medalsUpdatedAt: null }]);
+
+    let before = Date.now();
+    let saved = await save(100);
+    expect(Date.parse(saved.medalsUpdatedAt)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(saved.medalProgress[0].updatedAt)).toBeGreaterThanOrEqual(before);
+
+    // Saving the same count again still counts ("still right").
+    await backdate();
+    before = Date.now();
+    saved = await save(100);
+    expect(Date.parse(saved.medalsUpdatedAt)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(saved.medalProgress[0].updatedAt)).toBeGreaterThanOrEqual(before);
+
+    // So does clearing it: the account remembers, though the medal's entry is gone.
+    await backdate();
+    before = Date.now();
+    saved = await save(0);
+    expect(saved.medalProgress).toEqual([]);
+    expect(Date.parse(saved.medalsUpdatedAt)).toBeGreaterThanOrEqual(before);
+    const { me } = await run(ann, `{ me { accounts { medalsUpdatedAt } } }`);
+    expect(me.accounts[0].medalsUpdatedAt).toBe(saved.medalsUpdatedAt);
+  });
+
   it("keeps a tier picked without a count, until a count replaces it", async () => {
     const ash = await addAccount(ann, { name: "Ash" });
     const SET = `mutation ($a: ID!, $k: ID!, $p: Int, $t: MedalTier) {
@@ -2403,6 +2450,15 @@ describe("account export and import", () => {
       { ownerId: owner, accountId: ashId, medalKey: "JOGGER", progress: 120 },
       { ownerId: owner, accountId: ashId, medalKey: "MY_abc", progress: null, tier: "GOLD" },
     ]);
+    // When they were last saved goes with them.
+    await MedalProgressModel.collection.updateOne(
+      { accountId: ashId, medalKey: "JOGGER" },
+      { $set: { updatedAt: new Date("2026-03-04T05:06:07Z") } },
+    );
+    await GoAccountModel.updateOne(
+      { _id: ashId },
+      { medalsUpdatedAt: new Date("2026-03-04T05:06:07Z") },
+    );
     const [swords] = await WishlistTagModel.create([
       { ownerId: owner, name: "Mascot", nameKey: "mascot", color: "#ffcc00" },
     ]);
@@ -2503,6 +2559,11 @@ describe("account export and import", () => {
       targets: [5, 50, 500, 5000],
     });
     const progress = await MedalProgressModel.find({ ownerId: bob }).lean();
+    expect(ash.medalsUpdatedAt).toEqual(new Date("2026-03-04T05:06:07Z"));
+    expect(brock.medalsUpdatedAt ?? null).toBeNull();
+    expect(progress.find((p) => p.medalKey === "JOGGER")?.updatedAt).toEqual(
+      new Date("2026-03-04T05:06:07Z"),
+    );
     expect(progress.map((p) => [p.medalKey, p.progress, p.tier]).sort()).toEqual(
       [
         ["JOGGER", 120, null],

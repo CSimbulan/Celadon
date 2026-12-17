@@ -40,12 +40,13 @@ export default function PrivacyPage() {
         the groups you put them in (with their names, tags, colors and favorites), your notes (with
         their due dates, where each one is, such as a tab, a party type or one Pokémon, and the tags
         you put on them, which have the names and colors you choose) and your tracker entries (each
-        Pokémon with its form or costume, its tags such as shiny or female, and its details),
-        including the gyms you record (their map coordinates, the names you give them and when your
-        Pokémon went in) and your Wishlist columns (with the names, notes and column tags you give
-        them) and Wishlist pages (their names, filters and column order). We also keep your Home
-        settings: which sections, tabs and tags your Home page shows. Celadon never asks for your
-        Pokémon GO passwords; please don&apos;t put them in notes.
+        Pokémon with its form or costume, its tags such as shiny or female, and its details, and
+        when you last saved each account&apos;s medal progress), including the gyms you record
+        (their map coordinates, the names you give them and when your Pokémon went in) and your
+        Wishlist columns (with the names, notes and column tags you give them) and Wishlist pages
+        (their names, filters and column order). We also keep your Home settings: which sections,
+        tabs and tags your Home page shows. Celadon never asks for your Pokémon GO passwords; please
+        don&apos;t put them in notes.
       </p>
       <p>
         <strong>Feedback you send.</strong> When you use Send Feedback, what you write is emailed to

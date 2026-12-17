@@ -1,12 +1,15 @@
 "use client";
 
-import { useMutation } from "@apollo/client/react";
-import { ArrowDown, ArrowUp, ChevronDown, X } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useMutation, useQuery } from "@apollo/client/react";
+import { ArrowDown, ArrowUp, ChevronDown, Import, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { NoteFieldsFragment } from "@/gql/graphql";
 import {
   BATTLE_RATINGS,
+  copyForParty,
+  importChoices,
+  importSources,
   PARTY_MAX,
   partyTypeLabel,
   pickerType,
@@ -15,17 +18,19 @@ import {
 } from "@/lib/battle";
 import { BATTLE_FLAGS, ownedPokemon, PARTY_FLAGS } from "@/lib/owned-pokemon";
 import { noteOnPage } from "@/lib/notes";
-import { SetBattlePartyMutation } from "../operations";
+import { BattlePartiesQuery, SetBattlePartyMutation } from "../operations";
 import { editPartyHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
 import { AddNoteButton, NoteItem, useReportUnsaved, useUnsavedNotesGuard } from "./Notes";
 import {
   baseName,
+  FlagBadges,
   FlagToggles,
   detailsSummary,
   OwnedPokemonLabel,
   ownedName,
   toInput,
+  toView,
   type OwnedPokemonView,
 } from "./OwnedPokemon";
 import { detailsProblem, OwnedPokemonDetails } from "./OwnedPokemonDetails";
@@ -127,6 +132,12 @@ function PartyEditor({
   const [onlyType, setOnlyType] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [save, { loading }] = useMutation(SetBattlePartyMutation);
+  // This account's other parties, to import from: the page that opened this has them loaded.
+  const { data: partiesData } = useQuery(BattlePartiesQuery);
+  const sources = importSources(
+    partiesData?.me.accounts.find((a) => a.id === target.account.id)?.battleParties ?? [],
+    target.type,
+  );
   // Changed since it opened (and not saved yet): leaving asks first.
   const [saved, setSaved] = useState(false);
   const changed =
@@ -329,6 +340,19 @@ function PartyEditor({
               Only {typeLabel} type
             </label>
           )}
+          {sources.length > 0 && (
+            <ImportFromParty
+              sources={sources}
+              current={members}
+              onImport={(picked) => {
+                setMembers((ms) => [
+                  ...ms,
+                  ...picked.map((m) => withKey(copyForParty(m, crypto.randomUUID()))),
+                ]);
+                setProblem(null);
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -356,6 +380,127 @@ function PartyEditor({
           <p className="text-muted text-sm">No notes on this party yet.</p>
         )}
       </section>
+    </div>
+  );
+}
+
+type SourceParty = {
+  type: PartyType;
+  members: Parameters<typeof toView>[0][];
+};
+
+/**
+ * "Import Pokémon": copy Pokémon from another of this account's parties. Pick the party, tick
+ * which of its Pokémon to bring (ones already here start unticked, and only as many as fit start
+ * ticked), and Add puts copies after this party's own. The other party doesn't change.
+ */
+function ImportFromParty({
+  sources,
+  current,
+  onImport,
+}: {
+  sources: SourceParty[];
+  current: OwnedPokemonView[];
+  onImport: (picked: OwnedPokemonView[]) => void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState(sources[0]!.type);
+  // The other party may have been emptied meanwhile: fall back to the first one there is.
+  const source = sources.find((p) => p.type === type) ?? sources[0]!;
+  const choices = importChoices(current, source.members.map(toView));
+  // Ticks the owner changed, by position; the rest follow `importChoices`.
+  const [ticks, setTicks] = useState<Map<number, boolean>>(new Map());
+  const ticked = (i: number) => ticks.get(i) ?? choices[i]!.ticked;
+  const picked = choices.filter((_, i) => ticked(i)).map((c) => c.pokemon);
+  const room = PARTY_MAX - current.length;
+  const tooMany = picked.length > room;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={`${id}-panel`}
+        onClick={() => setOpen((o) => !o)}
+        className="text-blue-text inline-flex items-center gap-1.5 self-start text-sm font-medium"
+      >
+        <Import size={15} aria-hidden />
+        Import Pokémon
+        <ChevronDown
+          size={15}
+          aria-hidden
+          className={open ? "rotate-180 transition-transform" : "transition-transform"}
+        />
+      </button>
+      {open && (
+        <div id={`${id}-panel`} className="border-border flex flex-col gap-3 rounded-xl border p-3">
+          <label className="flex flex-col gap-1 text-sm font-medium sm:flex-row sm:items-center sm:gap-2">
+            Party
+            <select
+              value={source.type}
+              onChange={(e) => {
+                setType(e.target.value as PartyType);
+                setTicks(new Map());
+              }}
+              className="border-border bg-surface rounded-md border px-2 py-1.5 font-normal"
+            >
+              {sources.map((p) => (
+                <option key={p.type} value={p.type}>
+                  {partyTypeLabel(p.type)} Party ({p.members.length})
+                </option>
+              ))}
+            </select>
+          </label>
+          <ul className="flex flex-col gap-1" aria-label={`${partyTypeLabel(source.type)} Party`}>
+            {choices.map((c, i) => (
+              <li key={i}>
+                <label className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-1">
+                  <input
+                    type="checkbox"
+                    checked={ticked(i)}
+                    onChange={(e) => setTicks((t) => new Map(t).set(i, e.target.checked))}
+                    aria-label={`Import ${baseName(c.pokemon)}`}
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <OwnedPokemonLabel pokemon={c.pokemon} />
+                      <FlagBadges pokemon={c.pokemon} flags={PARTY_FLAGS} />
+                    </span>
+                    <span className="text-muted text-xs">
+                      {[c.already && "Already in this party", detailsSummary(c.pokemon)]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className={button.save}
+              disabled={picked.length === 0 || tooMany}
+              onClick={() => {
+                onImport(picked);
+                setTicks(new Map());
+                setOpen(false);
+              }}
+            >
+              Add {picked.length} Pokémon
+            </button>
+            <span
+              className={`text-sm ${tooMany ? "text-danger-text" : "text-muted"}`}
+              role="status"
+            >
+              {tooMany
+                ? `Only ${room} more fit. Untick ${picked.length - room}.`
+                : `Room for ${room} more. Copies keep their tags and details; the ${partyTypeLabel(source.type)} party stays as it is.`}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

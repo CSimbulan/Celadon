@@ -1241,6 +1241,7 @@ export const MedalsQuery = graphql(`
         friendCode
         referralCode
         position(tab: MEDALS)
+        medalsUpdatedAt
         notes {
           ...NoteFields
         }
@@ -1249,6 +1250,7 @@ export const MedalsQuery = graphql(`
           medalKey
           progress
           tier
+          updatedAt
         }
       }
     }
@@ -1259,11 +1261,13 @@ export const SetMedalProgressMutation = graphql(`
   mutation SetMedalProgress($accountId: ID!, $medalKey: ID!, $progress: Int, $tier: MedalTier) {
     setMedalProgress(accountId: $accountId, medalKey: $medalKey, progress: $progress, tier: $tier) {
       id
+      medalsUpdatedAt
       medalProgress {
         id
         medalKey
         progress
         tier
+        updatedAt
       }
     }
   }

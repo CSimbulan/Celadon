@@ -68,6 +68,7 @@ const accountSchema = accountPatchSchema.required({ name: true }).extend({
   remoteRaidPassesUpdatedAt: isoDate.nullable().default(null),
   maxParticlesUpdatedAt: isoDate.nullable().default(null),
   coinsUpdatedAt: isoDate.nullable().default(null),
+  medalsUpdatedAt: isoDate.nullable().default(null),
   notes: listOf(noteSchema, 2000, "notes"),
   battleParties: listOf(
     z.object({
@@ -99,6 +100,7 @@ const accountSchema = accountPatchSchema.required({ name: true }).extend({
       key: z.string().min(1).max(100),
       progress: progressSchema.nullable().default(null),
       tier: z.enum(MEDAL_TIERS).nullable().default(null),
+      updatedAt: isoDate.nullable().default(null),
     }),
     500,
     "medals",

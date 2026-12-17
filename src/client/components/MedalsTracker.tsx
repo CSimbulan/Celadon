@@ -13,6 +13,7 @@ import {
   TIER_INFO,
   type MedalEntry,
 } from "@/lib/medals";
+import { describeUpdated } from "@/lib/updated";
 import { MedalsQuery, SetMedalProgressMutation } from "../operations";
 import { medalsHelp } from "../help/medals";
 import { HeadingRow } from "./Help";
@@ -103,6 +104,29 @@ function entryOf(account: Account, medal: Medal): MedalEntry {
   return entries.get(medal.id) ?? NO_ENTRY;
 }
 
+/** When an account's entry on a medal was last saved, or null when it has none. */
+const updatedAtOf = (account: Account, medal: Medal) =>
+  account.medalProgress.find((p) => p.medalKey === medal.id)?.updatedAt ?? null;
+
+/**
+ * The account's name, whose hover text also says when its medals were last saved (worked out on
+ * hover, so "5 minutes ago" is never stale; like the Accounts tab's counts).
+ */
+function AccountName({ account }: { account: Account }) {
+  const [title, setTitle] = useState(account.name);
+  return (
+    <span
+      className="max-w-24 truncate sm:max-w-40"
+      title={title}
+      onMouseEnter={() =>
+        setTitle(`${account.name}\nMedals: ${describeUpdated(account.medalsUpdatedAt)}`)
+      }
+    >
+      {account.name}
+    </span>
+  );
+}
+
 const tierFor = (account: Account, medal: Medal) =>
   entryTier(medal.targets, entryOf(account, medal));
 
@@ -171,6 +195,7 @@ const MedalCells = memo(function MedalCells({
         <TierBadge tier={tier} />
       );
     const width = `${MEDAL_COLUMN_REM[view]}rem`;
+    const summary = `${medal.name} for ${account.name}: ${progress != null ? formatNumber(progress) : tier ? `${TIER_INFO[tier].label}, no count` : "none yet"}`;
     return (
       <td
         key={medal.id}
@@ -182,7 +207,12 @@ const MedalCells = memo(function MedalCells({
           type="button"
           aria-label={`${medal.name} for ${account.name}`}
           aria-haspopup="dialog"
-          title={`${medal.name} for ${account.name}: ${progress != null ? formatNumber(progress) : tier ? `${TIER_INFO[tier].label}, no count` : "none yet"}`}
+          title={summary}
+          // When it was saved goes on the hover text as it's hovered, so it's never stale.
+          onMouseEnter={(e) => {
+            const at = updatedAtOf(account, medal);
+            e.currentTarget.title = at ? `${summary}\n${describeUpdated(at)}` : summary;
+          }}
           onClick={() => onOpen(account.id, medal.id)}
           className={
             "hover:bg-highlight flex w-full rounded-md px-1.5 py-1.5 " +
@@ -318,6 +348,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
   /** Save a count (its tier follows), or only a tier; neither clears the entry. */
   function save(account: Account, medal: Medal, entry: MedalEntry) {
     const others = account.medalProgress.filter((p) => p.medalKey !== medal.id);
+    const now = new Date().toISOString();
     setProblem(null);
     setProgress({
       variables: { accountId: account.id, medalKey: medal.id, ...entry },
@@ -325,6 +356,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
         setMedalProgress: {
           __typename: "GoAccount",
           id: account.id,
+          medalsUpdatedAt: now,
           medalProgress:
             entry.progress || entry.tier
               ? [
@@ -335,6 +367,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                     medalKey: medal.id,
                     progress: entry.progress || null,
                     tier: entry.progress ? null : entry.tier,
+                    updatedAt: now,
                   },
                 ]
               : others,
@@ -528,9 +561,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                           <span className="flex items-center gap-2">
                             {row.grip}
                             <TeamEmblem team={account.team} outline="white" />
-                            <span className="max-w-24 truncate sm:max-w-40" title={account.name}>
-                              {account.name}
-                            </span>
+                            <AccountName account={account} />
                             {notesButton(account)}
                           </span>
                         </th>
@@ -566,6 +597,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                 account: cellAccount,
                 medal: cellMedal,
                 entry: entryOf(cellAccount, cellMedal),
+                updatedAt: updatedAtOf(cellAccount, cellMedal),
               }
             : null
         }

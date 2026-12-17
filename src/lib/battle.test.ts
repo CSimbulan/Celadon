@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   battlePartySchema,
+  copyForParty,
+  importChoices,
+  importSources,
   needsWork,
   PARTY_TYPES,
   partyTypeFromSlug,
   partyTypeLabel,
   pickerType,
   ratingOf,
+  type PartyType,
 } from "./battle";
 
 describe("party types", () => {
@@ -126,5 +130,45 @@ describe("battle parties", () => {
       battlePartySchema.safeParse({ members: [...six, { pokemonId: "HO_OH" }], rating: null })
         .success,
     ).toBe(false);
+  });
+});
+
+describe("importing from another party", () => {
+  const party = (type: PartyType, n: number) => ({ type, members: Array<null>(n).fill(null) });
+
+  it("offers the account's other parties with Pokémon, in type order", () => {
+    const parties = [party("GENERIC", 2), party("FIRE", 3), party("WATER", 0), party("GRASS", 1)];
+    expect(importSources(parties, "FIRE").map((p) => p.type)).toEqual(["GRASS", "GENERIC"]);
+    expect(importSources(parties, "GENERIC").map((p) => p.type)).toEqual(["FIRE", "GRASS"]);
+    expect(importSources([party("FIRE", 3)], "FIRE")).toEqual([]);
+  });
+
+  it("marks Pokémon already in the party and ticks only as many as fit", () => {
+    const charizard = { ...setFlag(ownedPokemon("CHARIZARD"), "shadow", true), id: "a" };
+    const current = [{ ...charizard, id: "b" }, ownedPokemon("MOLTRES"), ownedPokemon("HO_OH")];
+    const source = [
+      charizard,
+      ownedPokemon("CHARIZARD"), // not shadow: a different one
+      { ...ownedPokemon("MOLTRES"), level: 40 }, // with details: a different one
+      ownedPokemon("ENTEI"),
+      ownedPokemon("RESHIRAM"),
+    ];
+    expect(importChoices(current, source).map((c) => [c.already, c.ticked])).toEqual([
+      [true, false],
+      [false, true],
+      [false, true],
+      [false, true],
+      [false, false], // no room left: 3 + 3 = 6
+    ]);
+    expect(importChoices([], [charizard])).toEqual([
+      { pokemon: charizard, already: false, ticked: true },
+    ]);
+  });
+
+  it("copies keep the tags and details under a new id", () => {
+    const original = { ...setFlag(ownedPokemon("CHARIZARD"), "shiny", true), id: "a", level: 50 };
+    const copy = copyForParty(original, "b");
+    expect(copy).toEqual({ ...original, id: "b" });
+    expect(original.id).toBe("a");
   });
 });

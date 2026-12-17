@@ -449,6 +449,12 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   last (the owner's choice), then `GENERIC` (GraphQL enum `BattlePartyType`, page
   `/battle/generic`, Poké Ball badge `PartyTypeBadge`). Party pickers search every Pokémon; the
   "Only <type> type" checkbox narrows to the party's type (`pickerType`; none for Generic). Use `PokemonType` only for Pokémon themselves (search filters, types).
+- Import Pokémon (Edit Party, `ImportFromParty` in `BattlePartyDialog.tsx`): copies Pokémon from
+  another of the same account's parties (`importSources`: the other types with Pokémon). The
+  owner ticks which to bring (`importChoices`: ones already in the party, by `ownedKey`, start
+  unticked, and only as many as fit start ticked); copies keep tags and details under a new id
+  (`copyForParty`), so notes stay on the original. The other party doesn't change, and nothing
+  saves until Save. The dialog reads the parties from `BattlePartiesQuery`'s cache.
 - Battle Parties page (`BattleParties.tsx`): three views, switched by the View buttons and
   remembered per device (localStorage `celadon.battleView`): Party Icons Large (default; each
   cell shows the party's six Pokémon with a 3px level-rank border and shiny/shadow/purified
@@ -459,6 +465,10 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   Every party icon's picture has a soft black drop shadow (`ICON_SHADOW`).
   The grid scrolls inside a box about a screen tall, so its header row and account column stay
   in place (sticky). Hovering a type badge or account name lights its whole column or row.
+  The account column is one fixed width per view (`NAME_CELL_WIDTH`: Large 232px, Small 168px,
+  Compact 248px with padding), so it doesn't change with the longest name or when the grip goes
+  (search); names that don't fit end in "…", whole on hover. Its padding matches Medals and the
+  Wishlist (`px-2 sm:px-3`).
 - Battle party ranks (`src/lib/battle.ts`): S, A, B, C, D, best first; C, D and unrated count as
   needing work. Shown everywhere as `RatingLetter`: the letter in its rank color (D in the text
   color), bold with the 2px black outline, on an unfilled cell or chip. Ratings

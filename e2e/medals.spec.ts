@@ -60,7 +60,9 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   await rankAs.selectOption("Image");
 
   // A rank button picks the rank and leaves the count empty; leaving with a change asks first.
+  // The dialog says when it was last saved.
   await cell("Jogger").click();
+  await expect(jog.getByText(/^Updated just now/)).toBeVisible();
   await jog.getByRole("button", { name: /^Silver/ }).click();
   await expect(jog.getByLabel("Progress")).toHaveValue("");
   await expect(jog.getByRole("button", { name: /^Silver/ })).toHaveAttribute(
