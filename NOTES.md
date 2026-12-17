@@ -449,6 +449,12 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   last (the owner's choice), then `GENERIC` (GraphQL enum `BattlePartyType`, page
   `/battle/generic`, Poké Ball badge `PartyTypeBadge`). Party pickers search every Pokémon; the
   "Only <type> type" checkbox narrows to the party's type (`pickerType`; none for Generic). Use `PokemonType` only for Pokémon themselves (search filters, types).
+- Import Pokémon (Edit Party, `ImportFromParty` in `BattlePartyDialog.tsx`): copies Pokémon from
+  another of the same account's parties (`importSources`: the other types with Pokémon). The
+  owner ticks which to bring (`importChoices`: ones already in the party, by `ownedKey`, start
+  unticked, and only as many as fit start ticked); copies keep tags and details under a new id
+  (`copyForParty`), so notes stay on the original. The other party doesn't change, and nothing
+  saves until Save. The dialog reads the parties from `BattlePartiesQuery`'s cache.
 - Battle Parties page (`BattleParties.tsx`): three views, switched by the View buttons and
   remembered per device (localStorage `celadon.battleView`): Party Icons Large (default; each
   cell shows the party's six Pokémon with a 3px level-rank border and shiny/shadow/purified
