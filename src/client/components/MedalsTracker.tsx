@@ -30,6 +30,7 @@ import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import {
   CORNER_DIVIDER,
+  HEADER_COLUMN_LINE,
   HEADER_DIVIDER,
   HEADER_HIGHLIGHT,
   NAME_DIVIDER,
@@ -71,8 +72,6 @@ const UNDER_CATEGORY_ROW = "top-7";
  * and the first category has none (the account column's own edge is its line).
  */
 const COLUMN_LINE = "shadow-[inset_1px_0_0_var(--border)]";
-/** The same, with the header's bottom line (HEADER_DIVIDER). */
-const HEADER_COLUMN_LINE = "shadow-[inset_1px_0_0_var(--border),inset_0_-1px_0_var(--border)]";
 
 /**
  * Above this many cells (rows × medals), a row far from view draws one empty cell until it's

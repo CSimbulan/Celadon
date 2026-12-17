@@ -1,7 +1,7 @@
 "use client";
 
 // Pieces for a table that scrolls both ways inside its own box, with a pinned header row and
-// account column (Battle Parties, Medals).
+// account column (Battle Parties, Medals, Wishlist).
 
 import { useEffect, useState, type RefObject } from "react";
 
@@ -13,6 +13,13 @@ export const NAME_DIVIDER = "shadow-[inset_-1px_0_0_var(--border)]";
 
 /** The header row's bottom line, drawn the same way so it stays with the pinned header. */
 export const HEADER_DIVIDER = "shadow-[inset_0_-1px_0_var(--border)]";
+
+/**
+ * A pinned header cell's left column line plus the header's bottom line, both inset shadows: a
+ * collapsed border stays behind when the header is pinned, letting the rows show through.
+ */
+export const HEADER_COLUMN_LINE =
+  "shadow-[inset_1px_0_0_var(--border),inset_0_-1px_0_var(--border)]";
 
 /** The top-left corner cell: both lines (right and bottom). */
 export const CORNER_DIVIDER = "shadow-[inset_-1px_-1px_0_var(--border)]";

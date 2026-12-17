@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { ArrowDown, ArrowUp, Settings2, StickyNote } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { WishlistQuery as WishlistData } from "@/gql/graphql";
 import {
   COLUMN_SORT_KEYS,
@@ -53,7 +53,7 @@ import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
 import { Alert, button } from "./ui";
-import { NAME_DIVIDER } from "./TableBox";
+import { CORNER_DIVIDER, HEADER_COLUMN_LINE, HEADER_DIVIDER, useFitHeight } from "./TableBox";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 import { BoxSample, neededText, slotsFor, useWishBoxes } from "./WishBoxes";
 import { WishlistColumnsDialog } from "./WishlistColumnsDialog";
@@ -191,6 +191,10 @@ export function WishlistTracker({ scopeId, pageId }: { scopeId?: string; pageId?
     onProblem: setProblem,
   };
   const drag = useTableDrag(shown, dragOptions);
+  const tableBoxRef = useRef<HTMLDivElement>(null);
+  const showsTable =
+    view === "list" && columns.length > 0 && shown.length > 0 && shownColumns.length > 0;
+  const tableHeight = useFitHeight(tableBoxRef, showsTable);
   const notesAccount = (me?.accounts ?? []).find((a) => a.id === notesFor) ?? null;
 
   const boxes = useWishBoxes(setProblem);
@@ -340,12 +344,18 @@ export function WishlistTracker({ scopeId, pageId }: { scopeId?: string; pageId?
               Nothing matches. Try another search or filter.
             </p>
           ) : view === "list" ? (
-            <div className="border-border bg-surface relative w-fit max-w-full overflow-x-auto rounded-xl border">
+            // Scrolls both ways inside a box that ends on screen, so the header row, the account
+            // column and the sideways scrollbar stay in view.
+            <div
+              ref={tableBoxRef}
+              className="border-border bg-surface relative w-fit max-w-full overflow-auto rounded-xl border"
+              style={{ maxHeight: tableHeight }}
+            >
               <TableDragContext drag={drag}>
                 <table className="border-collapse text-sm">
                   <thead>
                     <ColumnHeaderDrag drag={columnDrag} copy={(c) => columnCopy(c)}>
-                      <th className={`bg-surface sticky left-0 z-[1] ${NAME_DIVIDER}`}>
+                      <th className={`bg-surface sticky top-0 left-0 z-[3] ${CORNER_DIVIDER}`}>
                         <span className="sr-only">Account</span>
                       </th>
                       {shownColumns.map((c, i) => (
@@ -355,7 +365,7 @@ export function WishlistTracker({ scopeId, pageId }: { scopeId?: string; pageId?
                           scope="col"
                           aria-label={columnName(c)}
                           title={hoverText(c)}
-                          className={`p-0 align-bottom ${i > 0 ? "border-border border-l" : ""}`}
+                          className={`bg-surface sticky top-0 z-[2] p-0 align-bottom ${i > 0 ? HEADER_COLUMN_LINE : HEADER_DIVIDER}`}
                         >
                           <span className="flex flex-col items-center gap-0.5">
                             {avatar(c, 36)}
@@ -367,7 +377,7 @@ export function WishlistTracker({ scopeId, pageId }: { scopeId?: string; pageId?
                       ))}
                       <th
                         scope="col"
-                        className={`text-muted px-3 py-2 text-left align-bottom text-xs font-semibold ${shownColumns.length ? "border-border border-l" : ""}`}
+                        className={`bg-surface text-muted sticky top-0 z-[2] px-3 py-2 text-left align-bottom text-xs font-semibold ${shownColumns.length ? HEADER_COLUMN_LINE : HEADER_DIVIDER}`}
                       >
                         Needed
                       </th>
