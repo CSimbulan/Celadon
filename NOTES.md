@@ -597,7 +597,8 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   in its order and drags them too. Column tags show only in Edit Columns, not in the table.
 - Two views (localStorage `celadon.wishlistView`): List is a table like Battle Parties (sticky
   header row and account column, scrolls both ways inside a box that ends on screen via
-  `useFitHeight`, Needed = Needs + Replace); Cards lists only the
+  `useFitHeight`, Needed = Needs + Replace; the account column is the same fixed width as Medals,
+  `TABLE_NAME_WIDTH`, names ending in "…", whole on hover); Cards lists only the
   Pokémon an account still needs, or all with "Show finished Pokémon too". Its own note tab and
   drag order (`WISHLIST`).
 - Box looks differ by icon and outline, not only color: Needs an empty box, Has a check on brand
@@ -613,6 +614,10 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   hovering a name lights its whole column. Phones get the same
   table, scrolling both ways in a box that ends on screen (`useFitHeight`, `TableBox.ts`, shared
   with Battle Parties).
+- The account column is one fixed width (`TABLE_NAME_WIDTH` in `DraggableRows.tsx`, shared with
+  the Wishlist: 264px with padding from `sm` up, 208px on phones), so it doesn't change with the
+  longest name or when the grip goes (search); names that don't fit end in "…", whole on hover.
+  Padding `px-2 sm:px-3`, as in Battle Parties.
 - Speed with many accounts: each row's cells are one memoized `MedalCells`, an account's entries
   are a map built once per account object (`entryOf`), and the hovered column is lit by a
   `<style>` rule on `data-medal-col`, so hovering or opening a cell redraws nothing else. Past

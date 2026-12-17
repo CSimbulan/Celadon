@@ -35,7 +35,7 @@ import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
 import { useAccountSearch } from "./AccountSearch";
-import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
+import { GroupedRows, TableDragContext, TABLE_NAME_WIDTH, useTableDrag } from "./DraggableRows";
 import {
   GroupedAccountList,
   GroupFilterBar,
@@ -397,13 +397,16 @@ export function WishlistTracker({ scopeId, pageId }: { scopeId?: string; pageId?
                           )}
                           className={`${row.cellBg} sticky left-0 z-[1] px-2 py-1.5 text-left font-medium whitespace-nowrap sm:px-3`}
                         >
-                          <span className="flex items-center gap-2">
+                          {/* A fixed width (TABLE_NAME_WIDTH), so every name cell matches. */}
+                          <span className={`flex items-center gap-2 ${TABLE_NAME_WIDTH}`}>
                             {row.grip}
                             <TeamEmblem team={account.team} outline="white" />
-                            <span className="max-w-24 truncate sm:max-w-40">{account.name}</span>
+                            <span className="min-w-0 flex-1 truncate" title={account.name}>
+                              {account.name}
+                            </span>
                             {notesButton(
                               account,
-                              "text-muted hover:text-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-1",
+                              "text-muted hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1",
                             )}
                           </span>
                         </th>

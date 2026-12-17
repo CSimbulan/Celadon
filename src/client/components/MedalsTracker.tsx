@@ -19,7 +19,7 @@ import { medalsHelp } from "../help/medals";
 import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { useAccountsOnlySearch, type SearchItem } from "./AccountSearch";
-import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
+import { GroupedRows, TableDragContext, TABLE_NAME_WIDTH, useTableDrag } from "./DraggableRows";
 import { MedalPicture, NextTierBar, TierBadge } from "./MedalBadges";
 import { formatNumber, MedalDialog } from "./MedalDialog";
 import { MedalProgressDialog } from "./MedalProgressDialog";
@@ -116,7 +116,7 @@ function AccountName({ account }: { account: Account }) {
   const [title, setTitle] = useState(account.name);
   return (
     <span
-      className="max-w-24 truncate sm:max-w-40"
+      className="min-w-0 flex-1 truncate"
       title={title}
       onMouseEnter={() =>
         setTitle(`${account.name}\nMedals: ${describeUpdated(account.medalsUpdatedAt)}`)
@@ -556,13 +556,14 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                             "left",
                             "inset -1px 0 0 var(--border)",
                           )}
-                          className={`${row.cellBg} sticky left-0 z-[1] py-1.5 pr-2 pl-2 text-left font-medium whitespace-nowrap sm:pl-3 ${NAME_DIVIDER}`}
+                          className={`${row.cellBg} sticky left-0 z-[1] px-2 py-1.5 text-left font-medium whitespace-nowrap sm:px-3 ${NAME_DIVIDER}`}
                         >
-                          <span className="flex items-center gap-2">
+                          {/* A fixed width (TABLE_NAME_WIDTH), so every name cell matches. */}
+                          <span className={`flex items-center gap-2 ${TABLE_NAME_WIDTH}`}>
                             {row.grip}
                             <TeamEmblem team={account.team} outline="white" />
                             <AccountName account={account} />
-                            {notesButton(account)}
+                            <span className="shrink-0">{notesButton(account)}</span>
                           </span>
                         </th>
                         <MedalCells

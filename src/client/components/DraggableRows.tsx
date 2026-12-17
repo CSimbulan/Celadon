@@ -37,6 +37,16 @@ import { TeamEmblem } from "./TeamChip";
 
 type TableAccount = { id: string; name: string; team: Team; groupId: string | null };
 
+/**
+ * The Medals and Wishlist tables' account name content width (inside the cell's `px-2 sm:px-3`),
+ * the same for every account, so the sticky column doesn't grow or shrink with the longest name on
+ * the page (or lose the grip while a search is on). It holds the grip (28px), the team emblem
+ * (16px), the notes button (27px, 39px with an open count) and three 8px gaps; the name gets the
+ * rest and ends in "…" when it doesn't fit: 85–97px on a phone, 133–145px from `sm` up (a typical
+ * 15-character trainer name is about 110px).
+ */
+export const TABLE_NAME_WIDTH = "w-48 sm:w-60";
+
 /** What a table row needs to be draggable. */
 export type RowSortable = {
   /** The row's node, when the row itself moves (inside a group's box); pass as the `<tr>`'s ref. */
