@@ -36,7 +36,7 @@ type ApiVariant = {
         moveReassignment?: Partial<Record<"quickMoves" | "cinematicMoves", MoveSwap[]>>;
       }[];
     };
-    formSettings?: { forms?: { form?: string; isCostume?: boolean }[] };
+    formSettings?: { forms?: { form?: string | number; isCostume?: boolean }[] };
     assetData?: { fileNames?: string[] };
   };
 };
@@ -185,9 +185,13 @@ export function parsePokemonList(list: unknown): PokemonEntry[] {
     const baseTypes = typesOf(raw);
     if (baseTypes.length === 0) continue;
     const pokemonClass = CLASSES[raw.data?.pokemonSettings?.pokemonClass ?? ""] ?? null;
-    const costumes = new Set(
-      (raw.data?.formSettings?.forms ?? []).filter((f) => f.isCostume).map((f) => f.form),
-    );
+    const formList = raw.data?.formSettings?.forms ?? [];
+    const costumes = new Set(formList.filter((f) => f.isCostume).map((f) => f.form));
+    // A species the game only has in its forms lists real forms but no "_NORMAL" one (Vivillon's
+    // patterns, Giratina's Altered and Origin).
+    const formOnly =
+      formList.some((f) => typeof f.form === "string" && !f.isCostume) &&
+      !formList.some((f) => typeof f.form === "string" && f.form.endsWith("_NORMAL"));
     const name = speciesName(species);
     const baseDetails = detailsOf(raw);
     const first = entries.length;
@@ -201,6 +205,7 @@ export function parsePokemonList(list: unknown): PokemonEntry[] {
       types: baseTypes,
       pokemonClass,
       costume: false,
+      formOnly,
       ...iconsOf(raw),
       ...baseDetails,
     });

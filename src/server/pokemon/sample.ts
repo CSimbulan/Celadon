@@ -427,6 +427,9 @@ const FORMS: [form: string, species: string, types?: PokemonType[], costume?: bo
   ),
 ];
 
+/** Species the game only has in their forms (see PokemonEntry.formOnly). */
+const FORM_ONLY = new Set(["UNOWN"]);
+
 export const SAMPLE_POKEMON: PokemonEntry[] = (() => {
   const entries: PokemonEntry[] = [];
   for (const [species, dex, types, pokemonClass = null] of SPECIES) {
@@ -439,6 +442,7 @@ export const SAMPLE_POKEMON: PokemonEntry[] = (() => {
       types,
       pokemonClass,
       costume: false,
+      formOnly: FORM_ONLY.has(species),
       icon: `pm${dex}.icon.png`,
       shinyIcon: `pm${dex}.s.icon.png`,
       ...detailsOf(species, species),
@@ -452,6 +456,7 @@ export const SAMPLE_POKEMON: PokemonEntry[] = (() => {
         form: formLabel(species, form),
         types: formTypes ?? types,
         costume,
+        formOnly: false,
         icon: null,
         shinyIcon: null,
         ...detailsOf(form, species),

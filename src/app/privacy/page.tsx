@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 export const dynamic = "force-dynamic";
 
 /** Bump when the text changes in substance (shown under the title). */
-const UPDATED = "December 7, 2026";
+const UPDATED = "December 17, 2026";
 
 /**
  * What Celadon stores, why, who else handles it, and people's rights under Canada's PIPEDA.
@@ -39,7 +39,8 @@ export default function PrivacyPage() {
         changed them), whether each is a bulk account or a favorite and which is your main account,
         the groups you put them in (with their names, tags, colors and favorites), your notes (with
         their due dates, where each one is, such as a tab, a party type or one Pokémon, and the tags
-        you put on them, which have the names and colors you choose) and your tracker entries,
+        you put on them, which have the names and colors you choose) and your tracker entries (each
+        Pokémon with its form or costume, its tags such as shiny or female, and its details),
         including the gyms you record (their map coordinates, the names you give them and when your
         Pokémon went in) and your Wishlist columns (with the names, notes and column tags you give
         them) and Wishlist pages (their names, filters and column order). We also keep your Home

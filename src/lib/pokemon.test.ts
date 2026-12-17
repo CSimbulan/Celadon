@@ -97,7 +97,8 @@ describe("searchPokemon", () => {
 
   it("filters by type and limits the results", () => {
     expect(ids("", { type: "GROUND" })).toEqual(["GROUDON", "MAMOSWINE", "EXCADRILL"]);
-    expect(ids("unown", { limit: 3 })).toEqual(["UNOWN", "UNOWN_A", "UNOWN_B"]);
+    // Plain Unown isn't in the game (only its letters are), so it isn't offered.
+    expect(ids("unown", { limit: 3 })).toEqual(["UNOWN_A", "UNOWN_B", "UNOWN_C"]);
     expect(ids("nothing like this")).toEqual([]);
   });
 });

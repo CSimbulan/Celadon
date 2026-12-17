@@ -152,7 +152,7 @@ export const luckyPairsHelp: HelpTopic = {
 
       <SearchHelp
         example="(ash, misty) & lucky"
-        tags="Shiny, Lucky, Shadow, Purified, Dynamax, Gigantamax, Legendary, Mythical, Ultra Beast, Costume"
+        tags="Shiny, Female, Lucky, Shadow, Purified, Dynamax, Gigantamax, Legendary, Mythical, Ultra Beast, Costume"
         finds="Text matches a Pokémon's name with its tags, its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group, group tags and team."
         picks="Account, group and team chips pick which friends show; tag and text chips pick Pokémon, in this account's row and in its friends'."
       />

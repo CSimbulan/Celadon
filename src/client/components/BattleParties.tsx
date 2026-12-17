@@ -195,7 +195,7 @@ function PartyIcons({
               style={{ width: size, height: size }}
             >
               <span className={ICON_SHADOW}>
-                <PokemonAvatar pokemon={m.pokemon} size={size} shiny={m.shiny} />
+                <PokemonAvatar pokemon={m.pokemon} size={size} owned={m} />
               </span>
             </span>
           ) : (
@@ -210,7 +210,7 @@ function PartyIcons({
                 />
               )}
               <span className={ICON_SHADOW}>
-                <PokemonAvatar pokemon={m.pokemon} size={size - 6} shiny={m.shiny} />
+                <PokemonAvatar pokemon={m.pokemon} size={size - 6} owned={m} />
               </span>
               {m.shiny && <IconBadge icon="shiny" size={badge} className="top-0 right-0" />}
               {(m.shadow || m.purified) && (

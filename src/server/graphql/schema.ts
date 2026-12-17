@@ -882,15 +882,49 @@ function buildSchema() {
       imageUrl: t.string({
         nullable: true,
         description:
-          "The game icon from the owner's Cloudinary, or null if the game data has none " +
-          "(may still fail to load if that file hasn't been uploaded).",
+          "The game icon from the owner's Cloudinary, or the nearest uploaded one (its plain " +
+          "Pokémon's or first form's); null when none is uploaded.",
         resolve: (p) => (p.icon ? pokemonImage(p.icon) : null),
       }),
       shinyImageUrl: t.string({
         nullable: true,
-        description: "The shiny game icon, or null if the game data has none.",
+        description: "The shiny game icon, or null when it isn't uploaded.",
         resolve: (p) => (p.shinyIcon ? pokemonImage(p.shinyIcon) : null),
       }),
+      ...(Object.fromEntries(
+        (
+          [
+            ["megaImageUrl", "megaIcon", "Its Mega (or Primal) picture, when uploaded."],
+            ["megaShinyImageUrl", "megaShinyIcon", "Its shiny Mega picture, when uploaded."],
+            ["gigantamaxImageUrl", "gigantamaxIcon", "Its Gigantamax picture, when uploaded."],
+            [
+              "gigantamaxShinyImageUrl",
+              "gigantamaxShinyIcon",
+              "Its shiny Gigantamax picture, when uploaded.",
+            ],
+            ["femaleImageUrl", "femaleIcon", "Its female picture, when it has a different one."],
+            ["femaleShinyImageUrl", "femaleShinyIcon", "Its shiny female picture, when uploaded."],
+          ] as const
+        ).map(([field, key, description]) => [
+          field,
+          t.string({
+            nullable: true,
+            description,
+            resolve: (p) => {
+              const icon = p[key];
+              return icon ? pokemonImage(icon) : null;
+            },
+          }),
+        ]),
+      ) as Record<
+        | "megaImageUrl"
+        | "megaShinyImageUrl"
+        | "gigantamaxImageUrl"
+        | "gigantamaxShinyImageUrl"
+        | "femaleImageUrl"
+        | "femaleShinyImageUrl",
+        ReturnType<typeof t.string>
+      >),
       baseAttack: t.int({ nullable: true, resolve: (p) => p.stats?.attack ?? null }),
       baseDefense: t.int({ nullable: true, resolve: (p) => p.stats?.defense ?? null }),
       baseStamina: t.int({ nullable: true, resolve: (p) => p.stats?.stamina ?? null }),

@@ -19,9 +19,25 @@ export type PokemonEntry = {
   types: PokemonType[];
   pokemonClass: PokemonClass | null;
   costume: boolean;
-  /** Icon file names from the game data, e.g. "pm19.fALOLA.icon.png" (no URL yet). */
+  /**
+   * A plain entry for a species the game only has in its forms (Vivillon, Unown, Giratina): its
+   * game data lists no "_NORMAL" form. Left out of search; saved ones still show.
+   */
+  formOnly?: boolean;
+  /**
+   * Icon file names, e.g. "pm19.fALOLA.icon.png" (no URL yet): the game data's own, or once the
+   * server has checked them against the uploaded pictures (src/server/pokemon/pictures.ts), the
+   * nearest uploaded one, or null when there's none.
+   */
   icon: string | null;
   shinyIcon: string | null;
+  /** Uploaded pictures for a Mega (or Primal), Gigantamax or female one, when there are any. */
+  megaIcon?: string | null;
+  megaShinyIcon?: string | null;
+  gigantamaxIcon?: string | null;
+  gigantamaxShinyIcon?: string | null;
+  femaleIcon?: string | null;
+  femaleShinyIcon?: string | null;
   /** Base attack, defense and stamina (HP), for working out CP; null if the data has none. */
   stats: PokemonStats | null;
   /** Move ids it can know ("FIRE_SPIN_FAST"), elite ones included. */
@@ -190,7 +206,8 @@ export function editDistance(a: string, b: string, max: number): number {
  * Entries matching `query` (name, form or dex number) and `type`, best first: exact name, then
  * names starting with it, then names containing it, then names a few typos away; base forms before other forms, then by dex,
  * then in the game data's own order (Unown A to Z, then ! and ?). Costumes are left out: they're
- * picked from the Costume box once the Pokémon is chosen (see costumeChoices).
+ * picked from the Costume box once the Pokémon is chosen (see costumeChoices). So are
+ * plain entries the game doesn't have (`formOnly`: pick Vivillon's pattern instead).
  */
 export function searchPokemon(
   entries: readonly PokemonEntry[],
@@ -201,7 +218,7 @@ export function searchPokemon(
   const dex = /^#?\d+$/.test(query.trim()) ? Number(query.trim().replace("#", "")) : null;
   const scored: { entry: PokemonEntry; score: number }[] = [];
   for (const entry of entries) {
-    if (entry.costume) continue;
+    if (entry.costume || entry.formOnly) continue;
     if (type && !entry.types.includes(type)) continue;
     const name = fold(entry.name);
     const full = fold(displayName(entry));

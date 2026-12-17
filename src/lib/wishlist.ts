@@ -37,6 +37,7 @@ export const wishStateSchema = z.enum(WISH_STATES);
 /** Tags a column can have: any a wanted Pokémon can (mega is only for battle). */
 export const WISHLIST_FLAGS = [
   "shiny",
+  "female",
   "lucky",
   "shadow",
   "purified",

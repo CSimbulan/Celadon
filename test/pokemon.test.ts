@@ -16,6 +16,22 @@ import {
 import { costumeChoices } from "../src/lib/pokemon";
 import { parsePokemonList } from "../src/server/pokemon/parse";
 
+// The uploaded pictures, fixed here so the tests don't follow the owner's real folder (see
+// test/pokemon-pictures.test.ts for how they're picked).
+vi.mock("../src/server/pokemon/uploaded-icons", () => ({
+  UPLOADED_ICONS: new Set([
+    "pm19.icon.png",
+    "pm19.s.icon.png",
+    "pm19.fALOLA.icon.png",
+    "pm19.fALOLA.s.icon.png",
+    "pm25.icon.png",
+    "pm25.s.icon.png",
+    "pm150.icon.png",
+    "pm151.icon.png",
+    "pm151.s.icon.png",
+  ]),
+}));
+
 // The Pokémon list: parsing pokemon-go-api's data, the memory → MongoDB → API cache, and the
 // GraphQL fields. The API itself is never called: fetch is replaced in each test.
 
@@ -124,6 +140,7 @@ describe("parsePokemonList", () => {
         types: ["NORMAL"],
         pokemonClass: null,
         costume: false,
+        formOnly: false,
         icon: "pm19.icon.png",
         shinyIcon: "pm19.s.icon.png",
         stats: { attack: 103, defense: 70, stamina: 102 },
@@ -200,6 +217,29 @@ describe("parsePokemonList", () => {
       "PIKACHU",
       "PIKACHU_POP_STAR",
       "PIKACHU_GOFEST_2024_STIARA",
+    ]);
+  });
+
+  it("marks plain entries the game only has in their forms", () => {
+    const species = (pokemonId: string, dexNumber: number, forms: object[]) => ({
+      pokemonId,
+      dexNumber,
+      data: { pokemonSettings: { type: "POKEMON_TYPE_BUG" }, formSettings: { forms } },
+      forms: [],
+    });
+    const plain = parsePokemonList([
+      // Only patterns, no "_NORMAL" form: plain Vivillon isn't in the game.
+      species("VIVILLON", 666, [{ form: "VIVILLON_MEADOW" }, { form: "VIVILLON_ARCHIPELAGO" }]),
+      // A "_NORMAL" form, or only costumes, or no forms at all: the plain one is real.
+      species("RAICHU", 26, [{ form: "RAICHU_NORMAL" }, { form: "RAICHU_ALOLA" }]),
+      species("CATERPIE", 10, [{ form: "CATERPIE_GOFEST_2026", isCostume: true }]),
+      species("RATTATA", 19, []),
+    ]);
+    expect(plain.map((e) => [e.id, e.formOnly])).toEqual([
+      ["VIVILLON", true],
+      ["RAICHU", false],
+      ["CATERPIE", false],
+      ["RATTATA", false],
     ]);
   });
 

@@ -742,12 +742,32 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
 - Costumes are forms the game data flags `isCostume` (`formSettings.forms`, e.g.
   `PIKACHU_POP_STAR`; 97 in the November 2026 game master, 67 of them Pikachu, plus Armored
   Mewtwo), parsed as entries with `costume: true`. Older costumes the game keeps apart from forms
-  (2016's Santa hat Pikachu…) aren't in the game master, so Celadon doesn't have them.
+  (Holiday 2016 Pikachu…) aren't in the game master: they're added from the uploaded pictures
+  (below).
   `searchPokemon` leaves costumes out; the details editor's and the Wishlist column form's
   **Costume** box (`CostumePicker` in `OwnedPokemonDetails.tsx`, query `pokemonCostumes(species)`,
   `costumeChoices` in `src/lib/pokemon.ts`) offers them for a plain form or another costume, and
   picking one switches the owned Pokémon's `pokemonId` to the costume form (nothing else is
   stored). `updateTradeFodder` allows that one change of Pokémon (`isCostumeSwap`).
+- **Uploaded pictures.** `src/server/pokemon/uploaded-icons.ts` lists every file in the Cloudinary
+  "Pokemon" folder; regenerate it with `npm run data:pokemon-icons` after uploading pictures
+  (`scripts/pokemon-icons.mts`, read-only, needs the Cloudinary keys). `withPictures`
+  (`src/server/pokemon/pictures.ts`) applies it whenever the list is loaded (saved copies keep the
+  game data's own names, so no `CACHE_ID` bump is needed for new uploads):
+  - a Pokémon without its own picture gets the nearest uploaded one (a form: its plain Pokémon's,
+    else the first form's; a plain entry: its first form's), or null so the dex number shows at
+    once instead of a failed load;
+  - Mega (`fMEGA`, else `fMEGA_X`, else `fPRIMAL`) and Gigantamax (`fGIGANTAMAX`) pictures for the
+    plain Pokémon (or the forms of a form-only one, Toxtricity), and female pictures (`.g2`);
+    `PokemonAvatar`'s `owned` prop shows them for the Mega, Gigantamax and **Female** tags. Female
+    is offered (`FlagToggles`) only for Pokémon with a female picture;
+  - older costume pictures (`pm25.cHOLIDAY_2016.icon.png`, 199 of them) become costume entries
+    (`PIKACHU_HOLIDAY_2016`, "Holiday 2016", the plain Pokémon's stats and moves), unless the game
+    data has that costume. Ones combined with a form (`pm77.fGALARIAN.cGOFEST_2021…`) are left out.
+- `formOnly` marks a plain entry the game only has in its forms (its game data lists no `_NORMAL`
+  form: Vivillon, Unown, Giratina, Zacian, Scatterbug… 54 of them). Search leaves them out (pick
+  the form); saved ones still show. In December 2026, 120 species and forms (mostly Gen 8–9) had no
+  picture uploaded at all.
 - Move types aren't served either: `src/lib/move-types.ts` is generated from the pokemon-go-api
   repo's `data/gamemaster.json` (`npm run data:move-types`, expects the repo at
   `../pokemon-go-api`); re-run it when the game adds moves. Typed-in moves have no type. The

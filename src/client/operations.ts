@@ -516,6 +516,12 @@ export const PokemonFields = graphql(`
     costume
     imageUrl
     shinyImageUrl
+    megaImageUrl
+    megaShinyImageUrl
+    gigantamaxImageUrl
+    gigantamaxShinyImageUrl
+    femaleImageUrl
+    femaleShinyImageUrl
     baseAttack
     baseDefense
     baseStamina
@@ -634,6 +640,7 @@ export const OwnedPokemonFields = graphql(`
     pokemonId
     id
     shiny
+    female
     lucky
     shadow
     purified

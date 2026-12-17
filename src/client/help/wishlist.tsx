@@ -106,7 +106,7 @@ export const wishlistHelp: HelpTopic = {
 
       <SearchHelp
         example="(ash, misty) & lucky"
-        tags="Shiny, Lucky, Shadow, Purified, Dynamax, Gigantamax, Legendary, Mythical, Ultra Beast, Costume, and your column tags"
+        tags="Shiny, Female, Lucky, Shadow, Purified, Dynamax, Gigantamax, Legendary, Mythical, Ultra Beast, Costume, and your column tags"
         finds="Text matches a column's Pokémon name with its tags, its own name, note and column tags, its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group, group tags and team."
         picks="Account, group and team chips pick the rows; tag, column tag and text chips pick the columns."
       />
@@ -164,12 +164,13 @@ export const wishlistColumnsHelp: HelpTopic = {
       <HelpSection title="Add Column">
         <p>
           Search for the <Ui>Pokémon</Ui> (name, form or dex number), pick its <Ui>Pokémon Tags</Ui>{" "}
-          (Shiny, Lucky, Shadow, Purified, Dynamax, Gigantamax) and the <Ui>Count</Ui>, then{" "}
-          <Ui>Add</Ui>. Costumes aren&apos;t in the search: for a Pokémon that has them, pick one in{" "}
-          <Ui>Costume</Ui>. <Ui>Name</Ui> (shown instead of the Pokémon&apos;s), <Ui>Note</Ui>{" "}
-          (shown on hover) and <Ui>Column Tags</Ui> are optional. The same Pokémon with different
-          tags is a different column, so Shiny Mewtwo and Mewtwo can both be there. New columns go
-          at the end; there can be 60 at most. Added on a page, a column is put on that page.
+          (Shiny, Female for Pokémon that look different, Lucky, Shadow, Purified, Dynamax,
+          Gigantamax) and the <Ui>Count</Ui>, then <Ui>Add</Ui>. Costumes aren&apos;t in the search:
+          for a Pokémon that has them, pick one in <Ui>Costume</Ui>. <Ui>Name</Ui> (shown instead of
+          the Pokémon&apos;s), <Ui>Note</Ui> (shown on hover) and <Ui>Column Tags</Ui> are optional.
+          The same Pokémon with different tags is a different column, so Shiny Mewtwo and Mewtwo can
+          both be there. New columns go at the end; there can be 60 at most. Added on a page, a
+          column is put on that page.
         </p>
       </HelpSection>
 

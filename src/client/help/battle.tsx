@@ -245,10 +245,12 @@ export const editPartyHelp: HelpTopic = {
             its costume in <Ui>Details</Ui>.
           </li>
           <li>
-            Tags: <Ui>Shiny</Ui> (changes only the picture), <Ui>Shadow</Ui>, <Ui>Purified</Ui>,{" "}
-            <Ui>Mega</Ui>, <Ui>Dynamax</Ui> and <Ui>Gigantamax</Ui>. Picking one switches off any it
-            can&apos;t go with: Shadow can&apos;t be Purified or Mega, Mega can&apos;t be Dynamax or
-            Gigantamax, and Dynamax and Gigantamax rule each other out.
+            Tags: <Ui>Shiny</Ui> and <Ui>Female</Ui> (which change only the picture; Female is only
+            offered for Pokémon that look different), <Ui>Shadow</Ui>, <Ui>Purified</Ui>,{" "}
+            <Ui>Mega</Ui>, <Ui>Dynamax</Ui> and <Ui>Gigantamax</Ui>. Mega and Gigantamax show their
+            own picture when there is one. Picking one switches off any it can&apos;t go with:
+            Shadow can&apos;t be Purified or Mega, Mega can&apos;t be Dynamax or Gigantamax, and
+            Dynamax and Gigantamax rule each other out.
           </li>
           <li>
             <InlineIcon icon={ChevronUp} />
@@ -302,8 +304,10 @@ export function pokemonDetailsHelp(adding: boolean): HelpTopic {
 
         <HelpSection title="Tags">
           <p>
-            <Ui>Shiny</Ui>, <Ui>Shadow</Ui>, <Ui>Purified</Ui>, <Ui>Mega</Ui>, <Ui>Dynamax</Ui> and{" "}
-            <Ui>Gigantamax</Ui>. Tags that can&apos;t go together switch each other off.
+            <Ui>Shiny</Ui>, <Ui>Female</Ui> (only for Pokémon that look different), <Ui>Shadow</Ui>,{" "}
+            <Ui>Purified</Ui>, <Ui>Mega</Ui>, <Ui>Dynamax</Ui> and <Ui>Gigantamax</Ui>. Shiny,
+            Female, Mega and Gigantamax change the picture when there&apos;s one for it. Tags that
+            can&apos;t go together switch each other off.
           </p>
         </HelpSection>
 

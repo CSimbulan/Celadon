@@ -16,6 +16,7 @@ import type { PokemonEntry } from "../../lib/pokemon";
 import { connectDb } from "../db/connect";
 import { PokemonCacheModel } from "../db/models";
 import { parsePokemonList } from "./parse";
+import { withPictures } from "./pictures";
 import { SAMPLE_POKEMON } from "./sample";
 
 export const MEMORY_TTL_MS = 60 * 60 * 1000;
@@ -69,18 +70,34 @@ async function fetchFromApi(): Promise<PokemonEntry[]> {
 
 /**
  * The saved list's id. Bump it when PokemonEntry gains fields or parsing changes, so copies saved
- * before aren't used: v2 added base stats and moves, v3 form-change moves (Behemoth Blade…), v5 moves listed by number (Plasma Fists…) and Secret Sword, v6 non-TM moves (Dragon Ascent), v7 Roar of Time and Spacial Rend, v8 Kowtow Cleave, v9 Darkrai's Foul Play.
+ * before aren't used: v2 added base stats and moves, v3 form-change moves (Behemoth Blade…), v5 moves listed by number (Plasma Fists…) and Secret Sword, v6 non-TM moves (Dragon Ascent), v7 Roar of Time and Spacial Rend, v8 Kowtow Cleave, v9 Darkrai's Foul Play, v10 formOnly.
  */
-export const CACHE_ID = "index-v9";
+export const CACHE_ID = "index-v10";
+
+/**
+ * The list as it's served: pictures checked against the uploaded ones, and older costumes added
+ * (src/server/pokemon/pictures.ts). Saved copies keep the game data's own, so a new list of
+ * uploaded pictures (a deploy) takes effect without fetching again.
+ */
+const served = new WeakMap<readonly PokemonEntry[], PokemonEntry[]>();
+function serve(entries: readonly PokemonEntry[]): PokemonEntry[] {
+  let list = served.get(entries);
+  if (!list) {
+    list = withPictures(entries);
+    served.set(entries, list);
+  }
+  return list;
+}
 
 /** Fetches a fresh list from the API and saves it (MongoDB and this instance's memory). */
 async function refresh(): Promise<PokemonEntry[]> {
-  const entries = await fetchFromApi();
+  const fetched = await fetchFromApi();
   await PokemonCacheModel.updateOne(
     { _id: CACHE_ID },
-    { $set: { entries, fetchedAt: new Date() } },
+    { $set: { entries: fetched, fetchedAt: new Date() } },
     { upsert: true },
   );
+  const entries = serve(fetched);
   state.memory = { entries, loadedAt: Date.now() };
   return entries;
 }
@@ -105,13 +122,13 @@ async function load(runLater: RunLater): Promise<PokemonEntry[]> {
     if (process.env.NODE_ENV === "production") {
       throw new PokemonDataUnavailable("POKEMON_API_KEY isn't set");
     }
-    return SAMPLE_POKEMON;
+    return serve(SAMPLE_POKEMON);
   }
   await connectDb();
   const saved = await PokemonCacheModel.findById(CACHE_ID).lean();
   if (saved) {
     if (Date.now() - saved.fetchedAt.getTime() >= SAVED_TTL_MS) refreshLater(runLater);
-    return saved.entries;
+    return serve(saved.entries);
   }
   try {
     return await refresh();

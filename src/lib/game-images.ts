@@ -60,9 +60,11 @@ export function gameImage(
  * square). For avatars and the search picker.
  */
 export function pokemonImage(fileName: string): string {
-  const stored = UPLOADED_AS[fileName] ?? fileName;
-  return `${BASE}e_trim/c_fit,w_96,h_96,f_auto,q_auto/Pokemon/${stored}`;
+  return `${BASE}e_trim/c_fit,w_96,h_96,f_auto,q_auto/Pokemon/${uploadedName(fileName)}`;
 }
+
+/** The name a game icon is uploaded under (see UPLOADED_AS): usually the same. */
+export const uploadedName = (fileName: string) => UPLOADED_AS[fileName] ?? fileName;
 
 /**
  * Icons uploaded under another name than the game data gives: the regular forms of Kyurem and

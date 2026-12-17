@@ -300,7 +300,7 @@ function TradeForm({
         <p className="text-sm font-medium" id="outbox-tags">
           Tags
         </p>
-        <FlagToggles pokemon={tags} flags={TRADE_FLAGS} onChange={setTags} />
+        <FlagToggles pokemon={tags} flags={TRADE_FLAGS} onChange={setTags} picked={picked} />
       </div>
 
       {pokemonId && (
