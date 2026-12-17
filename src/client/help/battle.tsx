@@ -1,6 +1,6 @@
 // Help for Battle Parties: the grid, the type pages, and the party and Pokémon dialogs.
 
-import { ChevronDown, ChevronUp, Pencil, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Import, Pencil, X } from "lucide-react";
 import { HelpList, HelpSection, InlineIcon, Ui, type HelpTopic } from "./parts";
 import {
   BulkAccountsHelp,
@@ -242,6 +242,14 @@ export const editPartyHelp: HelpTopic = {
             <Ui>Add Pokémon</Ui> searches every Pokémon by name, form or dex number, and forgives
             small typos in longer names. Tick <Ui>Only Fire type</Ui> (the party&apos;s own type) to
             list only that type&apos;s Pokémon.
+          </li>
+          <li>
+            <InlineIcon icon={Import} /> <Ui>Import Pokémon</Ui> copies Pokémon from another of this
+            account&apos;s parties (shown when one has Pokémon). Pick the <Ui>Party</Ui>, tick the
+            Pokémon to bring, and <Ui>Add</Ui> puts copies after this party&apos;s own, with the
+            same tags and details. Ones already in this party start unticked, and only as many as
+            fit start ticked. The other party stays as it is, and notes on its Pokémon stay there.
+            Like any change here, nothing saves until <Ui>Save</Ui>.
           </li>
           <li>
             Tags: <Ui>Shiny</Ui> (changes only the picture), <Ui>Shadow</Ui>, <Ui>Purified</Ui>,{" "}
