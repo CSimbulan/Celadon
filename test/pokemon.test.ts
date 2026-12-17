@@ -13,6 +13,7 @@ import {
   SAVED_TTL_MS,
   CACHE_ID,
 } from "../src/server/pokemon";
+import { costumeChoices } from "../src/lib/pokemon";
 import { parsePokemonList } from "../src/server/pokemon/parse";
 
 // The Pokémon list: parsing pokemon-go-api's data, the memory → MongoDB → API cache, and the
@@ -161,6 +162,44 @@ describe("parsePokemonList", () => {
         stats: null,
         fastMoves: [],
       }),
+    ]);
+  });
+
+  it("marks the forms the game data calls costumes, and lists them for the Costume box", () => {
+    // Shaped like the game master: costumes are forms flagged in formSettings, next to forms
+    // that aren't costumes (Libre) and the plain "_NORMAL" form.
+    const pikachu = {
+      pokemonId: "PIKACHU",
+      dexNumber: 25,
+      data: {
+        pokemonSettings: { type: "POKEMON_TYPE_ELECTRIC" },
+        formSettings: {
+          forms: [
+            { form: "PIKACHU_NORMAL" },
+            { form: "PIKACHU_LIBRE" },
+            { form: "PIKACHU_POP_STAR", isCostume: true },
+            { form: "PIKACHU_GOFEST_2024_STIARA", isCostume: true },
+          ],
+        },
+      },
+      forms: [
+        "PIKACHU_NORMAL",
+        "PIKACHU_LIBRE",
+        "PIKACHU_POP_STAR",
+        "PIKACHU_GOFEST_2024_STIARA",
+      ].map((form) => ({ form, data: { pokemonSettings: { form } } })),
+    };
+    const entries = parsePokemonList([pikachu]);
+    expect(entries.map((e) => [e.id, e.form, e.costume])).toEqual([
+      ["PIKACHU", null, false],
+      ["PIKACHU_LIBRE", "Libre", false],
+      ["PIKACHU_POP_STAR", "Pop Star", true],
+      ["PIKACHU_GOFEST_2024_STIARA", "GO Fest 2024 Stiara", true],
+    ]);
+    expect(costumeChoices(entries, "PIKACHU").map((e) => e.id)).toEqual([
+      "PIKACHU",
+      "PIKACHU_POP_STAR",
+      "PIKACHU_GOFEST_2024_STIARA",
     ]);
   });
 
@@ -536,6 +575,21 @@ describe("GraphQL", () => {
     expect(one.data).toEqual({
       pokemon: { name: "Raichu", form: "Alola", types: ["ELECTRIC", "PSYCHIC"] },
       missing: null,
+    });
+
+    // Costumes aren't searched for: the Costume box lists them.
+    const pikachu = await run(`{ pokemonSearch(query: "pikachu") { id } }`);
+    expect(pikachu.data!.pokemonSearch).toEqual([{ id: "PIKACHU" }]);
+    const costumes = await run(
+      `{ pikachu: pokemonCostumes(species: "pikachu") { id form costume } raichu: pokemonCostumes(species: "RAICHU") { id } }`,
+    );
+    expect(costumes.data).toEqual({
+      pikachu: [
+        { id: "PIKACHU", form: null, costume: false },
+        { id: "PIKACHU_FALL_2019", form: "Fall 2019", costume: true },
+        { id: "PIKACHU_POP_STAR", form: "Pop Star", costume: true },
+      ],
+      raichu: [],
     });
 
     const unown = await run(`{ pokemonForms(species: "unown") { form } }`);

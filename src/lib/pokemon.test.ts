@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_POKEMON } from "../server/pokemon/sample";
 import { contrastRatio } from "./contrast";
-import { displayName, editDistance, formLabel, searchPokemon, speciesName } from "./pokemon";
+import {
+  canWearCostume,
+  costumeChoices,
+  displayName,
+  editDistance,
+  formLabel,
+  searchPokemon,
+  speciesName,
+} from "./pokemon";
 import { parseGameType, POKEMON_TYPES, TYPE_INFO, typeFromSlug, typeSlug } from "./pokemon-types";
 
 describe("names", () => {
@@ -44,7 +52,7 @@ describe("searchPokemon", () => {
 
   it("puts exact names first, then names starting with it, then the rest", () => {
     expect(ids("mew")).toEqual(["MEW", "MEWTWO"]);
-    expect(ids("chu")).toEqual(["PIKACHU", "RAICHU", "PIKACHU_FALL_2019", "RAICHU_ALOLA"]);
+    expect(ids("chu")).toEqual(["PIKACHU", "RAICHU", "RAICHU_ALOLA"]);
   });
 
   it("ignores case, accents and punctuation", () => {
@@ -56,13 +64,13 @@ describe("searchPokemon", () => {
 
   it("finds forms by their label and Pokémon by dex number", () => {
     expect(ids("alola")).toEqual(["RAICHU_ALOLA"]);
-    expect(ids("#25")).toEqual(["PIKACHU", "PIKACHU_FALL_2019"]);
+    expect(ids("#25")).toEqual(["PIKACHU"]);
     expect(ids("6")).toEqual(["CHARIZARD"]);
   });
 
   it("forgives typos, after every real match", () => {
     expect(ids("rachu")).toEqual(["RAICHU", "RAICHU_ALOLA"]);
-    expect(ids("pikahcu")).toEqual(["PIKACHU", "PIKACHU_FALL_2019"]);
+    expect(ids("pikahcu")).toEqual(["PIKACHU"]);
     // Closest first: one typo from Charizard, two from how Charmander begins.
     expect(ids("charzard")).toEqual(["CHARIZARD", "CHARMANDER"]);
     expect(ids("groudn")).toEqual(["GROUDON"]);
@@ -70,7 +78,7 @@ describe("searchPokemon", () => {
     expect(ids("raich")).toEqual(["RAICHU", "RAICHU_ALOLA"]);
     // Short queries (under 5 letters) don't guess.
     expect(ids("mewt")).toEqual(["MEWTWO"]);
-    expect(ids("pik")).toEqual(["PIKACHU", "PIKACHU_FALL_2019"]);
+    expect(ids("pik")).toEqual(["PIKACHU"]);
     expect(ids("xyz")).toEqual([]);
   });
 
@@ -79,6 +87,12 @@ describe("searchPokemon", () => {
     expect(editDistance("pikahcu", "pikachu", 2)).toBe(1);
     expect(editDistance("abc", "xyz", 1)).toBe(2);
     expect(editDistance("same", "same", 1)).toBe(0);
+  });
+
+  it("leaves costumes out: they're picked from the Costume box", () => {
+    expect(ids("fall 2019")).toEqual([]);
+    expect(ids("pop star")).toEqual([]);
+    expect(ids("", { type: "ELECTRIC" })).not.toContain("PIKACHU_FALL_2019");
   });
 
   it("filters by type and limits the results", () => {
@@ -109,5 +123,27 @@ describe("type slugs", () => {
     expect(typeFromSlug("Fire")).toBe("FIRE");
     expect(typeFromSlug("fyre")).toBeNull();
     expect(typeFromSlug("")).toBeNull();
+  });
+});
+
+describe("costumes", () => {
+  it("offer the plain form first, then each costume in the game data's order", () => {
+    expect(costumeChoices(SAMPLE_POKEMON, "PIKACHU").map((p) => [p.id, p.form])).toEqual([
+      ["PIKACHU", null],
+      ["PIKACHU_FALL_2019", "Fall 2019"],
+      ["PIKACHU_POP_STAR", "Pop Star"],
+    ]);
+  });
+
+  it("are empty for a species without costumes, even one with other forms", () => {
+    expect(costumeChoices(SAMPLE_POKEMON, "RAICHU")).toEqual([]);
+    expect(costumeChoices(SAMPLE_POKEMON, "MEWTWO")).toEqual([]);
+    expect(costumeChoices(SAMPLE_POKEMON, "NOPE")).toEqual([]);
+  });
+
+  it("can only be worn by the plain form or another costume", () => {
+    expect(canWearCostume({ form: null, costume: false })).toBe(true);
+    expect(canWearCostume({ form: "Fall 2019", costume: true })).toBe(true);
+    expect(canWearCostume({ form: "Alola", costume: false })).toBe(false);
   });
 });

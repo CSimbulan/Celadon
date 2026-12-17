@@ -157,7 +157,8 @@ export function outboxPokemonHelp(bulk: boolean): HelpTopic {
           <HelpList>
             <li>
               <Ui>Account</Ui> and <Ui>Pokémon</Ui> (search by name, form or dex number). They
-              can&apos;t be changed later: add the other Pokémon as a new one instead.
+              can&apos;t be changed later, apart from its costume: add the other Pokémon as a new
+              one instead.
             </li>
             <li>
               <Ui>Tags</Ui>: <Ui>Shiny</Ui>, <Ui>Lucky</Ui>, <Ui>Purified</Ui>, <Ui>Dynamax</Ui>,{" "}
@@ -165,8 +166,9 @@ export function outboxPokemonHelp(bulk: boolean): HelpTopic {
               traded, so they aren&apos;t offered.
             </li>
             <li>
-              <Ui>Details</Ui>: level, IVs, CP, moves and background, like a battle party&apos;s.
-              With all three IVs, the level and CP fill each other in.
+              <Ui>Details</Ui>: level, IVs, CP, moves, background and <Ui>Costume</Ui> (for Pokémon
+              that have costumes, which the search leaves out), like a battle party&apos;s. With all
+              three IVs, the level and CP fill each other in.
             </li>
             {bulk && (
               <li>

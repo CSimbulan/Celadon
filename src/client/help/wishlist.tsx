@@ -165,10 +165,11 @@ export const wishlistColumnsHelp: HelpTopic = {
         <p>
           Search for the <Ui>Pokémon</Ui> (name, form or dex number), pick its <Ui>Pokémon Tags</Ui>{" "}
           (Shiny, Lucky, Shadow, Purified, Dynamax, Gigantamax) and the <Ui>Count</Ui>, then{" "}
-          <Ui>Add</Ui>. <Ui>Name</Ui> (shown instead of the Pokémon&apos;s), <Ui>Note</Ui> (shown on
-          hover) and <Ui>Column Tags</Ui> are optional. The same Pokémon with different tags is a
-          different column, so Shiny Mewtwo and Mewtwo can both be there. New columns go at the end;
-          there can be 60 at most. Added on a page, a column is put on that page.
+          <Ui>Add</Ui>. Costumes aren&apos;t in the search: for a Pokémon that has them, pick one in{" "}
+          <Ui>Costume</Ui>. <Ui>Name</Ui> (shown instead of the Pokémon&apos;s), <Ui>Note</Ui>{" "}
+          (shown on hover) and <Ui>Column Tags</Ui> are optional. The same Pokémon with different
+          tags is a different column, so Shiny Mewtwo and Mewtwo can both be there. New columns go
+          at the end; there can be 60 at most. Added on a page, a column is put on that page.
         </p>
       </HelpSection>
 

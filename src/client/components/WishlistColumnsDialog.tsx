@@ -55,6 +55,7 @@ import {
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { TagChip, TagListbox } from "./NoteTags";
 import { FlagToggles } from "./OwnedPokemon";
+import { CostumePicker } from "./OwnedPokemonDetails";
 import { PokemonAvatar } from "./PokemonBadges";
 import { PokemonPicker, type PickedPokemon } from "./PokemonPicker";
 import { TagEditor } from "./TagsManager";
@@ -565,6 +566,8 @@ function ColumnForm({
         }}
       />
       {missing && <p className="text-danger-text text-xs">Pick a Pokémon</p>}
+      {/* The Pokémon search leaves costumes out: they're picked here. */}
+      <CostumePicker pokemon={picked} onChange={setPicked} labelClassName="text-sm font-medium" />
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium">Pokémon Tags</span>
         <FlagToggles pokemon={flags} onChange={setFlags} flags={WISHLIST_FLAGS} />

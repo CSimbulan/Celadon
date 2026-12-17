@@ -420,6 +420,7 @@ function detailsOf(id: string, fallback: string) {
 const FORMS: [form: string, species: string, types?: PokemonType[], costume?: boolean][] = [
   ["RAICHU_ALOLA", "RAICHU", ["ELECTRIC", "PSYCHIC"]],
   ["PIKACHU_FALL_2019", "PIKACHU", undefined, true],
+  ["PIKACHU_POP_STAR", "PIKACHU", undefined, true],
   ["GIRATINA_ORIGIN", "GIRATINA"],
   ...[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "EXCLAMATION_POINT", "QUESTION_MARK"].map(
     (letter) => [`UNOWN_${letter}`, "UNOWN"] as [string, string],

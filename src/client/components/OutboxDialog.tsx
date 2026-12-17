@@ -181,7 +181,8 @@ function TradeForm({
   const busy = adding.loading || updating.loading;
   const failure = adding.error ?? updating.error;
 
-  const pokemonId = editing?.pokemon.pokemonId ?? picked?.id ?? "";
+  // The Costume box can switch an entry being edited to another costume of the same Pokémon.
+  const pokemonId = picked?.id ?? editing?.pokemon.pokemonId ?? "";
   const chosen = { ...tags, pokemonId };
   const accountName = accounts.find((a) => a.id === accountId)?.name ?? "";
   // Another entry of this account with the same Pokémon and tags: saving adds to it.
@@ -254,7 +255,9 @@ function TradeForm({
           <p className="text-sm font-medium">
             Pokémon <span className="text-muted font-normal">({accountName})</span>
           </p>
-          <OwnedPokemonLabel pokemon={editing.pokemon} />
+          <OwnedPokemonLabel
+            pokemon={{ ...editing.pokemon, pokemonId, pokemon: picked ?? editing.pokemon.pokemon }}
+          />
         </div>
       ) : (
         <>
@@ -319,7 +322,11 @@ function TradeForm({
             <OwnedPokemonDetails
               key={`${pokemonId}:${detailsKey}`}
               pokemon={{ ...tags, pokemonId, pokemon: picked }}
-              onChange={(next) => setTags(toInput(next))}
+              onChange={(next) => {
+                setTags(toInput(next));
+                // A costume picked in Details.
+                if (next.pokemon && next.pokemon.id !== picked?.id) setPicked(next.pokemon);
+              }}
               hideLevel={bulk}
             />
           )}

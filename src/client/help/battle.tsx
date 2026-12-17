@@ -241,7 +241,8 @@ export const editPartyHelp: HelpTopic = {
           <li>
             <Ui>Add Pokémon</Ui> searches every Pokémon by name, form or dex number, and forgives
             small typos in longer names. Tick <Ui>Only Fire type</Ui> (the party&apos;s own type) to
-            list only that type&apos;s Pokémon.
+            list only that type&apos;s Pokémon. Costumes aren&apos;t listed: pick the Pokémon, then
+            its costume in <Ui>Details</Ui>.
           </li>
           <li>
             Tags: <Ui>Shiny</Ui> (changes only the picture), <Ui>Shadow</Ui>, <Ui>Purified</Ui>,{" "}
@@ -255,8 +256,8 @@ export const editPartyHelp: HelpTopic = {
             <InlineIcon icon={X} /> removes it.
           </li>
           <li>
-            <Ui>Details</Ui> opens its level, IVs, CP, moves and background (the Pokémon&apos;s own
-            ? on the type page explains them).
+            <Ui>Details</Ui> opens its level, IVs, CP, moves, background and costume (the
+            Pokémon&apos;s own ? on the type page explains them).
           </li>
         </HelpList>
       </HelpSection>
@@ -283,7 +284,7 @@ export function pokemonDetailsHelp(adding: boolean): HelpTopic {
         <p>
           {adding
             ? "Adds a Pokémon to this party (after the others), with its details and a note."
-            : "One Pokémon in a party: its tags, level, IVs, CP, moves, background and its own notes."}{" "}
+            : "One Pokémon in a party: its tags, level, IVs, CP, moves, background, costume and its own notes."}{" "}
           The details save when you press <Ui>Save</Ui>.
         </p>
 
@@ -293,7 +294,8 @@ export function pokemonDetailsHelp(adding: boolean): HelpTopic {
               Search by name, form or dex number (“25” or “#25”). Small typos are forgiven in names
               of 5 letters or more. Every type is listed; tick <Ui>Only Fire type</Ui> (the
               party&apos;s own type) to list only that type. The first search can take up to a
-              minute while the Pokémon service wakes up.
+              minute while the Pokémon service wakes up. Costumes aren&apos;t listed: pick the
+              Pokémon, then its <Ui>Costume</Ui>.
             </p>
           </HelpSection>
         )}
@@ -331,6 +333,14 @@ export function pokemonDetailsHelp(adding: boolean): HelpTopic {
           <p>
             Search the location cards and special backgrounds by name. Picking one shows it behind
             the Pokémon&apos;s picture and adds the Background tag.
+          </p>
+        </HelpSection>
+
+        <HelpSection title="Costume">
+          <p>
+            Only for Pokémon the game dresses up (Pikachu&apos;s hats, for one). Search its costumes
+            by name; picking one turns the Pokémon into that costume form, with its own name and
+            picture and the Costume tag. <Ui>No costume</Ui> or the ✕ turns it back.
           </p>
         </HelpSection>
 

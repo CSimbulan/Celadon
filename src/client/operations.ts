@@ -540,6 +540,15 @@ export const PokemonSearchQuery = graphql(`
   }
 `);
 
+/** A species' plain form and costumes, for the Costume box (empty when it has none). */
+export const PokemonCostumesQuery = graphql(`
+  query PokemonCostumes($species: String!) {
+    pokemonCostumes(species: $species) {
+      ...PokemonFields
+    }
+  }
+`);
+
 /** The Lucky Chart: every account (with notes, for the Lucky notes) and the lucky pairs. */
 export const LuckyChartQuery = graphql(`
   query LuckyChart {

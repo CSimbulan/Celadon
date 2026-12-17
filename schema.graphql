@@ -793,12 +793,17 @@ type Query {
   pokemon(id: ID!): Pokemon
 
   """
+  The Costume box's choices for a species: its plain form first, then each costume form in the game data's order. Empty when the species has no costumes.
+  """
+  pokemonCostumes(species: String!): [Pokemon!]!
+
+  """
   Every form of a species, base form first (e.g. "UNOWN" for the letters).
   """
   pokemonForms(species: String!): [Pokemon!]!
 
   """
-  Pokémon whose name, form or dex number matches `query`, best first. POKEMON_DATA_UNAVAILABLE when the list can't be loaded.
+  Pokémon whose name, form or dex number matches `query`, best first; costumes are left out (see pokemonCostumes). POKEMON_DATA_UNAVAILABLE when the list can't be loaded.
   """
   pokemonSearch(limit: Int = 20, query: String!, type: PokemonType): [Pokemon!]!
 }

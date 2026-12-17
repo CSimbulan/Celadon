@@ -739,6 +739,15 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   up to the name, filled edge to edge; 90 cards end in an empty transparent, white or black strip, which `SCENE_HEIGHT` and
   `locationCardUrl` crop off), with a soft white glow around the picture so it stands out from
   the scene.
+- Costumes are forms the game data flags `isCostume` (`formSettings.forms`, e.g.
+  `PIKACHU_POP_STAR`; 97 in the November 2026 game master, 67 of them Pikachu, plus Armored
+  Mewtwo), parsed as entries with `costume: true`. Older costumes the game keeps apart from forms
+  (2016's Santa hat Pikachu…) aren't in the game master, so Celadon doesn't have them.
+  `searchPokemon` leaves costumes out; the details editor's and the Wishlist column form's
+  **Costume** box (`CostumePicker` in `OwnedPokemonDetails.tsx`, query `pokemonCostumes(species)`,
+  `costumeChoices` in `src/lib/pokemon.ts`) offers them for a plain form or another costume, and
+  picking one switches the owned Pokémon's `pokemonId` to the costume form (nothing else is
+  stored). `updateTradeFodder` allows that one change of Pokémon (`isCostumeSwap`).
 - Move types aren't served either: `src/lib/move-types.ts` is generated from the pokemon-go-api
   repo's `data/gamemaster.json` (`npm run data:move-types`, expects the repo at
   `../pokemon-go-api`); re-run it when the game adds moves. Typed-in moves have no type. The

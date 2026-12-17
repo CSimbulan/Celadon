@@ -3,7 +3,7 @@
 // Editing an owned Pokémon's details: level, IVs, CP and moves. With the IVs and base stats,
 // level and CP work each other out (src/lib/cp.ts): type either and the other fills in, and a
 // red note says when all four don't add up. Moves are picked from the Pokémon's own lists in the
-// game data, or typed when the data has none.
+// game data, or typed when the data has none. Background and Costume sit side by side.
 
 import {
   Combobox,
@@ -17,6 +17,7 @@ import {
   ListboxOption,
   ListboxOptions,
 } from "@headlessui/react";
+import { useQuery } from "@apollo/client/react";
 import { ChevronDown, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { combatPower, isLevel, levelsForCp, type IVs } from "@/lib/cp";
@@ -28,9 +29,11 @@ import {
 } from "@/lib/location-cards";
 import { MOVE_TYPES } from "@/lib/move-types";
 import { detailsShape, type PokemonDetails } from "@/lib/owned-pokemon";
-import type { PokemonStats } from "@/lib/pokemon";
+import { canWearCostume, type PokemonStats } from "@/lib/pokemon";
+import { PokemonCostumesQuery } from "../operations";
 import type { OwnedPokemonView } from "./OwnedPokemon";
 import { moveLabel } from "./OwnedPokemon";
+import type { PickedPokemon } from "./PokemonPicker";
 import { TypeBadge } from "./PokemonBadges";
 
 type NumberField = "level" | "cp" | "ivAttack" | "ivDefense" | "ivStamina";
@@ -136,7 +139,7 @@ function BackgroundPicker({
   })).filter((group) => group.cards.length > 0);
 
   return (
-    <Field className="flex flex-col gap-1">
+    <Field className="flex min-w-0 flex-1 flex-col gap-1">
       <Label className="text-xs font-medium">Background</Label>
       <Combobox
         value={value}
@@ -205,6 +208,107 @@ function BackgroundPicker({
           ))}
           {query && groups.length === 0 && (
             <p className="text-muted px-2 py-1.5">No backgrounds match.</p>
+          )}
+        </ComboboxOptions>
+      </Combobox>
+    </Field>
+  );
+}
+
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/**
+ * The Costume field: a search box over the species' costumes from the game data (Pikachu has
+ * dozens), with "No costume" (its plain form) first. Picking one switches the Pokémon to that
+ * costume form, so its name and picture follow. Shows nothing for a species without costumes, or
+ * for another form (an Alolan Raichu can't wear one); the Pokémon search leaves costumes out.
+ */
+export function CostumePicker({
+  pokemon,
+  onChange,
+  labelClassName = "text-xs font-medium",
+}: {
+  pokemon: PickedPokemon | null;
+  onChange: (pokemon: PickedPokemon) => void;
+  labelClassName?: string;
+}) {
+  const [query, setQuery] = useState("");
+  const wearable = !!pokemon && canWearCostume(pokemon);
+  const { data } = useQuery(PokemonCostumesQuery, {
+    variables: { species: pokemon?.species ?? "" },
+    skip: !wearable,
+  });
+  const choices = data?.pokemonCostumes ?? [];
+  if (!pokemon || !wearable || !choices.some((c) => c.id === pokemon.id)) return null;
+
+  const [plain, ...costumes] = choices;
+  const shown = query ? costumes.filter((c) => fold(c.form ?? "").includes(fold(query))) : costumes;
+
+  return (
+    <Field className="flex min-w-0 flex-1 flex-col gap-1">
+      <Label className={labelClassName}>Costume</Label>
+      <Combobox
+        value={pokemon.id}
+        onChange={(id: string | null) => {
+          const next = choices.find((c) => c.id === (id ?? plain!.id));
+          if (next && next.id !== pokemon.id) onChange(next);
+          setQuery("");
+        }}
+        onClose={() => setQuery("")}
+        immediate
+      >
+        <div className="relative">
+          <ComboboxInput
+            displayValue={(id: string) => choices.find((c) => c.id === id && c.costume)?.form ?? ""}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="No costume"
+            autoComplete="off"
+            className={`${INPUT} pr-9`}
+          />
+          {pokemon.costume ? (
+            <button
+              type="button"
+              aria-label="Clear Costume"
+              onClick={() => onChange(plain!)}
+              className="text-muted hover:text-foreground absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded"
+            >
+              <X size={14} aria-hidden />
+            </button>
+          ) : (
+            <ChevronDown
+              size={16}
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 opacity-70"
+            />
+          )}
+        </div>
+        <ComboboxOptions
+          anchor="bottom start"
+          className="border-border bg-field z-50 mt-1 max-h-72 w-(--input-width) min-w-56 overflow-y-auto rounded-xl border p-1 text-sm shadow-lg outline-none empty:invisible"
+        >
+          {!query && (
+            <ComboboxOption
+              value={plain!.id}
+              className="data-focus:bg-highlight text-muted cursor-pointer rounded-md px-2 py-1.5"
+            >
+              No costume
+            </ComboboxOption>
+          )}
+          {shown.map((c) => (
+            <ComboboxOption
+              key={c.id}
+              value={c.id}
+              className="data-focus:bg-highlight data-selected:font-semibold cursor-pointer rounded-md px-2 py-1.5"
+            >
+              {c.form}
+            </ComboboxOption>
+          ))}
+          {query && shown.length === 0 && (
+            <p className="text-muted px-2 py-1.5">No costumes match.</p>
           )}
         </ComboboxOptions>
       </Combobox>
@@ -462,17 +566,23 @@ export function OwnedPokemonDetails({
         {moveBox("chargedMove", "Charged Move")}
         {moveBox("chargedMove2", "Second Charged Move")}
       </div>
-      <BackgroundPicker
-        value={pokemon.locationCard}
-        onChange={(card) =>
-          onChange({
-            ...pokemon,
-            locationCard: card,
-            // Picking a background also marks it with the Background tag (the Outbox's).
-            background: card ? true : pokemon.background,
-          })
-        }
-      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:gap-2">
+        <BackgroundPicker
+          value={pokemon.locationCard}
+          onChange={(card) =>
+            onChange({
+              ...pokemon,
+              locationCard: card,
+              // Picking a background also marks it with the Background tag (the Outbox's).
+              background: card ? true : pokemon.background,
+            })
+          }
+        />
+        <CostumePicker
+          pokemon={pokemon.pokemon}
+          onChange={(costume) => onChange({ ...pokemon, pokemonId: costume.id, pokemon: costume })}
+        />
+      </div>
     </div>
   );
 }
