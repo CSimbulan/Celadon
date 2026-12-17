@@ -459,6 +459,10 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   Every party icon's picture has a soft black drop shadow (`ICON_SHADOW`).
   The grid scrolls inside a box about a screen tall, so its header row and account column stay
   in place (sticky). Hovering a type badge or account name lights its whole column or row.
+  The account column is one fixed width per view (`NAME_CELL_WIDTH`: Large 232px, Small 168px,
+  Compact 248px with padding), so it doesn't change with the longest name or when the grip goes
+  (search); names that don't fit end in "…", whole on hover. Its padding matches Medals and the
+  Wishlist (`px-2 sm:px-3`).
 - Battle party ranks (`src/lib/battle.ts`): S, A, B, C, D, best first; C, D and unrated count as
   needing work. Shown everywhere as `RatingLetter`: the letter in its rank color (D in the text
   color), bold with the 2px black outline, on an unfilled cell or chip. Ratings

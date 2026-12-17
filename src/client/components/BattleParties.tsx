@@ -234,20 +234,20 @@ function PartyIcons({
   );
 }
 
-/** Account names longer than this are cut short in the grid ("Professor Oak J..."); 8 in Small. */
-const NAME_MAX = 15;
-
 /**
- * An account's name in the grid, cut to `max` letters (NAME_MAX unless given) plus "..."; the
- * full name shows on hover.
+ * The account column's content width in each view (inside the cell's padding), the same for every
+ * account, so the column doesn't grow or shrink with the longest name on the page. It holds the
+ * grip (28px), the team emblem (16px) and two 8px gaps, then the name: about 148px in Large (a
+ * typical 15-character trainer name), 84px in Small (its cells are narrower) and, beside the notes
+ * button and its count, about 120px in Compact. Longer names end in "…" (AccountName).
  */
-function AccountName({ name, max = NAME_MAX }: { name: string; max?: number }) {
-  const chars = Array.from(name);
-  if (chars.length <= max) return <span>{name}</span>;
+const NAME_CELL_WIDTH: Record<View, string> = { large: "w-52", small: "w-36", compact: "w-56" };
+
+/** An account's name in the grid, cut short with "…" when it doesn't fit; whole on hover. */
+function AccountName({ name }: { name: string }) {
   return (
-    <span title={name}>
-      <span aria-hidden>{chars.slice(0, max).join("")}...</span>
-      <span className="sr-only">{name}</span>
+    <span className="max-w-full min-w-0 truncate" title={name}>
+      {name}
     </span>
   );
 }
@@ -520,29 +520,27 @@ export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
                             "left",
                             "inset -1px 0 0 var(--border)",
                           )}
-                          className={`sticky left-0 z-[1] py-1.5 pr-4 pl-3 text-left font-medium whitespace-nowrap ${NAME_DIVIDER} ${hovered?.row === account.id ? HEADER_HIGHLIGHT : row.cellBg}`}
+                          className={`sticky left-0 z-[1] px-2 py-1.5 text-left font-medium whitespace-nowrap sm:px-3 ${NAME_DIVIDER} ${hovered?.row === account.id ? HEADER_HIGHLIGHT : row.cellBg}`}
                         >
-                          {view !== "compact" ? (
-                            // The party icons views have tall cells: the notes go under the name.
-                            <span className="flex items-center gap-2">
-                              {row.grip}
-                              {teamEmblem(account)}
-                              <span className="flex flex-col items-start">
-                                <AccountName
-                                  name={account.name}
-                                  max={view === "small" ? 8 : NAME_MAX}
-                                />
+                          {/* A fixed width (NAME_CELL_WIDTH), so every name cell matches. */}
+                          <span className={`flex items-center gap-2 ${NAME_CELL_WIDTH[view]}`}>
+                            {row.grip}
+                            {teamEmblem(account)}
+                            {view !== "compact" ? (
+                              // The party icons views have tall cells: the notes go under the name.
+                              <span className="flex min-w-0 flex-1 flex-col items-start">
+                                <AccountName name={account.name} />
                                 <span className="-ml-1.5">{notesButton(account)}</span>
                               </span>
-                            </span>
-                          ) : (
-                            <span className="flex items-center gap-2">
-                              {row.grip}
-                              {teamEmblem(account)}
-                              <AccountName name={account.name} />
-                              {notesButton(account)}
-                            </span>
-                          )}
+                            ) : (
+                              <>
+                                <span className="flex min-w-0 flex-1">
+                                  <AccountName name={account.name} />
+                                </span>
+                                <span className="shrink-0">{notesButton(account)}</span>
+                              </>
+                            )}
+                          </span>
                         </th>
                         {PARTY_TYPES.map((type) => {
                           const party = partyOf(account, type);
