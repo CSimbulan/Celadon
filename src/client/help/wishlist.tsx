@@ -89,9 +89,10 @@ export const wishlistHelp: HelpTopic = {
 
       <HelpSection title="Views">
         <p>
-          <Ui>List</Ui> is a table of accounts against columns that scrolls sideways. <Ui>Cards</Ui>{" "}
-          gives each account a card of only what it still needs; <Ui>Show finished Pokémon too</Ui>{" "}
-          lists the rest as well (it isn&apos;t remembered). The view is remembered on this device.
+          <Ui>List</Ui> is a table of accounts against columns that scrolls both ways; the column
+          headers and account names stay in place. <Ui>Cards</Ui> gives each account a card of only
+          what it still needs; <Ui>Show finished Pokémon too</Ui> lists the rest as well (it
+          isn&apos;t remembered). The view is remembered on this device.
         </p>
       </HelpSection>
 

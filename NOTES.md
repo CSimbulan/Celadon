@@ -585,8 +585,9 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   in the live order while dragging); a drag in another sort saves the order shown and switches to
   Your Order; off while the search picks columns. Edit Columns lists the current page's columns
   in its order and drags them too. Column tags show only in Edit Columns, not in the table.
-- Two views (localStorage `celadon.wishlistView`): List is a table like Unown (sticky account
-  column, scrolls sideways inside its box, Needed = Needs + Replace); Cards lists only the
+- Two views (localStorage `celadon.wishlistView`): List is a table like Battle Parties (sticky
+  header row and account column, scrolls both ways inside a box that ends on screen via
+  `useFitHeight`, Needed = Needs + Replace); Cards lists only the
   Pokémon an account still needs, or all with "Show finished Pokémon too". Its own note tab and
   drag order (`WISHLIST`).
 - Box looks differ by icon and outline, not only color: Needs an empty box, Has a check on brand
