@@ -420,11 +420,15 @@ function detailsOf(id: string, fallback: string) {
 const FORMS: [form: string, species: string, types?: PokemonType[], costume?: boolean][] = [
   ["RAICHU_ALOLA", "RAICHU", ["ELECTRIC", "PSYCHIC"]],
   ["PIKACHU_FALL_2019", "PIKACHU", undefined, true],
+  ["PIKACHU_POP_STAR", "PIKACHU", undefined, true],
   ["GIRATINA_ORIGIN", "GIRATINA"],
   ...[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "EXCLAMATION_POINT", "QUESTION_MARK"].map(
     (letter) => [`UNOWN_${letter}`, "UNOWN"] as [string, string],
   ),
 ];
+
+/** Species the game only has in their forms (see PokemonEntry.formOnly). */
+const FORM_ONLY = new Set(["UNOWN"]);
 
 export const SAMPLE_POKEMON: PokemonEntry[] = (() => {
   const entries: PokemonEntry[] = [];
@@ -438,6 +442,7 @@ export const SAMPLE_POKEMON: PokemonEntry[] = (() => {
       types,
       pokemonClass,
       costume: false,
+      formOnly: FORM_ONLY.has(species),
       icon: `pm${dex}.icon.png`,
       shinyIcon: `pm${dex}.s.icon.png`,
       ...detailsOf(species, species),
@@ -451,6 +456,7 @@ export const SAMPLE_POKEMON: PokemonEntry[] = (() => {
         form: formLabel(species, form),
         types: formTypes ?? types,
         costume,
+        formOnly: false,
         icon: null,
         shinyIcon: null,
         ...detailsOf(form, species),

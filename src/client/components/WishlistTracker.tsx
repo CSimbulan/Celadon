@@ -201,7 +201,7 @@ export function WishlistTracker({ scopeId, pageId }: { scopeId?: string; pageId?
 
   const avatar = (column: WishlistColumn, size: number) =>
     column.pokemon.pokemon ? (
-      <PokemonAvatar pokemon={column.pokemon.pokemon} size={size} shiny={column.pokemon.shiny} />
+      <PokemonAvatar pokemon={column.pokemon.pokemon} size={size} owned={column.pokemon} />
     ) : null;
 
   /** A column's name, with a note mark when it has a note (shown on hover). */
@@ -537,7 +537,7 @@ function columnCopy(column: WishlistColumn) {
   return (
     <div className="bg-surface border-border flex w-max flex-col items-center gap-0.5 rounded-lg border px-3 py-2 shadow-lg">
       {column.pokemon.pokemon && (
-        <PokemonAvatar pokemon={column.pokemon.pokemon} size={36} shiny={column.pokemon.shiny} />
+        <PokemonAvatar pokemon={column.pokemon.pokemon} size={36} owned={column.pokemon} />
       )}
       <span className="max-w-28 text-center text-xs leading-tight font-semibold">
         {columnName(column)}

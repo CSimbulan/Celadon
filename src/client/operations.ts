@@ -522,6 +522,12 @@ export const PokemonFields = graphql(`
     costume
     imageUrl
     shinyImageUrl
+    megaImageUrl
+    megaShinyImageUrl
+    gigantamaxImageUrl
+    gigantamaxShinyImageUrl
+    femaleImageUrl
+    femaleShinyImageUrl
     baseAttack
     baseDefense
     baseStamina
@@ -541,6 +547,15 @@ export const PokemonFields = graphql(`
 export const PokemonSearchQuery = graphql(`
   query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {
     pokemonSearch(query: $query, type: $type, limit: $limit) {
+      ...PokemonFields
+    }
+  }
+`);
+
+/** A species' plain form and costumes, for the Costume box (empty when it has none). */
+export const PokemonCostumesQuery = graphql(`
+  query PokemonCostumes($species: String!) {
+    pokemonCostumes(species: $species) {
       ...PokemonFields
     }
   }
@@ -631,6 +646,7 @@ export const OwnedPokemonFields = graphql(`
     pokemonId
     id
     shiny
+    female
     lucky
     shadow
     purified

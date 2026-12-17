@@ -98,3 +98,13 @@ sorting / groups, battle parties, and Pokémon data. Read the section before cha
 - CI (`.github/workflows/ci.yml`): Lint & types, Unit & API tests, Build, E2E, and **CI passed**,
   which sums them up. Run the same commands locally before pushing.
 - `.gitattributes` forces LF line endings.
+
+## Task board (Maple Flow)
+
+- Tasks are cards on the Maple Flow board **Celadon Dev**: To do → Doing → **Testing** → Done.
+- Move a card to Doing when you start it. When its PR merges, move it to **Testing**, never to
+  Done: the owner moves it to Done after trying it on the live site.
+- The `maple-flow` connector reaches this board only in the main checkout. In a worktree (where it
+  reaches only "MapleFlow Dev") use the helper with the same tool names, e.g.
+  `node ~/.claude/maple-flow-celadon.js move_card '{"card":"<id>","list":"Testing"}'`
+  (`get_board`, `get_card`, `search_cards`, `create_card`…). It never prints the token.

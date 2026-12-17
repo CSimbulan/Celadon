@@ -23,7 +23,8 @@
     "stop": "tsx scripts/stop.mts",
     "clean": "tsx scripts/clean.mts",
     "images:fix-names": "tsx scripts/cloudinary-strip-suffixes.mts",
-    "data:move-types": "tsx scripts/move-types.mts && prettier --write src/lib/move-types.ts"
+    "data:move-types": "tsx scripts/move-types.mts && prettier --write src/lib/move-types.ts",
+    "data:pokemon-icons": "tsx scripts/pokemon-icons.mts"
   },
   "dependencies": {
     "@apollo/client": "^4.3.8",

@@ -1588,6 +1588,33 @@ describe("trade fodder", () => {
     expect(await list(ann)).toEqual([]);
   });
 
+  it("switches costume on an entry, but not to another form or Pokémon", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "PIKACHU" } });
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "PIKACHU_POP_STAR", shiny: true } });
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "RAICHU" } });
+    const [plain, popStar, raichu] = await list(ann);
+
+    let data = await run(ann, UPDATE, { id: plain.id, p: { pokemonId: "PIKACHU_FALL_2019" } });
+    expect(data.updateTradeFodder.tradeFodder[0].pokemon).toMatchObject({
+      pokemonId: "PIKACHU_FALL_2019",
+      pokemon: { name: "Pikachu" },
+    });
+    // Back out of a costume, into one matching another entry: the two merge.
+    data = await run(ann, UPDATE, { id: popStar.id, p: { pokemonId: "PIKACHU_FALL_2019" } });
+    expect(data.updateTradeFodder.tradeFodder.map((e: Data) => e.pokemon.pokemonId)).toEqual([
+      "PIKACHU_FALL_2019",
+      "RAICHU",
+    ]);
+    expect(data.updateTradeFodder.tradeFodder[0].quantity).toBe(2);
+    for (const [id, pokemonId] of [
+      [plain.id, "RAICHU"],
+      [raichu.id, "RAICHU_ALOLA"],
+      [raichu.id, "PIKACHU"],
+    ])
+      expect(await errorCode(ann, UPDATE, { id, p: { pokemonId } })).toBe("BAD_USER_INPUT");
+  });
+
   it("are deleted with their account, and private to their owner", async () => {
     const ash = await addAccount(ann, { name: "Ash" });
     const misty = await addAccount(ann, { name: "Misty" });

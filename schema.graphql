@@ -563,7 +563,7 @@ type Mutation {
   ): NoteTag!
 
   """
-  Change an entry's tags, quantity or note (leave out what stays). Changing the tags to match another entry of the same account (and page: regular or bulk) merges the two. Returns the owner.
+  Change an entry's tags, costume, quantity or note (leave out what stays). Changing the tags to match another entry of the same account (and page: regular or bulk) merges the two. Returns the owner.
   """
   updateTradeFodder(id: ID!, note: String, pokemon: OwnedPokemonInput, quantity: Int): User!
 
@@ -669,6 +669,7 @@ type OwnedPokemon {
   cp: Int
   dynamax: Boolean!
   fastMove: String
+  female: Boolean!
   gigantamax: Boolean!
 
   """
@@ -708,6 +709,7 @@ input OwnedPokemonInput {
 
   """A move id ("FIRE_SPIN_FAST"), or free text."""
   fastMove: String
+  female: Boolean
   gigantamax: Boolean
 
   """This Pokémon's own stable id, kept as-is when editing an existing one."""
@@ -747,17 +749,35 @@ type Pokemon {
   """
   fastMoves: [Move!]!
 
+  """Its female picture, when it has a different one."""
+  femaleImageUrl: String
+
+  """Its shiny female picture, when uploaded."""
+  femaleShinyImageUrl: String
+
   """"Alola", "Fall 2019", "A"; null for the base form."""
   form: String
+
+  """Its Gigantamax picture, when uploaded."""
+  gigantamaxImageUrl: String
+
+  """Its shiny Gigantamax picture, when uploaded."""
+  gigantamaxShinyImageUrl: String
 
   """The form ("RATTATA_ALOLA") or species ("RATTATA")."""
   id: ID!
 
   """
-  The game icon from the owner's Cloudinary, or null if the game data has none (may still fail to load if that file hasn't been uploaded).
+  The game icon from the owner's Cloudinary, or the nearest uploaded one (its plain Pokémon's or first form's); null when none is uploaded.
   """
   imageUrl: String
   legendary: Boolean!
+
+  """Its Mega (or Primal) picture, when uploaded."""
+  megaImageUrl: String
+
+  """Its shiny Mega picture, when uploaded."""
+  megaShinyImageUrl: String
   mythical: Boolean!
 
   """
@@ -765,7 +785,7 @@ type Pokemon {
   """
   name: String!
 
-  """The shiny game icon, or null if the game data has none."""
+  """The shiny game icon, or null when it isn't uploaded."""
   shinyImageUrl: String
   species: String!
   types: [PokemonType!]!
@@ -811,12 +831,17 @@ type Query {
   pokemon(id: ID!): Pokemon
 
   """
+  The Costume box's choices for a species: its plain form first, then each costume form in the game data's order. Empty when the species has no costumes.
+  """
+  pokemonCostumes(species: String!): [Pokemon!]!
+
+  """
   Every form of a species, base form first (e.g. "UNOWN" for the letters).
   """
   pokemonForms(species: String!): [Pokemon!]!
 
   """
-  Pokémon whose name, form or dex number matches `query`, best first. POKEMON_DATA_UNAVAILABLE when the list can't be loaded.
+  Pokémon whose name, form or dex number matches `query`, best first; costumes are left out (see pokemonCostumes). POKEMON_DATA_UNAVAILABLE when the list can't be loaded.
   """
   pokemonSearch(limit: Int = 20, query: String!, type: PokemonType): [Pokemon!]!
 }

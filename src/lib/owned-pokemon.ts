@@ -10,6 +10,7 @@ import { currentLocationCard, isLocationCard } from "./location-cards";
 /** The tags a Pokémon can have, in the order they're shown. */
 export const OWNED_POKEMON_FLAGS = [
   "shiny",
+  "female",
   "lucky",
   "shadow",
   "purified",
@@ -22,6 +23,7 @@ export type OwnedPokemonFlag = (typeof OWNED_POKEMON_FLAGS)[number];
 
 export const FLAG_LABELS: Record<OwnedPokemonFlag, string> = {
   shiny: "Shiny",
+  female: "Female",
   lucky: "Lucky",
   shadow: "Shadow",
   purified: "Purified",
@@ -40,12 +42,13 @@ export const BATTLE_FLAGS = [
   "gigantamax",
 ] as const satisfies readonly OwnedPokemonFlag[];
 
-/** Battle's tags plus Shiny (which only changes the picture): the party editors' toggles. */
-export const PARTY_FLAGS = ["shiny", ...BATTLE_FLAGS] as const;
+/** Battle's tags plus Shiny and Female (which only change the picture): the party editors' toggles. */
+export const PARTY_FLAGS = ["shiny", "female", ...BATTLE_FLAGS] as const;
 
 /** The tags Trade Fodder offers: shadow Pokémon can't be traded, and Mega is only in battle. */
 export const TRADE_FLAGS = [
   "shiny",
+  "female",
   "lucky",
   "purified",
   "dynamax",
@@ -116,6 +119,7 @@ export const hasDetails = (p: Partial<PokemonDetails>) => DETAIL_FIELDS.some((f)
  */
 const CONFLICTS: Record<OwnedPokemonFlag, OwnedPokemonFlag[]> = {
   shiny: [],
+  female: [],
   lucky: ["shadow"],
   background: [],
   shadow: ["purified", "mega", "lucky"],

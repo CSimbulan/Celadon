@@ -20,7 +20,7 @@ test("search by name or dex number, filter by type and pick with the keyboard", 
   await expect(options).toHaveText([
     /^(#25)?PikachuElectric$/i,
     /^(#26)?RaichuElectric$/i,
-    /Pikachu \(Fall 2019\).*Costume/i,
+    // Costumes (Pikachu's Fall 2019) are picked from the Costume box, not searched for.
     /Raichu \(Alola\).*Psychic/i,
   ]);
 
