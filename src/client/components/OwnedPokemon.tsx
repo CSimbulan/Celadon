@@ -123,15 +123,21 @@ export function FlagToggles<T extends OwnedPokemon>({
   pokemon,
   onChange,
   flags,
+  picked,
 }: {
   pokemon: T;
   onChange: (next: T) => void;
   flags: readonly OwnedPokemonFlag[];
+  /** The Pokémon, when `pokemon` doesn't carry it: Female is only offered when it has a female
+   * picture (or is already on, so it can be turned off). */
+  picked?: { femaleImageUrl?: string | null } | null;
 }) {
   const toggle = (f: OwnedPokemonFlag) => onChange(setFlag(pokemon, f, !pokemon[f]) as T);
+  const data = picked ?? (pokemon as Partial<OwnedPokemonView>).pokemon;
+  const shown = flags.filter((f) => f !== "female" || pokemon.female || !!data?.femaleImageUrl);
   return (
     <div className="flex flex-wrap gap-1" role="group" aria-label="Tags">
-      {flags.map((f) => (
+      {shown.map((f) => (
         <button
           key={f}
           type="button"
@@ -163,7 +169,7 @@ export function OwnedPokemonLabel({
   return (
     <span className="flex min-w-0 items-center gap-2">
       {pokemon.pokemon ? (
-        <PokemonAvatar pokemon={pokemon.pokemon} size={40} shiny={pokemon.shiny} />
+        <PokemonAvatar pokemon={pokemon.pokemon} size={40} owned={pokemon} />
       ) : (
         <span aria-hidden className="bg-highlight size-10 shrink-0 rounded-full" />
       )}

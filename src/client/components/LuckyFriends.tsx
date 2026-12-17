@@ -195,7 +195,7 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
       className="border-border bg-background/40 flex w-[6.75rem] flex-col items-center gap-1 rounded-lg border px-1 pt-1 pb-1.5 text-center"
     >
       {c.pokemon.pokemon && (
-        <PokemonAvatar pokemon={c.pokemon.pokemon} size={48} shiny={c.pokemon.shiny} />
+        <PokemonAvatar pokemon={c.pokemon.pokemon} size={48} owned={c.pokemon} />
       )}
       <span className="w-full truncate text-xs leading-tight font-semibold">{columnName(c)}</span>
       {/* Exactly three 28px boxes across (3 × 28px + 2 × 4px gaps), then the next row. */}

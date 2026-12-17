@@ -214,7 +214,7 @@ export function PokemonTileBody({
           }`}
         >
           {member.pokemon ? (
-            <PokemonAvatar pokemon={member.pokemon} size={PICTURE} shiny={member.shiny} />
+            <PokemonAvatar pokemon={member.pokemon} size={PICTURE} owned={member} />
           ) : (
             <span
               aria-hidden

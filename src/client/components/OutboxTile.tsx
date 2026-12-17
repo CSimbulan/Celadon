@@ -122,7 +122,7 @@ export function OutboxTile({
             }`}
           >
             {p.pokemon ? (
-              <PokemonAvatar pokemon={p.pokemon} size={PICTURE} shiny={p.shiny} />
+              <PokemonAvatar pokemon={p.pokemon} size={PICTURE} owned={p} />
             ) : (
               <span
                 aria-hidden

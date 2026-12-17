@@ -55,6 +55,7 @@ import {
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { TagChip, TagListbox } from "./NoteTags";
 import { FlagToggles } from "./OwnedPokemon";
+import { CostumePicker } from "./OwnedPokemonDetails";
 import { PokemonAvatar } from "./PokemonBadges";
 import { PokemonPicker, type PickedPokemon } from "./PokemonPicker";
 import { TagEditor } from "./TagsManager";
@@ -383,7 +384,7 @@ function ColumnRow({
           <GripVertical size={16} aria-hidden />
         </button>
         {column.pokemon.pokemon && (
-          <PokemonAvatar pokemon={column.pokemon.pokemon} size={32} shiny={column.pokemon.shiny} />
+          <PokemonAvatar pokemon={column.pokemon.pokemon} size={32} owned={column.pokemon} />
         )}
         <span className="flex min-w-0 flex-col">
           <span className="flex min-w-0 items-center gap-1.5">
@@ -565,9 +566,11 @@ function ColumnForm({
         }}
       />
       {missing && <p className="text-danger-text text-xs">Pick a Pokémon</p>}
+      {/* The Pokémon search leaves costumes out: they're picked here. */}
+      <CostumePicker pokemon={picked} onChange={setPicked} labelClassName="text-sm font-medium" />
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium">Pokémon Tags</span>
-        <FlagToggles pokemon={flags} onChange={setFlags} flags={WISHLIST_FLAGS} />
+        <FlagToggles pokemon={flags} onChange={setFlags} flags={WISHLIST_FLAGS} picked={picked} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField

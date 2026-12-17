@@ -92,17 +92,49 @@ export function PartyTypeBadge({
 export function PokemonAvatar({
   pokemon,
   size = 36,
-  shiny = false,
+  owned,
 }: {
-  pokemon: Pick<PokemonFieldsFragment, "dex" | "imageUrl" | "shinyImageUrl" | "name">;
+  pokemon: Pick<PokemonFieldsFragment, "dex" | "imageUrl" | "shinyImageUrl" | "name"> &
+    Partial<
+      Pick<
+        PokemonFieldsFragment,
+        | "megaImageUrl"
+        | "megaShinyImageUrl"
+        | "gigantamaxImageUrl"
+        | "gigantamaxShinyImageUrl"
+        | "femaleImageUrl"
+        | "femaleShinyImageUrl"
+      >
+    >;
   size?: number;
-  /** Show the shiny icon when one is uploaded (falls back to the normal icon otherwise). */
-  shiny?: boolean;
+  /**
+   * The owned Pokémon's tags that change its picture: Shiny, Mega, Gigantamax and Female, each
+   * shown when that picture is uploaded (else the next one along, down to the plain picture).
+   */
+  owned?: { shiny?: boolean; mega?: boolean; gigantamax?: boolean; female?: boolean };
 }) {
-  // The icons tried in turn: the shiny one (if asked for), then the normal one.
-  const tries = [shiny ? pokemon.shinyImageUrl : null, pokemon.imageUrl].filter(
-    (url): url is string => !!url,
-  );
+  const shiny = !!owned?.shiny;
+  // Mega or Gigantamax first, then female, then the plain picture.
+  const look =
+    owned?.mega && pokemon.megaImageUrl
+      ? { normal: pokemon.megaImageUrl, shiny: pokemon.megaShinyImageUrl }
+      : owned?.gigantamax && pokemon.gigantamaxImageUrl
+        ? { normal: pokemon.gigantamaxImageUrl, shiny: pokemon.gigantamaxShinyImageUrl }
+        : owned?.female && pokemon.femaleImageUrl
+          ? { normal: pokemon.femaleImageUrl, shiny: pokemon.femaleShinyImageUrl }
+          : null;
+  // The icons tried in turn: that look's shiny (if asked for) and normal one, then the plain
+  // Pokémon's shiny and normal one.
+  const tries = [
+    ...new Set(
+      [
+        shiny ? look?.shiny : null,
+        look?.normal,
+        shiny ? pokemon.shinyImageUrl : null,
+        pokemon.imageUrl,
+      ].filter((url): url is string => !!url),
+    ),
+  ];
   const [failed, setFailed] = useState<readonly string[]>([]);
   const src = tries.find((url) => !failed.includes(url));
   if (src) {

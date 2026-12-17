@@ -280,11 +280,7 @@ function PageForm({
                     className="border-border flex items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-xs"
                   >
                     {c.pokemon.pokemon && (
-                      <PokemonAvatar
-                        pokemon={c.pokemon.pokemon}
-                        size={20}
-                        shiny={c.pokemon.shiny}
-                      />
+                      <PokemonAvatar pokemon={c.pokemon.pokemon} size={20} owned={c.pokemon} />
                     )}
                     {columnName(c)}
                   </li>

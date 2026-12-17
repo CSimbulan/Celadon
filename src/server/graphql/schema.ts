@@ -45,7 +45,7 @@ import {
   type OwnedPokemon,
 } from "../../lib/owned-pokemon";
 import { pokemonImage } from "../../lib/game-images";
-import { moveName, searchPokemon, type PokemonEntry } from "../../lib/pokemon";
+import { costumeChoices, moveName, searchPokemon, type PokemonEntry } from "../../lib/pokemon";
 import { POKEMON_TYPES } from "../../lib/pokemon-types";
 import {
   GROUP_COLORS,
@@ -515,6 +515,14 @@ async function pokemonList(ctx: Context): Promise<PokemonEntry[]> {
   }
 }
 
+/** Whether `from` and `to` are the same species, one in a costume (or two costumes): see costumeChoices. */
+async function isCostumeSwap(ctx: Context, from: string, to: string): Promise<boolean> {
+  const list = await pokemonList(ctx);
+  const species = list.find((p) => p.id === from)?.species;
+  const choices = species ? costumeChoices(list, species).map((p) => p.id) : [];
+  return choices.includes(from) && choices.includes(to);
+}
+
 async function ownedFodder(ctx: Context, id: string): Promise<TradeFodderDoc> {
   const ownerId = requireUserId(ctx);
   const entry = await TradeFodderModel.findOne({
@@ -874,15 +882,49 @@ function buildSchema() {
       imageUrl: t.string({
         nullable: true,
         description:
-          "The game icon from the owner's Cloudinary, or null if the game data has none " +
-          "(may still fail to load if that file hasn't been uploaded).",
+          "The game icon from the owner's Cloudinary, or the nearest uploaded one (its plain " +
+          "Pokémon's or first form's); null when none is uploaded.",
         resolve: (p) => (p.icon ? pokemonImage(p.icon) : null),
       }),
       shinyImageUrl: t.string({
         nullable: true,
-        description: "The shiny game icon, or null if the game data has none.",
+        description: "The shiny game icon, or null when it isn't uploaded.",
         resolve: (p) => (p.shinyIcon ? pokemonImage(p.shinyIcon) : null),
       }),
+      ...(Object.fromEntries(
+        (
+          [
+            ["megaImageUrl", "megaIcon", "Its Mega (or Primal) picture, when uploaded."],
+            ["megaShinyImageUrl", "megaShinyIcon", "Its shiny Mega picture, when uploaded."],
+            ["gigantamaxImageUrl", "gigantamaxIcon", "Its Gigantamax picture, when uploaded."],
+            [
+              "gigantamaxShinyImageUrl",
+              "gigantamaxShinyIcon",
+              "Its shiny Gigantamax picture, when uploaded.",
+            ],
+            ["femaleImageUrl", "femaleIcon", "Its female picture, when it has a different one."],
+            ["femaleShinyImageUrl", "femaleShinyIcon", "Its shiny female picture, when uploaded."],
+          ] as const
+        ).map(([field, key, description]) => [
+          field,
+          t.string({
+            nullable: true,
+            description,
+            resolve: (p) => {
+              const icon = p[key];
+              return icon ? pokemonImage(icon) : null;
+            },
+          }),
+        ]),
+      ) as Record<
+        | "megaImageUrl"
+        | "megaShinyImageUrl"
+        | "gigantamaxImageUrl"
+        | "gigantamaxShinyImageUrl"
+        | "femaleImageUrl"
+        | "femaleShinyImageUrl",
+        ReturnType<typeof t.string>
+      >),
       baseAttack: t.int({ nullable: true, resolve: (p) => p.stats?.attack ?? null }),
       baseDefense: t.int({ nullable: true, resolve: (p) => p.stats?.defense ?? null }),
       baseStamina: t.int({ nullable: true, resolve: (p) => p.stats?.stamina ?? null }),
@@ -1605,7 +1647,8 @@ function buildSchema() {
       pokemonSearch: t.field({
         type: [PokemonRef],
         description:
-          "Pokémon whose name, form or dex number matches `query`, best first. POKEMON_DATA_UNAVAILABLE when the list can't be loaded.",
+          "Pokémon whose name, form or dex number matches `query`, best first; costumes are left out " +
+          "(see pokemonCostumes). POKEMON_DATA_UNAVAILABLE when the list can't be loaded.",
         args: {
           query: t.arg.string({ required: true }),
           type: t.arg({ type: PokemonTypeEnum }),
@@ -1630,6 +1673,15 @@ function buildSchema() {
         args: { species: t.arg.string({ required: true }) },
         resolve: async (_root, { species }, ctx) =>
           (await pokemonList(ctx)).filter((p) => p.species === species.toUpperCase()),
+      }),
+      pokemonCostumes: t.field({
+        type: [PokemonRef],
+        description:
+          "The Costume box's choices for a species: its plain form first, then each costume form " +
+          "in the game data's order. Empty when the species has no costumes.",
+        args: { species: t.arg.string({ required: true }) },
+        resolve: async (_root, { species }, ctx) =>
+          costumeChoices(await pokemonList(ctx), species.toUpperCase()),
       }),
     }),
   });
@@ -2311,7 +2363,7 @@ function buildSchema() {
       updateTradeFodder: t.field({
         type: UserRef,
         description:
-          "Change an entry's tags, quantity or note (leave out what stays). Changing the tags to " +
+          "Change an entry's tags, costume, quantity or note (leave out what stays). Changing the tags to " +
           "match another entry of the same account (and page: regular or bulk) merges the two. " +
           "Returns the owner.",
         args: {
@@ -2327,7 +2379,11 @@ function buildSchema() {
           if (args.note != null) $set.note = parse(tradeNoteSchema, args.note);
           if (args.pokemon) {
             const pokemon = tradePokemon(args.pokemon);
-            if (pokemon.pokemonId !== entry.pokemon.pokemonId)
+            // A costume can be put on or changed; any other Pokémon is a new entry.
+            if (
+              pokemon.pokemonId !== entry.pokemon.pokemonId &&
+              !(await isCostumeSwap(ctx, entry.pokemon.pokemonId, pokemon.pokemonId))
+            )
               throw badInput("Add a different Pokémon as a new entry");
             $set.pokemon = pokemon;
             $set.key = fodderKey(pokemon, !!entry.bulk);
