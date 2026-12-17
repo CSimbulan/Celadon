@@ -24,6 +24,8 @@ input AccountInput {
   maxParticles: Int
   name: String
   raidPasses: Int
+  rareCandy: Int
+  rareCandyXl: Int
   referralCode: String
   remoteRaidPasses: Int
   team: Team
@@ -143,6 +145,14 @@ type GoAccount {
 
   """When raidPasses last changed, or null if it never has."""
   raidPassesUpdatedAt: String
+  rareCandy: Int!
+
+  """When rareCandy last changed, or null if it never has."""
+  rareCandyUpdatedAt: String
+  rareCandyXl: Int!
+
+  """When rareCandyXl last changed, or null if it never has."""
+  rareCandyXlUpdatedAt: String
   referralCode: String!
   remoteRaidPasses: Int!
 

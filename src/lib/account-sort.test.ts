@@ -17,14 +17,16 @@ const account = (name: string, position: string, extra: object = {}) => ({
   remoteRaidPasses: 0,
   maxParticles: 0,
   coins: 0,
+  rareCandy: 0,
+  rareCandyXl: 0,
   ...extra,
 });
 
 const accounts = [
-  account("misty", "a2", { team: "MYSTIC", level: 40, raidPasses: 3 }),
+  account("misty", "a2", { team: "MYSTIC", level: 40, raidPasses: 3, rareCandyXl: 7 }),
   account("Ash", "a0", { team: "VALOR", level: 50, raidPasses: 3 }),
-  account("Brock 10", "a1", { team: "INSTINCT", level: 12, coins: 250 }),
-  account("Brock 9", "a3", { level: 12, coins: 1200 }),
+  account("Brock 10", "a1", { team: "INSTINCT", level: 12, coins: 250, rareCandy: 40 }),
+  account("Brock 9", "a3", { level: 12, coins: 1200, rareCandy: 300, rareCandyXl: 2 }),
 ];
 const names = (list: { name: string }[]) => list.map((a) => a.name);
 
@@ -73,6 +75,18 @@ describe("sortAccounts", () => {
       "Brock 9",
       "Brock 10",
       "Ash",
+      "misty",
+    ]);
+    expect(names(sortAccounts(accounts, { key: "rareCandy", dir: "desc" }))).toEqual([
+      "Brock 9",
+      "Brock 10",
+      "Ash",
+      "misty",
+    ]);
+    expect(names(sortAccounts(accounts, { key: "rareCandyXl", dir: "asc" }))).toEqual([
+      "Ash",
+      "Brock 10",
+      "Brock 9",
       "misty",
     ]);
   });

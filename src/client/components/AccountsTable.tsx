@@ -20,6 +20,7 @@ import {
   updatedAtKey,
   type AccountPatch,
 } from "@/lib/accounts";
+import { gameImage, ITEM_ICONS } from "@/lib/game-images";
 import { TEAM_INFO, TEAMS, type Team } from "@/lib/teams";
 import { describeUpdated } from "@/lib/updated";
 import {
@@ -50,25 +51,34 @@ type Column = {
   numeric?: boolean;
   /** The heading may wrap onto two lines (the column is kept narrow). */
   wrap?: boolean;
+  /** A picture shown as the heading instead of the label (which becomes its tooltip). */
+  image?: string;
   className?: string;
 };
+
+/** Number columns sit a little closer together than the others, so the table fits 1440px. */
+const NUMBER_PADDING = "px-1.5";
+
+/** The size of a picture heading (Rare Candy), in CSS pixels. */
+const HEADING_IMAGE = 28;
 
 const COLUMNS: Column[] = [
   { key: "name", label: "Name", sortKey: "name", className: "min-w-36" },
   { key: "team", label: "Team", sortKey: "team", className: "min-w-28" },
-  { key: "level", label: "Level", sortKey: "level", numeric: true, className: "min-w-16" },
-  { key: "friendCode", label: "Friend Code", className: "min-w-42" },
-  { key: "referralCode", label: "Referral Code", className: "min-w-28" },
+  { key: "level", label: "Level", sortKey: "level", numeric: true, className: "min-w-12" },
+  { key: "friendCode", label: "Friend Code", className: "min-w-40" },
+  { key: "referralCode", label: "Referral Code", wrap: true, className: "min-w-24" },
   // The table fills the page, so columns grow on wide screens. These are their smallest sizes:
-  // the counts' headings wrap onto two lines there, so the table still fits a 1440px screen with
-  // the side nav open.
+  // the counts' headings wrap (Remote Raid Passes onto three lines) and their numbers set the
+  // width, so the table still fits a 1440px screen with the side nav open (with room to spare:
+  // CI's Linux fonts are a little wider). A bigger number widens its column.
   {
     key: "raidPasses",
     label: "Raid Passes",
     sortKey: "raidPasses",
     numeric: true,
     wrap: true,
-    className: "min-w-18",
+    className: "min-w-12",
   },
   {
     key: "remoteRaidPasses",
@@ -76,7 +86,7 @@ const COLUMNS: Column[] = [
     sortKey: "remoteRaidPasses",
     numeric: true,
     wrap: true,
-    className: "min-w-22",
+    className: "min-w-12",
   },
   {
     key: "maxParticles",
@@ -84,7 +94,7 @@ const COLUMNS: Column[] = [
     sortKey: "maxParticles",
     numeric: true,
     wrap: true,
-    className: "min-w-18",
+    className: "min-w-12",
   },
   {
     key: "coins",
@@ -92,7 +102,23 @@ const COLUMNS: Column[] = [
     sortKey: "coins",
     numeric: true,
     wrap: true,
-    className: "min-w-18",
+    className: "min-w-12",
+  },
+  {
+    key: "rareCandy",
+    label: "Rare Candy",
+    sortKey: "rareCandy",
+    numeric: true,
+    image: ITEM_ICONS.rareCandy,
+    className: "min-w-12",
+  },
+  {
+    key: "rareCandyXl",
+    label: "Rare Candy XL",
+    sortKey: "rareCandyXl",
+    numeric: true,
+    image: ITEM_ICONS.rareCandyXl,
+    className: "min-w-12",
   },
 ];
 
@@ -226,7 +252,8 @@ export function AccountsTable({
                         : undefined
                     }
                     className={
-                      `px-2 py-2 align-bottom font-semibold ${col.className ?? ""} ` +
+                      `${col.numeric ? NUMBER_PADDING : "px-2"} py-2 align-bottom font-semibold ` +
+                      `${col.className ?? ""} ` +
                       (col.wrap ? "leading-tight " : "whitespace-nowrap ") +
                       (col.numeric ? "text-right " : "") +
                       (i === 0 ? "bg-surface sticky left-0 z-[1]" : "")
@@ -235,6 +262,7 @@ export function AccountsTable({
                     {col.sortKey ? (
                       <SortButton
                         label={col.label}
+                        image={col.image}
                         active={sort.key === col.sortKey}
                         dir={sort.dir}
                         onClick={() => headerClick(col.sortKey!)}
@@ -318,11 +346,13 @@ function stripNotes(account: DashboardAccount): Omit<DashboardAccount, "notes"> 
 
 function SortButton({
   label,
+  image,
   active,
   dir,
   onClick,
 }: {
   label: string;
+  image?: string;
   active: boolean;
   dir: "asc" | "desc";
   onClick: () => void;
@@ -338,7 +368,19 @@ function SortButton({
         (active ? "text-foreground" : "")
       }
     >
-      {label}
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- Cloudinary sizes it (src/lib/game-images.ts)
+        <img
+          src={gameImage(image, { width: HEADING_IMAGE })}
+          alt={label}
+          title={label}
+          width={HEADING_IMAGE}
+          height={HEADING_IMAGE}
+          className="shrink-0 object-contain"
+        />
+      ) : (
+        label
+      )}
       {active && <Icon size={12} aria-hidden />}
     </button>
   );
@@ -376,8 +418,8 @@ function AccountRow({
     fieldError(key, raw.trim() === "" ? NaN : Number(raw.replace(/,/g, "")));
   const toNumber = (raw: string) => Number(raw.replace(/,/g, ""));
 
-  const cell = (children: ReactNode, extra = "", style?: CSSProperties) => (
-    <td className={`px-2 py-1.5 align-middle ${extra}`} style={style}>
+  const cell = (children: ReactNode, extra = "", style?: CSSProperties, padding = "px-2") => (
+    <td className={`${padding} py-1.5 align-middle ${extra}`} style={style}>
       {children}
     </td>
   );
@@ -415,6 +457,9 @@ function AccountRow({
           onSave={(v) => onSave({ level: toNumber(v) })}
           numeric
         />,
+        "",
+        undefined,
+        NUMBER_PADDING,
       )}
       {cell(
         <div className="flex items-center gap-1">
@@ -452,7 +497,7 @@ function AccountRow({
         />,
       )}
       {TRACKED_COUNTS.map((key) => (
-        <td key={key} className="px-2 py-1.5 align-middle">
+        <td key={key} className={`${NUMBER_PADDING} py-1.5 align-middle`}>
           <EditableCell
             label={`${COLUMNS.find((c) => c.key === key)!.label} for ${name}`}
             value={String(account[key])}

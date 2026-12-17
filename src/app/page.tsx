@@ -11,7 +11,7 @@ import { TeamEmblem } from "@/client/components/TeamChip";
 const FEATURES = [
   {
     title: "Accounts",
-    text: "Every account at a glance: team, level, raid passes, Max Particles, coins.",
+    text: "Every account at a glance: team, level, raid passes, Max Particles, coins, Rare Candy.",
   },
   { title: "Lucky Chart", text: "Which of your accounts are lucky friends with each other." },
   { title: "Battle Parties", text: "A party per type, so you know which account needs work." },

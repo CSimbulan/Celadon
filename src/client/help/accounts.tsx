@@ -23,8 +23,9 @@ function LimitsList() {
         <Ui>Referral Code</Ui>: letters and numbers, up to 20, saved in capitals.
       </li>
       <li>
-        <Ui>Raid Passes</Ui>, <Ui>Remote Raid Passes</Ui>, <Ui>Max Particles</Ui> and <Ui>Coins</Ui>
-        : whole numbers from 0 to 99,999. Commas are fine (“1,000”).
+        <Ui>Raid Passes</Ui>, <Ui>Remote Raid Passes</Ui>, <Ui>Max Particles</Ui>, <Ui>Coins</Ui>,{" "}
+        <Ui>Rare Candy</Ui> and <Ui>Rare Candy XL</Ui>: whole numbers from 0 to 99,999. Commas are
+        fine (“1,000”).
       </li>
     </HelpList>
   );
@@ -77,7 +78,8 @@ export const accountsHelp: HelpTopic = {
 
       <HelpSection title="Sorting">
         <p>
-          Click a column heading to sort by it, and again to flip the direction. Level and the
+          Click a column heading to sort by it, and again to flip the direction. The last two
+          headings are pictures of Rare Candy and Rare Candy XL (hover for the name). Level and the
           counts start with the biggest first; teams go Mystic, Valor, Instinct, No Team.{" "}
           <Ui>Your Order</Ui> goes back to your own order, which you set by dragging. The sort is
           remembered on this device, and other tabs can follow it with <Ui>Same as Accounts</Ui>.

@@ -40,6 +40,8 @@ const COUNT_LABELS: Record<TrackedCount, string> = {
   raidPasses: "Raid Passes",
   remoteRaidPasses: "Remote Raid Passes",
   maxParticles: "Max Particles",
+  rareCandy: "Rare Candy",
+  rareCandyXl: "Rare Candy XL",
 };
 // Coins first: the count people check most.
 const SUMMARY_COUNTS: TrackedCount[] = ["coins", ...TRACKED_COUNTS.filter((k) => k !== "coins")];
@@ -384,7 +386,7 @@ function AccountSummary({
   const counted = accounts.filter((a) => !a.bulk).length;
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {SUMMARY_COUNTS.map((key) => (
           <div key={key} className="border-border bg-surface rounded-xl border p-3">
             <dt className="text-muted text-sm">{COUNT_LABELS[key]}</dt>

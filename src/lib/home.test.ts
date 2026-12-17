@@ -77,7 +77,7 @@ describe("groupHomeNotes", () => {
 describe("account summary", () => {
   const account = (
     id: string,
-    counts: Partial<Record<"coins" | "raidPasses", number>>,
+    counts: Partial<Record<"coins" | "raidPasses" | "rareCandy", number>>,
     updated: Partial<Record<"coinsUpdatedAt" | "raidPassesUpdatedAt", string | null>> = {},
     bulk = false,
   ) => ({
@@ -87,6 +87,8 @@ describe("account summary", () => {
     raidPasses: counts.raidPasses ?? 0,
     remoteRaidPasses: 0,
     maxParticles: 0,
+    rareCandy: counts.rareCandy ?? 0,
+    rareCandyXl: 0,
     ...updated,
   });
 
@@ -94,10 +96,17 @@ describe("account summary", () => {
     expect(
       accountTotals([
         account("a", { coins: 100, raidPasses: 2 }),
-        account("b", { coins: 50 }),
-        account("c", { coins: 1000 }, {}, true),
+        account("b", { coins: 50, rareCandy: 12 }),
+        account("c", { coins: 1000, rareCandy: 99 }, {}, true),
       ]),
-    ).toEqual({ coins: 150, raidPasses: 2, remoteRaidPasses: 0, maxParticles: 0 });
+    ).toEqual({
+      coins: 150,
+      raidPasses: 2,
+      remoteRaidPasses: 0,
+      maxParticles: 0,
+      rareCandy: 12,
+      rareCandyXl: 0,
+    });
   });
 
   it("lists accounts whose counts haven't changed lately, never-updated first", () => {

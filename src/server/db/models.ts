@@ -96,6 +96,9 @@ export interface GoAccountDoc extends Timestamps {
   maxParticles: number;
   /** PokéCoins. Missing on accounts saved before coins were tracked (read as 0). */
   coins?: number;
+  /** Rare Candy and Rare Candy XL. Missing on accounts saved before they were tracked (read as 0). */
+  rareCandy?: number;
+  rareCandyXl?: number;
   /** When each count last changed (set by the server when a save changes it), or null/missing
    * if it never has. */
   raidPassesUpdatedAt?: Date | null;
@@ -105,6 +108,8 @@ export interface GoAccountDoc extends Timestamps {
   /** When any of its medal progress was last saved (even unchanged or cleared), or null/missing
    * if it never has. Each medal's own time is its MedalProgressDoc's `updatedAt`. */
   medalsUpdatedAt?: Date | null;
+  rareCandyUpdatedAt?: Date | null;
+  rareCandyXlUpdatedAt?: Date | null;
   /** Fractional-index key for the owner's order (src/lib/position.ts) on each dashboard tab,
    * so dragging on one tab doesn't reorder the others. Unset until the account is dragged on
    * that tab; GENERAL is always set and is what every other tab falls back to until then. */
@@ -402,11 +407,15 @@ const goAccountSchema = new Schema<GoAccountDoc>(
     remoteRaidPasses: { type: Number, required: true, default: 0 },
     maxParticles: { type: Number, required: true, default: 0 },
     coins: { type: Number, required: true, default: 0 },
+    rareCandy: { type: Number, required: true, default: 0 },
+    rareCandyXl: { type: Number, required: true, default: 0 },
     raidPassesUpdatedAt: { type: Date, default: null },
     remoteRaidPassesUpdatedAt: { type: Date, default: null },
     maxParticlesUpdatedAt: { type: Date, default: null },
     coinsUpdatedAt: { type: Date, default: null },
     medalsUpdatedAt: { type: Date, default: null },
+    rareCandyUpdatedAt: { type: Date, default: null },
+    rareCandyXlUpdatedAt: { type: Date, default: null },
     bulk: { type: Boolean, default: false },
     favorite: { type: Boolean, default: false },
     main: { type: Boolean, default: false },

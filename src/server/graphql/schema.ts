@@ -1277,6 +1277,8 @@ function buildSchema() {
       remoteRaidPasses: t.exposeInt("remoteRaidPasses"),
       maxParticles: t.exposeInt("maxParticles"),
       coins: t.int({ resolve: (a) => a.coins ?? 0 }),
+      rareCandy: t.int({ resolve: (a) => a.rareCandy ?? 0 }),
+      rareCandyXl: t.int({ resolve: (a) => a.rareCandyXl ?? 0 }),
       ...Object.fromEntries(
         TRACKED_COUNTS.map((key) => [
           updatedAtKey(key),
@@ -1499,6 +1501,8 @@ function buildSchema() {
       remoteRaidPasses: t.int(),
       maxParticles: t.int(),
       coins: t.int(),
+      rareCandy: t.int(),
+      rareCandyXl: t.int(),
       bulk: t.boolean(),
       favorite: t.boolean({ description: "The main account can't be unstarred." }),
     }),
