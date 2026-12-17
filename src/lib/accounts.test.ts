@@ -45,6 +45,10 @@ describe("account fields", () => {
     expect(fieldError("coins", -5)).toBe("Coins can't be negative");
     expect(fieldError("coins", 2.5)).toBe("Coins must be a whole number");
     expect(fieldError("coins", 100_000)).toMatch(/at most 99,999/);
+    expect(fieldError("rareCandy", 1_200)).toBeNull();
+    expect(fieldError("rareCandy", -1)).toBe("Rare Candy can't be negative");
+    expect(fieldError("rareCandyXl", 2.5)).toBe("Rare Candy XL must be a whole number");
+    expect(fieldError("rareCandyXl", 100_000)).toMatch(/at most 99,999/);
     expect(fieldError("referralCode", "AB-12")).toBe("A referral code is letters and numbers");
     expect(fieldError("name", " ")).toBe("Enter a name");
     expect(fieldError("name", "A".repeat(15))).toBeNull();

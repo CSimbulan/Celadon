@@ -69,6 +69,8 @@ const accountSchema = accountPatchSchema.required({ name: true }).extend({
   maxParticlesUpdatedAt: isoDate.nullable().default(null),
   coinsUpdatedAt: isoDate.nullable().default(null),
   medalsUpdatedAt: isoDate.nullable().default(null),
+  rareCandyUpdatedAt: isoDate.nullable().default(null),
+  rareCandyXlUpdatedAt: isoDate.nullable().default(null),
   notes: listOf(noteSchema, 2000, "notes"),
   battleParties: listOf(
     z.object({

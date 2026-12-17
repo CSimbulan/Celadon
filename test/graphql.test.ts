@@ -81,7 +81,7 @@ async function errorCode(userId: string | null, source: string, variableValues?:
   return result.errors[0].extensions?.code;
 }
 
-const ACCOUNT_FIELDS = `id name team level friendCode referralCode raidPasses remoteRaidPasses maxParticles coins raidPassesUpdatedAt remoteRaidPassesUpdatedAt maxParticlesUpdatedAt coinsUpdatedAt`;
+const ACCOUNT_FIELDS = `id name team level friendCode referralCode raidPasses remoteRaidPasses maxParticles coins rareCandy rareCandyXl raidPassesUpdatedAt remoteRaidPassesUpdatedAt maxParticlesUpdatedAt coinsUpdatedAt rareCandyUpdatedAt rareCandyXlUpdatedAt`;
 
 async function addAccount(userId: string, input: object) {
   const data = await run(
@@ -121,10 +121,14 @@ describe("accounts", () => {
       remoteRaidPasses: 0,
       maxParticles: 0,
       coins: 0,
+      rareCandy: 0,
+      rareCandyXl: 0,
       raidPassesUpdatedAt: null,
       remoteRaidPassesUpdatedAt: null,
       maxParticlesUpdatedAt: null,
       coinsUpdatedAt: null,
+      rareCandyUpdatedAt: null,
+      rareCandyXlUpdatedAt: null,
     });
     await addAccount(ann, { name: "Misty" });
     await addAccount(ann, { name: "Brock" });
@@ -292,6 +296,60 @@ describe("accounts", () => {
     expect(same.raidPassesUpdatedAt).toBe(created.raidPassesUpdatedAt);
     const changed = (await run(ann, update, { id, input: { coins: 1100 } })).updateAccount;
     expect(Date.parse(changed.coinsUpdatedAt)).toBeGreaterThanOrEqual(before);
+  });
+
+  it("remember when Rare Candy and Rare Candy XL last changed, each on its own", async () => {
+    const before = Date.now();
+    const created = (await addAccount(ann, { name: "Ash", rareCandy: 120 })) as Record<
+      string,
+      unknown
+    >;
+    expect(created.rareCandy).toBe(120);
+    expect(Date.parse(created.rareCandyUpdatedAt as string)).toBeGreaterThanOrEqual(before);
+    expect(created.rareCandyXlUpdatedAt).toBeNull();
+
+    const id = created.id as string;
+    const update = `mutation ($id: ID!, $input: AccountInput!) { updateAccount(id: $id, input: $input) { ${ACCOUNT_FIELDS} } }`;
+    await GoAccountModel.updateOne(
+      { _id: id },
+      { $set: { rareCandyUpdatedAt: new Date("2026-01-01T00:00:00Z") } },
+    );
+    const xl = (await run(ann, update, { id, input: { rareCandy: 120, rareCandyXl: 15 } }))
+      .updateAccount;
+    expect(xl.rareCandyXl).toBe(15);
+    expect(Date.parse(xl.rareCandyXlUpdatedAt)).toBeGreaterThanOrEqual(before);
+    // The same Rare Candy number keeps its old time.
+    expect(xl.rareCandyUpdatedAt).toBe("2026-01-01T00:00:00.000Z");
+
+    const create = `mutation ($input: AccountInput!) { createAccount(input: $input) { id } }`;
+    expect(await errorCode(ann, create, { input: { name: "Misty", rareCandy: -1 } })).toBe(
+      "BAD_USER_INPUT",
+    );
+    expect(await errorCode(ann, update, { id, input: { rareCandyXl: 100_000 } })).toBe(
+      "BAD_USER_INPUT",
+    );
+  });
+
+  it("read Rare Candy as 0 on accounts saved before it was tracked", async () => {
+    const { id } = await addAccount(ann, { name: "Old" });
+    await GoAccountModel.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(id) },
+      {
+        $unset: {
+          rareCandy: "",
+          rareCandyXl: "",
+          rareCandyUpdatedAt: "",
+          rareCandyXlUpdatedAt: "",
+        },
+      },
+    );
+    const { me } = await run(
+      ann,
+      `{ me { accounts { rareCandy rareCandyXl rareCandyUpdatedAt rareCandyXlUpdatedAt } } }`,
+    );
+    expect(me.accounts).toEqual([
+      { rareCandy: 0, rareCandyXl: 0, rareCandyUpdatedAt: null, rareCandyXlUpdatedAt: null },
+    ]);
   });
 
   it("read coins as 0 on accounts saved before coins were tracked", async () => {
@@ -2363,7 +2421,14 @@ describe("account export and import", () => {
   /** Ann: Ash (main, in Raid Team) and Brock, lucky friends, with something on every tab. */
   async function annWithEverything() {
     const owner = new mongoose.Types.ObjectId(ann);
-    const ash = await addAccount(ann, { name: "Ash", team: "MYSTIC", level: 40, raidPasses: 3 });
+    const ash = await addAccount(ann, {
+      name: "Ash",
+      team: "MYSTIC",
+      level: 40,
+      raidPasses: 3,
+      rareCandy: 250,
+      rareCandyXl: 12,
+    });
     const brock = await addAccount(ann, { name: "Brock" });
     const [ashId, brockId] = [ash.id, brock.id].map((id) => new mongoose.Types.ObjectId(id));
     const group = await AccountGroupModel.create({
@@ -2510,10 +2575,14 @@ describe("account export and import", () => {
       team: "MYSTIC",
       level: 40,
       raidPasses: 3,
+      rareCandy: 250,
+      rareCandyXl: 12,
       main: true,
       favorite: true,
     });
     expect(ash.raidPassesUpdatedAt).toBeInstanceOf(Date);
+    expect(ash.rareCandyUpdatedAt).toBeInstanceOf(Date);
+    expect(ash.rareCandyXlUpdatedAt).toBeInstanceOf(Date);
     const group = await AccountGroupModel.findOne({ ownerId: bob }).lean();
     expect(group).toMatchObject({ name: "Raid Team", tags: ["raids"], color: "PINK" });
     expect(ash.groupId?.equals(group!._id)).toBe(true);

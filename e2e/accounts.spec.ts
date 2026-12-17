@@ -124,15 +124,24 @@ test("counts show when they last changed; the table fits a 1440px screen", async
   isMobile,
 }) => {
   await signIn(page);
-  // 15 W's: the widest name allowed.
+  // 15 W's: the widest name allowed. The counts are the widest that are realistic: four digits,
+  // and five for coins (a bigger number widens its column).
   await addAccount(page, "WWWWWWWWWWWWWWW", {
     Level: "80",
     "Friend Code": "1234 5678 9012",
     "Referral Code": "ABCD1234EF",
-    "Raid Passes": "99999",
-    "Remote Raid Passes": "99999",
-    "Max Particles": "99999",
+    "Raid Passes": "9999",
+    "Remote Raid Passes": "9999",
+    "Max Particles": "9999",
+    "Rare Candy": "9999",
+    "Rare Candy XL": "9999",
   });
+
+  // Rare Candy entered when adding counts as updated then; its heading is a picture.
+  const candy = page.getByRole("button", { name: "Rare Candy for WWWWWWWWWWWWWWW: 9999. Edit" });
+  await candy.hover();
+  await expect(candy).toHaveAttribute("title", /^Updated just now \(/);
+  await expect(page.getByRole("img", { name: "Rare Candy XL", exact: true })).toBeVisible();
 
   // Coins were left at 0, so they've never been updated; a new number stamps the time.
   const coins = page.getByRole("button", { name: "Coins for WWWWWWWWWWWWWWW: 0. Edit" });
