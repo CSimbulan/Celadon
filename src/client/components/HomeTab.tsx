@@ -33,6 +33,7 @@ import { Loading } from "./Loading";
 import { NoteItem } from "./Notes";
 import { TagChip, useNoteTags, type NoteTag } from "./NoteTags";
 import { usePageScope } from "./Scope";
+import { WorkingOnSection } from "./WorkingOn";
 import { Alert, button } from "./ui";
 
 const COUNT_LABELS: Record<TrackedCount, string> = {
@@ -51,7 +52,8 @@ const number = new Intl.NumberFormat("en");
 type Account = HomeData["me"]["accounts"][number];
 
 /**
- * Home: what needs doing. Count tiles, then open notes that are overdue or due soon, High ones,
+ * Home: what needs doing. Currently Working On (pinned notes, on the owner's boards), count
+ * tiles, then open notes that are overdue or due soon, High ones,
  * each tag's notes, and a summary of the accounts. Which sections, tabs and tags show by default is
  * saved on the owner (Customize Home); the tab chips change it for this visit only. With `scopeId`
  * (/home/<id>, from the side nav) everything is for that account or group.
@@ -148,6 +150,15 @@ export function HomeTab({ scopeId }: { scopeId?: string } = {}) {
       ) : me ? (
         <>
           {pageScope.bar}
+
+          {sectionShown("WORKING_ON") && (
+            <WorkingOnSection
+              boards={me.workingOnBoards}
+              notes={notes}
+              accounts={accounts}
+              names={names}
+            />
+          )}
 
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Tabs shown">
             <span className="text-muted text-sm">Notes from</span>

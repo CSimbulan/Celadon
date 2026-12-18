@@ -1,6 +1,6 @@
 // Help for the notes dialog every page opens from an account's note button.
 
-import { EllipsisVertical } from "lucide-react";
+import { EllipsisVertical, Pin } from "lucide-react";
 import { HelpList, HelpSection, InlineIcon, Ui, type HelpTopic } from "./parts";
 
 export const notesHelp: HelpTopic = {
@@ -56,6 +56,10 @@ export const notesHelp: HelpTopic = {
             Tick <Ui>Done</Ui> when it&apos;s finished: it&apos;s crossed out and moves down.
           </li>
           <li>Click its tags to add or remove some.</li>
+          <li>
+            The <InlineIcon icon={Pin} /> button pins it to Currently Working On at the top of Home
+            (click again to unpin). Ticking it done unpins it.
+          </li>
           <li>
             Its <InlineIcon icon={EllipsisVertical} /> menu has <Ui>Edit</Ui> (the text, due date
             and where it is), <Ui>Mark High Priority</Ui> / <Ui>Mark Normal Priority</Ui>, and{" "}

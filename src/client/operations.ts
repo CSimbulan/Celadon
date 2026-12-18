@@ -93,6 +93,8 @@ export const NoteFields = graphql(`
       }
     }
     done
+    pinBoardId
+    pinPosition
     createdAt
   }
 `);
@@ -127,6 +129,17 @@ export const HomeSettingsFields = graphql(`
   }
 `);
 
+export const WorkingOnBoardFields = graphql(`
+  fragment WorkingOnBoardFields on WorkingOnBoard {
+    id
+    name
+    tagIds
+    tabs
+    accountIds
+    highOnly
+  }
+`);
+
 /** Home: what needs doing (every note, grouped) and a summary of the accounts. */
 export const HomeQuery = graphql(`
   query Home {
@@ -134,6 +147,9 @@ export const HomeQuery = graphql(`
       id
       homeSettings {
         ...HomeSettingsFields
+      }
+      workingOnBoards {
+        ...WorkingOnBoardFields
       }
       groups {
         ...GroupFields
@@ -504,6 +520,69 @@ export const DeleteNoteMutation = graphql(`
   mutation DeleteNote($id: ID!) {
     deleteNote(id: $id) {
       ...NoteChangeFields
+    }
+  }
+`);
+
+export const PinNoteMutation = graphql(`
+  mutation PinNote($id: ID!, $boardId: ID, $beforeId: ID, $afterId: ID) {
+    pinNote(id: $id, boardId: $boardId, beforeId: $beforeId, afterId: $afterId) {
+      ...NoteChangeFields
+    }
+  }
+`);
+
+export const UnpinNoteMutation = graphql(`
+  mutation UnpinNote($id: ID!) {
+    unpinNote(id: $id) {
+      ...NoteChangeFields
+    }
+  }
+`);
+
+/** What a board change returns: the boards, and where pinned notes are (a delete moves them). */
+export const WorkingOnChangeFields = graphql(`
+  fragment WorkingOnChangeFields on User {
+    id
+    workingOnBoards {
+      ...WorkingOnBoardFields
+    }
+    notes {
+      id
+      pinBoardId
+      pinPosition
+    }
+  }
+`);
+
+export const CreateWorkingOnBoardMutation = graphql(`
+  mutation CreateWorkingOnBoard($input: WorkingOnBoardInput!) {
+    createWorkingOnBoard(input: $input) {
+      ...WorkingOnChangeFields
+    }
+  }
+`);
+
+export const UpdateWorkingOnBoardMutation = graphql(`
+  mutation UpdateWorkingOnBoard($id: ID!, $input: WorkingOnBoardInput!) {
+    updateWorkingOnBoard(id: $id, input: $input) {
+      ...WorkingOnChangeFields
+    }
+  }
+`);
+
+export const SetWorkingOnBoardOrderMutation = graphql(`
+  mutation SetWorkingOnBoardOrder($ids: [ID!]!) {
+    setWorkingOnBoardOrder(ids: $ids) {
+      ...WorkingOnChangeFields
+    }
+  }
+`);
+
+export const DeleteWorkingOnBoardMutation = graphql(`
+  mutation DeleteWorkingOnBoard($id: ID!) {
+    deleteWorkingOnBoard(id: $id) {
+      ...WorkingOnChangeFields
     }
   }
 `);

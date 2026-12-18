@@ -1,6 +1,6 @@
 // Help for Home and its Customize Home dialog.
 
-import { Menu } from "lucide-react";
+import { EllipsisVertical, GripVertical, Menu, Pin } from "lucide-react";
 import { HelpList, HelpSection, InlineIcon, Ui, type HelpTopic } from "./parts";
 
 export const homeHelp: HelpTopic = {
@@ -8,10 +8,38 @@ export const homeHelp: HelpTopic = {
   body: (
     <>
       <p>
-        What needs doing across your accounts: your open notes by due date, priority and tag, a
-        short summary of each tracker tab, and your accounts&apos; totals. It&apos;s where you land
-        after signing in.
+        What needs doing across your accounts: the notes you&apos;re working on, your open notes by
+        due date, priority and tag, a short summary of each tracker tab, and your accounts&apos;
+        totals. It&apos;s where you land after signing in.
       </p>
+
+      <HelpSection title="Currently Working On">
+        <HelpList>
+          <li>
+            The <InlineIcon icon={Pin} /> button on any note pins it here, on your first board; on a
+            board it pins it to that board. Click it again to unpin. Ticking a note done unpins it.
+          </li>
+          <li>
+            Drag a note by its <InlineIcon icon={GripVertical} /> grip to reorder it or move it to
+            another board (or pick it up with Space, move it with the arrow keys, and drop it with
+            Space). Dropping a note pins it where it lands.
+          </li>
+          <li>
+            <Ui>Add Board</Ui> makes another board. A board can also have a filter (tags, tabs,
+            accounts, High only): it then shows the open notes that match, under{" "}
+            <Ui>Matching the filter</Ui>, below its pinned ones.
+          </li>
+          <li>
+            A board&apos;s <InlineIcon icon={EllipsisVertical} /> menu edits it, moves it earlier or
+            later, or deletes it (its pinned notes move to the first board left). You always keep at
+            least one board.
+          </li>
+          <li>
+            The <Ui>Notes from</Ui> chips don&apos;t change this section, and filtering Home from
+            the side nav shows only those accounts&apos; notes here too.
+          </li>
+        </HelpList>
+      </HelpSection>
 
       <HelpSection title="Tiles">
         <HelpList>
@@ -133,6 +161,29 @@ export const homeHelp: HelpTopic = {
           </li>
           <li>Every page and most dialogs have a ? like this one.</li>
         </HelpList>
+      </HelpSection>
+    </>
+  ),
+};
+
+export const workingOnBoardHelp: HelpTopic = {
+  title: "Board",
+  body: (
+    <>
+      <p>
+        A board in Home&apos;s Currently Working On. It holds the notes you pin or drag to it, in
+        your order.
+      </p>
+      <HelpSection title="Filter">
+        <p>
+          Pick tags, tabs, accounts or <Ui>High priority only</Ui> to also show the open notes that
+          match, below the pinned ones. A note must match every part you pick (any of a part&apos;s
+          choices), and notes pinned to any board aren&apos;t repeated. Pick nothing for a board of
+          pinned notes only.
+        </p>
+        <p>
+          Dragging a matching note pins it. Deleting a tag or an account takes it out of the filter.
+        </p>
       </HelpSection>
     </>
   ),

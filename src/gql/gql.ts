@@ -18,10 +18,11 @@ type Documents = {
     "\n  fragment SortFields on GoAccount {\n    name\n    team\n    level\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    rareCandy\n    rareCandyXl\n    groupId\n    bulk\n    favorite\n    main\n    generalPosition: position(tab: GENERAL)\n  }\n": typeof types.SortFieldsFragmentDoc,
     "\n  fragment GroupFields on AccountGroup {\n    id\n    name\n    tags\n    favorite\n    color\n  }\n": typeof types.GroupFieldsFragmentDoc,
     "\n  fragment NoteTagFields on NoteTag {\n    id\n    name\n    color\n    textColor\n  }\n": typeof types.NoteTagFieldsFragmentDoc,
-    "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    tags {\n      ...NoteTagFields\n    }\n    dueAt\n    ownedPokemonId\n    subTab\n    ownedPokemon {\n      id\n      pokemonId\n      pokemon {\n        id\n        name\n        form\n      }\n    }\n    done\n    createdAt\n  }\n": typeof types.NoteFieldsFragmentDoc,
+    "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    tags {\n      ...NoteTagFields\n    }\n    dueAt\n    ownedPokemonId\n    subTab\n    ownedPokemon {\n      id\n      pokemonId\n      pokemon {\n        id\n        name\n        form\n      }\n    }\n    done\n    pinBoardId\n    pinPosition\n    createdAt\n  }\n": typeof types.NoteFieldsFragmentDoc,
     "\n  query Dashboard {\n    me {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n        position(tab: GENERAL)\n        notes {\n          ...NoteFields\n        }\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": typeof types.DashboardDocument,
     "\n  fragment HomeSettingsFields on HomeSettings {\n    hiddenSections\n    hiddenTabs\n    hiddenTagIds\n  }\n": typeof types.HomeSettingsFieldsFragmentDoc,
-    "\n  query Home {\n    me {\n      id\n      homeSettings {\n        ...HomeSettingsFields\n      }\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": typeof types.HomeDocument,
+    "\n  fragment WorkingOnBoardFields on WorkingOnBoard {\n    id\n    name\n    tagIds\n    tabs\n    accountIds\n    highOnly\n  }\n": typeof types.WorkingOnBoardFieldsFragmentDoc,
+    "\n  query Home {\n    me {\n      id\n      homeSettings {\n        ...HomeSettingsFields\n      }\n      workingOnBoards {\n        ...WorkingOnBoardFields\n      }\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": typeof types.HomeDocument,
     "\n  mutation UpdateHomeSettings(\n    $hiddenSections: [HomeSection!]!\n    $hiddenTabs: [NoteTab!]!\n    $hiddenTagIds: [ID!]!\n  ) {\n    updateHomeSettings(\n      hiddenSections: $hiddenSections\n      hiddenTabs: $hiddenTabs\n      hiddenTagIds: $hiddenTagIds\n    ) {\n      id\n      homeSettings {\n        ...HomeSettingsFields\n      }\n    }\n  }\n": typeof types.UpdateHomeSettingsDocument,
     "\n  query SideNav {\n    me {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        id\n        name\n        team\n        groupId\n        bulk\n        favorite\n        main\n      }\n    }\n  }\n": typeof types.SideNavDocument,
     "\n  mutation CreateAccount(\n    $input: AccountInput!\n    $groupId: ID\n    $newGroupName: String\n    $notes: [NewAccountNoteInput!]\n  ) {\n    createAccount(input: $input, groupId: $groupId, newGroupName: $newGroupName, notes: $notes) {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n        position(tab: GENERAL)\n        notes {\n          ...NoteFields\n        }\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": typeof types.CreateAccountDocument,
@@ -43,6 +44,13 @@ type Documents = {
     "\n  mutation UpdateNoteTag($id: ID!, $name: String, $color: String) {\n    updateNoteTag(id: $id, name: $name, color: $color) {\n      ...NoteTagFields\n    }\n  }\n": typeof types.UpdateNoteTagDocument,
     "\n  mutation DeleteNoteTag($id: ID!) {\n    deleteNoteTag(id: $id) {\n      id\n      noteTags {\n        ...NoteTagFields\n      }\n      homeSettings {\n        ...HomeSettingsFields\n      }\n      notes {\n        id\n        tags {\n          ...NoteTagFields\n        }\n      }\n    }\n  }\n": typeof types.DeleteNoteTagDocument,
     "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.DeleteNoteDocument,
+    "\n  mutation PinNote($id: ID!, $boardId: ID, $beforeId: ID, $afterId: ID) {\n    pinNote(id: $id, boardId: $boardId, beforeId: $beforeId, afterId: $afterId) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.PinNoteDocument,
+    "\n  mutation UnpinNote($id: ID!) {\n    unpinNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n": typeof types.UnpinNoteDocument,
+    "\n  fragment WorkingOnChangeFields on User {\n    id\n    workingOnBoards {\n      ...WorkingOnBoardFields\n    }\n    notes {\n      id\n      pinBoardId\n      pinPosition\n    }\n  }\n": typeof types.WorkingOnChangeFieldsFragmentDoc,
+    "\n  mutation CreateWorkingOnBoard($input: WorkingOnBoardInput!) {\n    createWorkingOnBoard(input: $input) {\n      ...WorkingOnChangeFields\n    }\n  }\n": typeof types.CreateWorkingOnBoardDocument,
+    "\n  mutation UpdateWorkingOnBoard($id: ID!, $input: WorkingOnBoardInput!) {\n    updateWorkingOnBoard(id: $id, input: $input) {\n      ...WorkingOnChangeFields\n    }\n  }\n": typeof types.UpdateWorkingOnBoardDocument,
+    "\n  mutation SetWorkingOnBoardOrder($ids: [ID!]!) {\n    setWorkingOnBoardOrder(ids: $ids) {\n      ...WorkingOnChangeFields\n    }\n  }\n": typeof types.SetWorkingOnBoardOrderDocument,
+    "\n  mutation DeleteWorkingOnBoard($id: ID!) {\n    deleteWorkingOnBoard(id: $id) {\n      ...WorkingOnChangeFields\n    }\n  }\n": typeof types.DeleteWorkingOnBoardDocument,
     "\n  fragment PokemonFields on Pokemon {\n    id\n    dex\n    species\n    name\n    form\n    types\n    legendary\n    mythical\n    ultraBeast\n    costume\n    imageUrl\n    shinyImageUrl\n    megaImageUrl\n    megaShinyImageUrl\n    gigantamaxImageUrl\n    gigantamaxShinyImageUrl\n    femaleImageUrl\n    femaleShinyImageUrl\n    baseAttack\n    baseDefense\n    baseStamina\n    fastMoves {\n      moveId\n      name\n      elite\n    }\n    chargedMoves {\n      moveId\n      name\n      elite\n    }\n  }\n": typeof types.PokemonFieldsFragmentDoc,
     "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n": typeof types.PokemonSearchDocument,
     "\n  query PokemonCostumes($species: String!) {\n    pokemonCostumes(species: $species) {\n      ...PokemonFields\n    }\n  }\n": typeof types.PokemonCostumesDocument,
@@ -102,10 +110,11 @@ const documents: Documents = {
     "\n  fragment SortFields on GoAccount {\n    name\n    team\n    level\n    raidPasses\n    remoteRaidPasses\n    maxParticles\n    coins\n    rareCandy\n    rareCandyXl\n    groupId\n    bulk\n    favorite\n    main\n    generalPosition: position(tab: GENERAL)\n  }\n": types.SortFieldsFragmentDoc,
     "\n  fragment GroupFields on AccountGroup {\n    id\n    name\n    tags\n    favorite\n    color\n  }\n": types.GroupFieldsFragmentDoc,
     "\n  fragment NoteTagFields on NoteTag {\n    id\n    name\n    color\n    textColor\n  }\n": types.NoteTagFieldsFragmentDoc,
-    "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    tags {\n      ...NoteTagFields\n    }\n    dueAt\n    ownedPokemonId\n    subTab\n    ownedPokemon {\n      id\n      pokemonId\n      pokemon {\n        id\n        name\n        form\n      }\n    }\n    done\n    createdAt\n  }\n": types.NoteFieldsFragmentDoc,
+    "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    tags {\n      ...NoteTagFields\n    }\n    dueAt\n    ownedPokemonId\n    subTab\n    ownedPokemon {\n      id\n      pokemonId\n      pokemon {\n        id\n        name\n        form\n      }\n    }\n    done\n    pinBoardId\n    pinPosition\n    createdAt\n  }\n": types.NoteFieldsFragmentDoc,
     "\n  query Dashboard {\n    me {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n        position(tab: GENERAL)\n        notes {\n          ...NoteFields\n        }\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": types.DashboardDocument,
     "\n  fragment HomeSettingsFields on HomeSettings {\n    hiddenSections\n    hiddenTabs\n    hiddenTagIds\n  }\n": types.HomeSettingsFieldsFragmentDoc,
-    "\n  query Home {\n    me {\n      id\n      homeSettings {\n        ...HomeSettingsFields\n      }\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": types.HomeDocument,
+    "\n  fragment WorkingOnBoardFields on WorkingOnBoard {\n    id\n    name\n    tagIds\n    tabs\n    accountIds\n    highOnly\n  }\n": types.WorkingOnBoardFieldsFragmentDoc,
+    "\n  query Home {\n    me {\n      id\n      homeSettings {\n        ...HomeSettingsFields\n      }\n      workingOnBoards {\n        ...WorkingOnBoardFields\n      }\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": types.HomeDocument,
     "\n  mutation UpdateHomeSettings(\n    $hiddenSections: [HomeSection!]!\n    $hiddenTabs: [NoteTab!]!\n    $hiddenTagIds: [ID!]!\n  ) {\n    updateHomeSettings(\n      hiddenSections: $hiddenSections\n      hiddenTabs: $hiddenTabs\n      hiddenTagIds: $hiddenTagIds\n    ) {\n      id\n      homeSettings {\n        ...HomeSettingsFields\n      }\n    }\n  }\n": types.UpdateHomeSettingsDocument,
     "\n  query SideNav {\n    me {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        id\n        name\n        team\n        groupId\n        bulk\n        favorite\n        main\n      }\n    }\n  }\n": types.SideNavDocument,
     "\n  mutation CreateAccount(\n    $input: AccountInput!\n    $groupId: ID\n    $newGroupName: String\n    $notes: [NewAccountNoteInput!]\n  ) {\n    createAccount(input: $input, groupId: $groupId, newGroupName: $newGroupName, notes: $notes) {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n        position(tab: GENERAL)\n        notes {\n          ...NoteFields\n        }\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n": types.CreateAccountDocument,
@@ -127,6 +136,13 @@ const documents: Documents = {
     "\n  mutation UpdateNoteTag($id: ID!, $name: String, $color: String) {\n    updateNoteTag(id: $id, name: $name, color: $color) {\n      ...NoteTagFields\n    }\n  }\n": types.UpdateNoteTagDocument,
     "\n  mutation DeleteNoteTag($id: ID!) {\n    deleteNoteTag(id: $id) {\n      id\n      noteTags {\n        ...NoteTagFields\n      }\n      homeSettings {\n        ...HomeSettingsFields\n      }\n      notes {\n        id\n        tags {\n          ...NoteTagFields\n        }\n      }\n    }\n  }\n": types.DeleteNoteTagDocument,
     "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n": types.DeleteNoteDocument,
+    "\n  mutation PinNote($id: ID!, $boardId: ID, $beforeId: ID, $afterId: ID) {\n    pinNote(id: $id, boardId: $boardId, beforeId: $beforeId, afterId: $afterId) {\n      ...NoteChangeFields\n    }\n  }\n": types.PinNoteDocument,
+    "\n  mutation UnpinNote($id: ID!) {\n    unpinNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n": types.UnpinNoteDocument,
+    "\n  fragment WorkingOnChangeFields on User {\n    id\n    workingOnBoards {\n      ...WorkingOnBoardFields\n    }\n    notes {\n      id\n      pinBoardId\n      pinPosition\n    }\n  }\n": types.WorkingOnChangeFieldsFragmentDoc,
+    "\n  mutation CreateWorkingOnBoard($input: WorkingOnBoardInput!) {\n    createWorkingOnBoard(input: $input) {\n      ...WorkingOnChangeFields\n    }\n  }\n": types.CreateWorkingOnBoardDocument,
+    "\n  mutation UpdateWorkingOnBoard($id: ID!, $input: WorkingOnBoardInput!) {\n    updateWorkingOnBoard(id: $id, input: $input) {\n      ...WorkingOnChangeFields\n    }\n  }\n": types.UpdateWorkingOnBoardDocument,
+    "\n  mutation SetWorkingOnBoardOrder($ids: [ID!]!) {\n    setWorkingOnBoardOrder(ids: $ids) {\n      ...WorkingOnChangeFields\n    }\n  }\n": types.SetWorkingOnBoardOrderDocument,
+    "\n  mutation DeleteWorkingOnBoard($id: ID!) {\n    deleteWorkingOnBoard(id: $id) {\n      ...WorkingOnChangeFields\n    }\n  }\n": types.DeleteWorkingOnBoardDocument,
     "\n  fragment PokemonFields on Pokemon {\n    id\n    dex\n    species\n    name\n    form\n    types\n    legendary\n    mythical\n    ultraBeast\n    costume\n    imageUrl\n    shinyImageUrl\n    megaImageUrl\n    megaShinyImageUrl\n    gigantamaxImageUrl\n    gigantamaxShinyImageUrl\n    femaleImageUrl\n    femaleShinyImageUrl\n    baseAttack\n    baseDefense\n    baseStamina\n    fastMoves {\n      moveId\n      name\n      elite\n    }\n    chargedMoves {\n      moveId\n      name\n      elite\n    }\n  }\n": types.PokemonFieldsFragmentDoc,
     "\n  query PokemonSearch($query: String!, $type: PokemonType, $limit: Int) {\n    pokemonSearch(query: $query, type: $type, limit: $limit) {\n      ...PokemonFields\n    }\n  }\n": types.PokemonSearchDocument,
     "\n  query PokemonCostumes($species: String!) {\n    pokemonCostumes(species: $species) {\n      ...PokemonFields\n    }\n  }\n": types.PokemonCostumesDocument,
@@ -215,7 +231,7 @@ export function graphql(source: "\n  fragment NoteTagFields on NoteTag {\n    id
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    tags {\n      ...NoteTagFields\n    }\n    dueAt\n    ownedPokemonId\n    subTab\n    ownedPokemon {\n      id\n      pokemonId\n      pokemon {\n        id\n        name\n        form\n      }\n    }\n    done\n    createdAt\n  }\n"): (typeof documents)["\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    tags {\n      ...NoteTagFields\n    }\n    dueAt\n    ownedPokemonId\n    subTab\n    ownedPokemon {\n      id\n      pokemonId\n      pokemon {\n        id\n        name\n        form\n      }\n    }\n    done\n    createdAt\n  }\n"];
+export function graphql(source: "\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    tags {\n      ...NoteTagFields\n    }\n    dueAt\n    ownedPokemonId\n    subTab\n    ownedPokemon {\n      id\n      pokemonId\n      pokemon {\n        id\n        name\n        form\n      }\n    }\n    done\n    pinBoardId\n    pinPosition\n    createdAt\n  }\n"): (typeof documents)["\n  fragment NoteFields on Note {\n    id\n    accountId\n    tab\n    text\n    priority\n    tags {\n      ...NoteTagFields\n    }\n    dueAt\n    ownedPokemonId\n    subTab\n    ownedPokemon {\n      id\n      pokemonId\n      pokemon {\n        id\n        name\n        form\n      }\n    }\n    done\n    pinBoardId\n    pinPosition\n    createdAt\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -227,7 +243,11 @@ export function graphql(source: "\n  fragment HomeSettingsFields on HomeSettings
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  query Home {\n    me {\n      id\n      homeSettings {\n        ...HomeSettingsFields\n      }\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"): (typeof documents)["\n  query Home {\n    me {\n      id\n      homeSettings {\n        ...HomeSettingsFields\n      }\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"];
+export function graphql(source: "\n  fragment WorkingOnBoardFields on WorkingOnBoard {\n    id\n    name\n    tagIds\n    tabs\n    accountIds\n    highOnly\n  }\n"): (typeof documents)["\n  fragment WorkingOnBoardFields on WorkingOnBoard {\n    id\n    name\n    tagIds\n    tabs\n    accountIds\n    highOnly\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Home {\n    me {\n      id\n      homeSettings {\n        ...HomeSettingsFields\n      }\n      workingOnBoards {\n        ...WorkingOnBoardFields\n      }\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"): (typeof documents)["\n  query Home {\n    me {\n      id\n      homeSettings {\n        ...HomeSettingsFields\n      }\n      workingOnBoards {\n        ...WorkingOnBoardFields\n      }\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...AccountFields\n      }\n      notes {\n        ...NoteFields\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -312,6 +332,34 @@ export function graphql(source: "\n  mutation DeleteNoteTag($id: ID!) {\n    del
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteNote($id: ID!) {\n    deleteNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation PinNote($id: ID!, $boardId: ID, $beforeId: ID, $afterId: ID) {\n    pinNote(id: $id, boardId: $boardId, beforeId: $beforeId, afterId: $afterId) {\n      ...NoteChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation PinNote($id: ID!, $boardId: ID, $beforeId: ID, $afterId: ID) {\n    pinNote(id: $id, boardId: $boardId, beforeId: $beforeId, afterId: $afterId) {\n      ...NoteChangeFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UnpinNote($id: ID!) {\n    unpinNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation UnpinNote($id: ID!) {\n    unpinNote(id: $id) {\n      ...NoteChangeFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment WorkingOnChangeFields on User {\n    id\n    workingOnBoards {\n      ...WorkingOnBoardFields\n    }\n    notes {\n      id\n      pinBoardId\n      pinPosition\n    }\n  }\n"): (typeof documents)["\n  fragment WorkingOnChangeFields on User {\n    id\n    workingOnBoards {\n      ...WorkingOnBoardFields\n    }\n    notes {\n      id\n      pinBoardId\n      pinPosition\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateWorkingOnBoard($input: WorkingOnBoardInput!) {\n    createWorkingOnBoard(input: $input) {\n      ...WorkingOnChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation CreateWorkingOnBoard($input: WorkingOnBoardInput!) {\n    createWorkingOnBoard(input: $input) {\n      ...WorkingOnChangeFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateWorkingOnBoard($id: ID!, $input: WorkingOnBoardInput!) {\n    updateWorkingOnBoard(id: $id, input: $input) {\n      ...WorkingOnChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateWorkingOnBoard($id: ID!, $input: WorkingOnBoardInput!) {\n    updateWorkingOnBoard(id: $id, input: $input) {\n      ...WorkingOnChangeFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SetWorkingOnBoardOrder($ids: [ID!]!) {\n    setWorkingOnBoardOrder(ids: $ids) {\n      ...WorkingOnChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation SetWorkingOnBoardOrder($ids: [ID!]!) {\n    setWorkingOnBoardOrder(ids: $ids) {\n      ...WorkingOnChangeFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteWorkingOnBoard($id: ID!) {\n    deleteWorkingOnBoard(id: $id) {\n      ...WorkingOnChangeFields\n    }\n  }\n"): (typeof documents)["\n  mutation DeleteWorkingOnBoard($id: ID!) {\n    deleteWorkingOnBoard(id: $id) {\n      ...WorkingOnChangeFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

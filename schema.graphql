@@ -212,7 +212,7 @@ input GymInput {
 }
 
 """
-A section of Home: DUE (overdue and due soon), HIGH, TAGS, a tracker tab's summary (LUCKY, BATTLE, WISHLIST, UNOWN, MEDALS, GYMS) or ACCOUNTS (summary).
+A section of Home: WORKING_ON (Currently Working On), DUE (overdue and due soon), HIGH, TAGS, a tracker tab's summary (LUCKY, BATTLE, WISHLIST, UNOWN, MEDALS, GYMS) or ACCOUNTS (summary).
 """
 enum HomeSection {
   ACCOUNTS
@@ -225,6 +225,7 @@ enum HomeSection {
   TAGS
   UNOWN
   WISHLIST
+  WORKING_ON
 }
 
 """What Home leaves out by default (everything else shows)."""
@@ -426,6 +427,9 @@ type Mutation {
     name: String!
   ): User!
 
+  """Add a Currently Working On board at the end. Returns the owner."""
+  createWorkingOnBoard(input: WorkingOnBoardInput!): User!
+
   """Delete an account and everything tracked for it. Returns the owner."""
   deleteAccount(id: ID!): User!
 
@@ -464,6 +468,11 @@ type Mutation {
   deleteWishlistTag(id: ID!): User!
 
   """
+  Delete a board; its pinned notes move to the end of the first board left. The last board can't be deleted. Returns the owner.
+  """
+  deleteWorkingOnBoard(id: ID!): User!
+
+  """
   Add the accounts in an export file's text whose names the owner doesn't have yet, with everything tracked for them and the groups, tags, Wishlist columns and medals they use. All or nothing. Returns the owner and what was added.
   """
   importAccounts(data: String!): ImportAccountsPayload!
@@ -477,6 +486,11 @@ type Mutation {
   Move several accounts (a group's run) together, side by side in the given order, between two others in one tab's order: `beforeId` directly above the block, `afterId` directly below (neither: the end). Returns the owner.
   """
   moveAccounts(afterId: ID, beforeId: ID, ids: [ID!]!, tab: NoteTab = GENERAL): User!
+
+  """
+  Pin an open note to a Currently Working On board (default: the first), or move it there: `beforeId` is the pinned note directly above it, `afterId` the one directly below; neither puts it at the top.
+  """
+  pinNote(afterId: ID, beforeId: ID, boardId: ID, id: ID!): NoteChangePayload!
 
   """
   Put Outbox Pokémon (or, with `bulk`, the Bulk page's) in the order of `ids`: each account's own order follows the order its entries are listed in (they can be from several accounts). Entries of those accounts left out keep their order after the listed ones. Returns the owner.
@@ -535,6 +549,14 @@ type Mutation {
   """
   setWishlistSlot(accountId: ID!, columnId: ID!, index: Int!, state: WishState!): GoAccount!
 
+  """
+  Put the boards in this order (every board's id, once). Returns the owner.
+  """
+  setWorkingOnBoardOrder(ids: [ID!]!): User!
+
+  """Take a note off Currently Working On."""
+  unpinNote(id: ID!): NoteChangePayload!
+
   """Change some of an account's fields (one cell at a time, or several)."""
   updateAccount(id: ID!, input: AccountInput!): GoAccount!
 
@@ -582,6 +604,9 @@ type Mutation {
     id: ID!
     name: String
   ): WishlistTag!
+
+  """Change a board's name and filter (both replaced). Returns the owner."""
+  updateWorkingOnBoard(id: ID!, input: WorkingOnBoardInput!): User!
 }
 
 """A General note written while adding an account."""
@@ -610,6 +635,12 @@ type Note {
   The one Pokémon this note is about, or null for a note on the whole tab.
   """
   ownedPokemonId: String
+
+  """The Currently Working On board it's pinned to, or null."""
+  pinBoardId: ID
+
+  """Its place on that board (sorts as plain text), or null."""
+  pinPosition: String
   priority: NotePriority!
 
   """
@@ -943,6 +974,11 @@ type User {
 
   """Their Wishlist column tags, oldest first."""
   wishlistTags: [WishlistTag!]!
+
+  """
+  Home's Currently Working On boards, in order (the first time: one, "Pinned"). The pin button puts notes on the first.
+  """
+  workingOnBoards: [WorkingOnBoard!]!
 }
 
 """
@@ -1035,4 +1071,34 @@ type WishlistTag {
 
   """White or black, whichever reads better on `color`."""
   textColor: String!
+}
+
+"""
+A board of Home's Currently Working On: the notes pinned to it and, when any filter is set, the open notes pinned nowhere that match every part set (any of a part's values).
+"""
+type WorkingOnBoard {
+  accountIds: [ID!]!
+  highOnly: Boolean!
+  id: ID!
+  name: String!
+  tabs: [NoteTab!]!
+  tagIds: [ID!]!
+}
+
+"""
+A Currently Working On board: its name and filter (empty lists: no filter).
+"""
+input WorkingOnBoardInput {
+  """On any of these accounts."""
+  accountIds: [ID!]!
+
+  """Only High priority notes."""
+  highOnly: Boolean!
+  name: String!
+
+  """On any of these tabs."""
+  tabs: [NoteTab!]!
+
+  """Notes with any of these tags."""
+  tagIds: [ID!]!
 }

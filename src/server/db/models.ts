@@ -43,6 +43,18 @@ export interface UserDoc extends Timestamps {
     hiddenTabs: NoteTab[];
     hiddenTagIds: Types.ObjectId[];
   } | null;
+  /** Home's Currently Working On boards, in order (missing: not seeded yet, see boardsOf). */
+  workingOnBoards?: WorkingOnBoardDoc[];
+}
+
+/** One board of Currently Working On: a name and an optional filter (see src/lib/working-on.ts). */
+export interface WorkingOnBoardDoc {
+  _id: Types.ObjectId;
+  name: string;
+  tagIds: Types.ObjectId[];
+  tabs: NoteTab[];
+  accountIds: Types.ObjectId[];
+  highOnly: boolean;
 }
 
 /** Whether a user's email is confirmed: only an explicit null means it isn't. */
@@ -160,6 +172,9 @@ export interface NoteDoc extends Timestamps {
    * tab itself. Battle notes on one Pokémon saved before this have none: their party's type is
    * worked out when read (Note.subTab). */
   subTab?: string | null;
+  /** The Currently Working On board it's pinned to and its place there; null/missing: not
+   * pinned. Marking it done unpins it. */
+  pin?: { boardId: Types.ObjectId; position: string } | null;
 }
 
 /** One of the owner's note tags: a name and a chip color. Private to its owner. */
@@ -366,6 +381,18 @@ const userSchema = new Schema<UserDoc>(
       ),
       default: undefined,
     },
+    workingOnBoards: {
+      type: [
+        new Schema<WorkingOnBoardDoc>({
+          name: { type: String, required: true },
+          tagIds: { type: [ObjectId], default: [] },
+          tabs: { type: [String], enum: NOTE_TABS, default: [] },
+          accountIds: { type: [ObjectId], default: [] },
+          highOnly: { type: Boolean, default: false },
+        }),
+      ],
+      default: undefined,
+    },
   },
   { timestamps: true },
 );
@@ -452,6 +479,13 @@ const noteSchema = new Schema<NoteDoc>(
     done: { type: Boolean, required: true, default: false },
     ownedPokemonId: { type: String, default: null, index: true },
     subTab: { type: String, default: null },
+    pin: {
+      type: new Schema(
+        { boardId: { type: ObjectId, required: true }, position: { type: String, required: true } },
+        { _id: false },
+      ),
+      default: null,
+    },
   },
   { timestamps: true },
 );

@@ -2816,3 +2816,176 @@ describe("deleteUser", () => {
     expect(await deleteUser("not an id")).toBe(false);
   });
 });
+
+describe("Currently Working On", () => {
+  const BOARDS = `{ me { workingOnBoards { id name tagIds tabs accountIds highOnly } } }`;
+  const NOTE = `mutation ($id: ID!, $text: String!, $tab: NoteTab!) {
+    createNote(accountId: $id, tab: $tab, text: $text) { account { notes { id text } } }
+  }`;
+  const PIN = `mutation ($id: ID!, $boardId: ID, $beforeId: ID, $afterId: ID) {
+    pinNote(id: $id, boardId: $boardId, beforeId: $beforeId, afterId: $afterId) {
+      me { notes { id pinBoardId pinPosition } }
+    }
+  }`;
+  const ADD = `mutation ($input: WorkingOnBoardInput!) {
+    createWorkingOnBoard(input: $input) { workingOnBoards { id name tagIds tabs accountIds highOnly } }
+  }`;
+  const input = (name: string, filter: object = {}) => ({
+    name,
+    tagIds: [],
+    tabs: [],
+    accountIds: [],
+    highOnly: false,
+    ...filter,
+  });
+
+  async function addNote(userId: string, accountId: string, text: string, tab = "GENERAL") {
+    const data = await run(userId, NOTE, { id: accountId, text, tab });
+    return data.createNote.account.notes.find((n: { text: string }) => n.text === text).id;
+  }
+
+  /** The note ids pinned to `boardId`, in order. */
+  async function pinned(userId: string, boardId: string): Promise<string[]> {
+    const { me } = await run(userId, `{ me { notes { id pinBoardId pinPosition } } }`);
+    return me.notes
+      .filter((n: { pinBoardId: string | null }) => n.pinBoardId === boardId)
+      .sort((a: { pinPosition: string }, b: { pinPosition: string }) =>
+        a.pinPosition < b.pinPosition ? -1 : 1,
+      )
+      .map((n: { id: string }) => n.id);
+  }
+
+  it("start with one Pinned board, made once", async () => {
+    const first = (await run(ann, BOARDS)).me.workingOnBoards;
+    expect(first).toEqual([
+      {
+        id: expect.any(String),
+        name: "Pinned",
+        tagIds: [],
+        tabs: [],
+        accountIds: [],
+        highOnly: false,
+      },
+    ]);
+    expect((await run(ann, BOARDS)).me.workingOnBoards[0].id).toBe(first[0].id);
+  });
+
+  it("pin to the top of the first board, move between neighbours, and unpin", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const [a, b, c] = [
+      await addNote(ann, ash.id, "A"),
+      await addNote(ann, ash.id, "B"),
+      await addNote(ann, ash.id, "C"),
+    ];
+    const boardId = (await run(ann, BOARDS)).me.workingOnBoards[0].id;
+    for (const id of [a, b, c]) await run(ann, PIN, { id });
+    expect(await pinned(ann, boardId)).toEqual([c, b, a]);
+    await run(ann, PIN, { id: c, boardId, beforeId: a });
+    expect(await pinned(ann, boardId)).toEqual([b, a, c]);
+    await run(ann, PIN, { id: a, afterId: b });
+    expect(await pinned(ann, boardId)).toEqual([a, b, c]);
+    await run(ann, `mutation ($id: ID!) { unpinNote(id: $id) { me { id } } }`, { id: b });
+    expect(await pinned(ann, boardId)).toEqual([a, c]);
+  });
+
+  it("unpin a note marked done, and refuse pinning a done one", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const id = await addNote(ann, ash.id, "Raid");
+    const boardId = (await run(ann, BOARDS)).me.workingOnBoards[0].id;
+    await run(ann, PIN, { id });
+    const done = `mutation ($id: ID!) { updateNote(id: $id, done: true) { me { id } } }`;
+    await run(ann, done, { id });
+    expect(await pinned(ann, boardId)).toEqual([]);
+    expect(await errorCode(ann, PIN, { id })).toBe("BAD_USER_INPUT");
+  });
+
+  it("add, edit, reorder and delete boards; a deleted board's notes move to the first left", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const tag = await tagId(ann, "Trade");
+    const pinnedBoard = (await run(ann, BOARDS)).me.workingOnBoards[0].id;
+    const added = await run(ann, ADD, {
+      input: input("  Raid   Day ", { tagIds: [tag], tabs: ["BATTLE"], accountIds: [ash.id] }),
+    });
+    const raid = added.createWorkingOnBoard.workingOnBoards[1];
+    expect(raid).toMatchObject({
+      name: "Raid Day",
+      tagIds: [tag],
+      tabs: ["BATTLE"],
+      accountIds: [ash.id],
+      highOnly: false,
+    });
+
+    const edited = await run(
+      ann,
+      `mutation ($id: ID!, $input: WorkingOnBoardInput!) {
+        updateWorkingOnBoard(id: $id, input: $input) { workingOnBoards { name highOnly tabs } }
+      }`,
+      { id: raid.id, input: input("Raids", { highOnly: true }) },
+    );
+    expect(edited.updateWorkingOnBoard.workingOnBoards[1]).toEqual({
+      name: "Raids",
+      highOnly: true,
+      tabs: [],
+    });
+
+    const order = `mutation ($ids: [ID!]!) { setWorkingOnBoardOrder(ids: $ids) { workingOnBoards { name } } }`;
+    const moved = await run(ann, order, { ids: [raid.id, pinnedBoard] });
+    expect(moved.setWorkingOnBoardOrder.workingOnBoards).toEqual([
+      { name: "Raids" },
+      { name: "Pinned" },
+    ]);
+    expect(await errorCode(ann, order, { ids: [raid.id] })).toBe("BAD_USER_INPUT");
+
+    // The pin button now puts notes on Raids, the first board.
+    const [a, b, c] = [
+      await addNote(ann, ash.id, "A"),
+      await addNote(ann, ash.id, "B"),
+      await addNote(ann, ash.id, "C"),
+    ];
+    await run(ann, PIN, { id: a });
+    expect(await pinned(ann, raid.id)).toEqual([a]);
+    await run(ann, PIN, { id: b, boardId: pinnedBoard });
+    await run(ann, PIN, { id: c, boardId: pinnedBoard, beforeId: b });
+
+    const remove = `mutation ($id: ID!) { deleteWorkingOnBoard(id: $id) { workingOnBoards { id } notes { id pinBoardId } } }`;
+    const deleted = await run(ann, remove, { id: pinnedBoard });
+    expect(deleted.deleteWorkingOnBoard.workingOnBoards).toEqual([{ id: raid.id }]);
+    expect(await pinned(ann, raid.id)).toEqual([a, b, c]);
+    expect(await errorCode(ann, remove, { id: raid.id })).toBe("BAD_USER_INPUT");
+  });
+
+  it("drop deleted tags and accounts from board filters", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const misty = await addAccount(ann, { name: "Misty" });
+    const tag = await tagId(ann, "Trade");
+    await run(ann, ADD, {
+      input: input("Mixed", { tagIds: [tag], accountIds: [ash.id, misty.id] }),
+    });
+    await run(ann, `mutation ($id: ID!) { deleteNoteTag(id: $id) { id } }`, { id: tag });
+    await run(ann, `mutation ($id: ID!) { deleteAccount(id: $id) { id } }`, { id: misty.id });
+    const board = (await run(ann, BOARDS)).me.workingOnBoards[1];
+    expect(board).toMatchObject({ tagIds: [], accountIds: [ash.id] });
+  });
+
+  it("refuse bad boards, too many, and anything of someone else's", async () => {
+    expect(await errorCode(ann, ADD, { input: input("  ") })).toBe("BAD_USER_INPUT");
+    for (let i = 1; i < 12; i++) await run(ann, ADD, { input: input(`Board ${i}`) });
+    expect(await errorCode(ann, ADD, { input: input("One more") })).toBe("BAD_USER_INPUT");
+
+    const bobs = await addAccount(bob, { name: "Brock" });
+    const bobNote = await addNote(bob, bobs.id, "Mine");
+    const bobBoard = (await run(bob, BOARDS)).me.workingOnBoards[0].id;
+    expect(await errorCode(ann, PIN, { id: bobNote })).toBe("NOT_FOUND");
+    const ash = await addAccount(ann, { name: "Ash" });
+    const note = await addNote(ann, ash.id, "Ours");
+    expect(await errorCode(ann, PIN, { id: note, boardId: bobBoard })).toBe("NOT_FOUND");
+    const annBoard = (await run(ann, BOARDS)).me.workingOnBoards[0].id;
+    expect(
+      await errorCode(
+        ann,
+        `mutation ($id: ID!, $input: WorkingOnBoardInput!) { updateWorkingOnBoard(id: $id, input: $input) { id } }`,
+        { id: annBoard, input: input("Theirs", { accountIds: [bobs.id] }) },
+      ),
+    ).toBe("NOT_FOUND");
+  });
+});

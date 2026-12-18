@@ -427,6 +427,19 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   signed-out landing page. It follows the side nav filter (`/home/<id>`) like every tab. The
   Accounts tab (`/accounts`, once called General) keeps its full notes feed; the note tab value is
   still `GENERAL` and General's stored names (`generalPosition`, `celadon.accountSort`) stay.
+- Currently Working On (`WorkingOn.tsx`, rules in `src/lib/working-on.ts`, tested) is first, above
+  the tab chips (which don't filter it; the side nav filter does). The owner's boards are
+  `workingOnBoards` on the user (name + filter: `tagIds`, `tabs`, `accountIds`, `highOnly`), seeded
+  with one "Pinned" board on first read (`boardsOf`), at most `WORKING_ON_BOARD_LIMIT` (12), never
+  fewer than one. A pin is on the note (`pin: { boardId, position }`, fractional positions like
+  account order); `pinNote` with neither neighbour puts it at the top of the board (default: the
+  first), `updateNote done: true` clears it, and deleting a board moves its pins to the end of the
+  first board left. A board with a filter also lists open notes pinned nowhere that match every part
+  set (any value of a part), under "Matching the filter". Notes drag by their grip
+  (`NoteItem sortable`) within and between boards (drag ids are `<board>|<note>`, since a note can
+  match several boards); dropping pins it between the pinned notes around it. The pin button
+  (`NoteItem`, every note list) pins to the first board, or to the board it's shown on. Deleting a
+  tag or account `$pull`s it from board filters. Pins and boards aren't in the export file yet.
 - Count tiles (Overdue, Due This Week, High Priority, Open Notes, Stale Counts) jump to their
   section. Sections: Overdue and Due Soon (`DUE_SOON_DAYS` 7), High Priority (High notes not already
   above), By Tag (a card per tag with open notes), Account Summary (count totals without bulk

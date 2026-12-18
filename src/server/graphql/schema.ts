@@ -37,6 +37,7 @@ import {
   type NoteTab,
 } from "../../lib/notes";
 import { HOME_SECTIONS, homeSettingsSchema } from "../../lib/home";
+import { boardInputSchema, DEFAULT_BOARD_NAME, WORKING_ON_BOARD_LIMIT } from "../../lib/working-on";
 import {
   NO_DETAILS,
   OWNED_POKEMON_FLAGS,
@@ -57,6 +58,7 @@ import {
 import {
   initialPositions,
   insertIndex,
+  planInsert,
   planInsertMany,
   positionsAfter,
   sortByPosition,
@@ -137,6 +139,7 @@ import {
   type WishlistMarkDoc,
   type WishlistPageDoc,
   type WishlistTagDoc,
+  type WorkingOnBoardDoc,
 } from "../db/models";
 import { pokemonIndex, PokemonDataUnavailable } from "../pokemon";
 import type { Context } from "./context";
@@ -206,6 +209,78 @@ async function me(ctx: Context): Promise<UserDoc> {
   const user = await UserModel.findById(requireUserId(ctx)).lean<UserDoc>();
   if (!user) throw unauthenticated();
   return user;
+}
+
+/**
+ * The owner's Currently Working On boards, in order. The first time (none saved yet) they get one
+ * board, DEFAULT_BOARD_NAME, so the pin button always has somewhere to put a note.
+ */
+async function boardsOf(ownerId: Types.ObjectId): Promise<WorkingOnBoardDoc[]> {
+  const user = await UserModel.findById(ownerId, { workingOnBoards: 1 }).lean<UserDoc>();
+  if (user?.workingOnBoards?.length) return user.workingOnBoards;
+  const first = {
+    _id: new Types.ObjectId(),
+    name: DEFAULT_BOARD_NAME,
+    tagIds: [],
+    tabs: [],
+    accountIds: [],
+    highOnly: false,
+  };
+  // Only while there are still none, so two first visits at once make one board.
+  await UserModel.updateOne(
+    {
+      _id: ownerId,
+      $or: [{ workingOnBoards: { $exists: false } }, { workingOnBoards: { $size: 0 } }],
+    },
+    { $set: { workingOnBoards: [first] } },
+  );
+  const seeded = await UserModel.findById(ownerId, { workingOnBoards: 1 }).lean<UserDoc>();
+  return seeded?.workingOnBoards ?? [];
+}
+
+/** The caller's board with this id, among `boards`, or NOT_FOUND. */
+function ownedBoard(boards: readonly WorkingOnBoardDoc[], id: string): WorkingOnBoardDoc {
+  const boardId = objectId(id, "Board");
+  const board = boards.find((b) => b._id.equals(boardId));
+  if (!board) throw notFound("Board");
+  return board;
+}
+
+/** Account ids sent for a board's filter, checked as the caller's (any other is NOT_FOUND). */
+async function ownedAccountIds(ctx: Context, ids: readonly string[]): Promise<Types.ObjectId[]> {
+  const ownerId = requireUserId(ctx);
+  const wanted = [...new Set(ids.map((id) => objectId(id, "Account").toString()))].map(
+    (id) => new Types.ObjectId(id),
+  );
+  if (wanted.length === 0) return [];
+  const found = await GoAccountModel.countDocuments({ _id: { $in: wanted }, ownerId });
+  if (found !== wanted.length) throw notFound("Account");
+  return wanted;
+}
+
+/** A board's fields from WorkingOnBoardInput, ids checked as the caller's. */
+async function boardFields(ctx: Context, input: Record<string, unknown>) {
+  const board = parse(boardInputSchema, input);
+  return {
+    name: board.name,
+    tagIds: await ownedTagIds(ctx, board.tagIds),
+    tabs: board.tabs,
+    accountIds: await ownedAccountIds(ctx, board.accountIds),
+    highOnly: board.highOnly,
+  };
+}
+
+/** The open notes pinned to a board, in their order there (leaving out `except`). */
+async function pinnedOn(
+  ownerId: Types.ObjectId,
+  boardId: Types.ObjectId,
+  except?: Types.ObjectId,
+): Promise<{ id: string; position: string }[]> {
+  const notes = await NoteModel.find(
+    { ownerId, "pin.boardId": boardId, ...(except ? { _id: { $ne: except } } : {}) },
+    { pin: 1 },
+  ).lean<NoteDoc[]>();
+  return sortByPosition(notes.map((n) => ({ id: n._id.toString(), position: n.pin!.position })));
 }
 
 /**
@@ -354,6 +429,11 @@ async function deleteAccountsAndData(ctx: Context, ids: Types.ObjectId[]) {
   await MedalProgressModel.deleteMany({ accountId });
   await WishlistMarkModel.deleteMany({ accountId });
   await GoAccountModel.deleteMany({ _id: accountId });
+  // Out of every Currently Working On board's filter.
+  await UserModel.updateOne(
+    { _id: requireUserId(ctx), "workingOnBoards.accountIds": { $in: ids } },
+    { $pull: { "workingOnBoards.$[].accountIds": { $in: ids } } },
+  );
   for (const id of ids) forget(ctx, id);
 }
 
@@ -783,11 +863,13 @@ function buildSchema() {
   const NotePriorityEnum = builder.enumType("NotePriority", { values: NOTE_PRIORITIES });
   const HomeSectionEnum = builder.enumType("HomeSection", {
     description:
-      "A section of Home: DUE (overdue and due soon), HIGH, TAGS, a tracker tab's summary " +
+      "A section of Home: WORKING_ON (Currently Working On), DUE (overdue and due soon), HIGH, " +
+      "TAGS, a tracker tab's summary " +
       "(LUCKY, BATTLE, WISHLIST, UNOWN, MEDALS, GYMS) or ACCOUNTS (summary).",
     values: HOME_SECTIONS,
   });
   const HomeSettingsRef = builder.objectRef<NonNullable<UserDoc["homeSettings"]>>("HomeSettings");
+  const WorkingOnBoardRef = builder.objectRef<WorkingOnBoardDoc>("WorkingOnBoard");
 
   const UserRef = builder.objectRef<UserDoc>("User");
   const AccountRef = builder.objectRef<GoAccountDoc>("GoAccount");
@@ -1187,9 +1269,30 @@ function buildSchema() {
     }),
   });
 
+  WorkingOnBoardRef.implement({
+    description:
+      "A board of Home's Currently Working On: the notes pinned to it and, when any filter is " +
+      "set, the open notes pinned nowhere that match every part set (any of a part's values).",
+    fields: (t) => ({
+      id: t.id({ resolve: (b) => b._id.toString() }),
+      name: t.exposeString("name"),
+      tagIds: t.idList({ resolve: (b) => b.tagIds.map(String) }),
+      tabs: t.field({ type: [NoteTabEnum], resolve: (b) => b.tabs }),
+      accountIds: t.idList({ resolve: (b) => b.accountIds.map(String) }),
+      highOnly: t.boolean({ resolve: (b) => b.highOnly ?? false }),
+    }),
+  });
+
   UserRef.implement({
     description: "The signed-in person.",
     fields: (t) => ({
+      workingOnBoards: t.field({
+        type: [WorkingOnBoardRef],
+        description:
+          'Home\'s Currently Working On boards, in order (the first time: one, "Pinned"). The pin ' +
+          "button puts notes on the first.",
+        resolve: (u) => (u.workingOnBoards?.length ? u.workingOnBoards : boardsOf(u._id)),
+      }),
       homeSettings: t.field({
         type: HomeSettingsRef,
         description: "What Home leaves out by default.",
@@ -1434,6 +1537,16 @@ function buildSchema() {
         resolve: async (n, _args, ctx) => (await notePokemon(ctx, n))?.member ?? null,
       }),
       done: t.exposeBoolean("done"),
+      pinBoardId: t.id({
+        nullable: true,
+        description: "The Currently Working On board it's pinned to, or null.",
+        resolve: (n) => n.pin?.boardId.toString() ?? null,
+      }),
+      pinPosition: t.string({
+        nullable: true,
+        description: "Its place on that board (sorts as plain text), or null.",
+        resolve: (n) => n.pin?.position ?? null,
+      }),
       createdAt: t.string({ resolve: (n) => iso(n.createdAt) }),
       accountId: t.id({ resolve: (n) => n.accountId.toString() }),
       account: t.field({
@@ -1528,6 +1641,17 @@ function buildSchema() {
   const groupFields = (input: Record<string, unknown>) => ({
     ...given(input),
     ...("color" in input ? { color: input.color ?? null } : {}),
+  });
+
+  const WorkingOnBoardInput = builder.inputType("WorkingOnBoardInput", {
+    description: "A Currently Working On board: its name and filter (empty lists: no filter).",
+    fields: (t) => ({
+      name: t.string({ required: true }),
+      tagIds: t.idList({ required: true, description: "Notes with any of these tags." }),
+      tabs: t.field({ type: [NoteTabEnum], required: true, description: "On any of these tabs." }),
+      accountIds: t.idList({ required: true, description: "On any of these accounts." }),
+      highOnly: t.boolean({ required: true, description: "Only High priority notes." }),
+    }),
   });
 
   const AccountInput = builder.inputType("AccountInput", {
@@ -2971,6 +3095,8 @@ function buildSchema() {
             $set.ownedPokemonId = next.ownedPokemonId;
           }
           if (done != null) $set.done = parse(z.boolean(), done);
+          // Done notes leave Currently Working On.
+          if ($set.done) $set.pin = null;
           await NoteModel.updateOne({ _id: note._id }, { $set });
           forget(ctx, note.accountId);
           const account = await ownedAccount(ctx, note.accountId.toString());
@@ -3067,7 +3193,158 @@ function buildSchema() {
             { _id: tag.ownerId, "homeSettings.hiddenTagIds": tag._id },
             { $pull: { "homeSettings.hiddenTagIds": tag._id } },
           );
+          await UserModel.updateOne(
+            { _id: tag.ownerId, "workingOnBoards.tagIds": tag._id },
+            { $pull: { "workingOnBoards.$[].tagIds": tag._id } },
+          );
           ctx.loaders.noteTagsByOwner.clear(tag.ownerId.toString());
+          return me(ctx);
+        },
+      }),
+
+      pinNote: t.field({
+        type: NotePayloadRef,
+        description:
+          "Pin an open note to a Currently Working On board (default: the first), or move it " +
+          "there: `beforeId` is the pinned note directly above it, `afterId` the one directly " +
+          "below; neither puts it at the top.",
+        args: {
+          id: t.arg.id({ required: true }),
+          boardId: t.arg.id(),
+          beforeId: t.arg.id(),
+          afterId: t.arg.id(),
+        },
+        resolve: async (_root, args, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const note = await ownedNote(ctx, args.id);
+          if (note.done) throw badInput("Done notes can't be pinned");
+          const boards = await boardsOf(ownerId);
+          const board = args.boardId ? ownedBoard(boards, args.boardId) : boards[0]!;
+          const siblings = await pinnedOn(ownerId, board._id, note._id);
+          const index =
+            args.beforeId || args.afterId ? insertIndex(siblings, args.beforeId, args.afterId) : 0;
+          if (index === -1) throw badInput("Can't pin next to a note that isn't on that board");
+          const plan = planInsert(siblings, index);
+          await NoteModel.bulkWrite([
+            ...plan.rebalance.map((r) => ({
+              updateOne: {
+                filter: { _id: r.id },
+                update: { $set: { "pin.position": r.position } },
+              },
+            })),
+            {
+              updateOne: {
+                filter: { _id: note._id },
+                update: { $set: { pin: { boardId: board._id, position: plan.position } } },
+              },
+            },
+          ]);
+          forget(ctx, note.accountId);
+          const account = await ownedAccount(ctx, note.accountId.toString());
+          return { account, me: await me(ctx) };
+        },
+      }),
+
+      unpinNote: t.field({
+        type: NotePayloadRef,
+        description: "Take a note off Currently Working On.",
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) => {
+          const note = await ownedNote(ctx, id);
+          await NoteModel.updateOne({ _id: note._id }, { $set: { pin: null } });
+          forget(ctx, note.accountId);
+          const account = await ownedAccount(ctx, note.accountId.toString());
+          return { account, me: await me(ctx) };
+        },
+      }),
+
+      createWorkingOnBoard: t.field({
+        type: UserRef,
+        description: "Add a Currently Working On board at the end. Returns the owner.",
+        args: { input: t.arg({ type: WorkingOnBoardInput, required: true }) },
+        resolve: async (_root, { input }, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const fields = await boardFields(ctx, input);
+          const boards = await boardsOf(ownerId);
+          if (boards.length >= WORKING_ON_BOARD_LIMIT) {
+            throw badInput(`You can have at most ${WORKING_ON_BOARD_LIMIT} boards`);
+          }
+          await UserModel.updateOne(
+            { _id: ownerId },
+            { $push: { workingOnBoards: { _id: new Types.ObjectId(), ...fields } } },
+          );
+          return me(ctx);
+        },
+      }),
+
+      updateWorkingOnBoard: t.field({
+        type: UserRef,
+        description: "Change a board's name and filter (both replaced). Returns the owner.",
+        args: {
+          id: t.arg.id({ required: true }),
+          input: t.arg({ type: WorkingOnBoardInput, required: true }),
+        },
+        resolve: async (_root, { id, input }, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const board = ownedBoard(await boardsOf(ownerId), id);
+          const fields = await boardFields(ctx, input);
+          await UserModel.updateOne(
+            { _id: ownerId, "workingOnBoards._id": board._id },
+            {
+              $set: Object.fromEntries(
+                Object.entries(fields).map(([k, v]) => [`workingOnBoards.$.${k}`, v]),
+              ),
+            },
+          );
+          return me(ctx);
+        },
+      }),
+
+      setWorkingOnBoardOrder: t.field({
+        type: UserRef,
+        description: "Put the boards in this order (every board's id, once). Returns the owner.",
+        args: { ids: t.arg.idList({ required: true }) },
+        resolve: async (_root, { ids }, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const boards = await boardsOf(ownerId);
+          const ordered = ids.map((id) => ownedBoard(boards, id));
+          if (new Set(ordered).size !== boards.length || ordered.length !== boards.length) {
+            throw badInput("Send every board once");
+          }
+          await UserModel.updateOne({ _id: ownerId }, { $set: { workingOnBoards: ordered } });
+          return me(ctx);
+        },
+      }),
+
+      deleteWorkingOnBoard: t.field({
+        type: UserRef,
+        description:
+          "Delete a board; its pinned notes move to the end of the first board left. The last " +
+          "board can't be deleted. Returns the owner.",
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) => {
+          const ownerId = requireUserId(ctx);
+          const boards = await boardsOf(ownerId);
+          const board = ownedBoard(boards, id);
+          const to = boards.find((b) => b !== board);
+          if (!to) throw badInput("Keep at least one board");
+          const moving = await pinnedOn(ownerId, board._id);
+          if (moving.length > 0) {
+            const last = (await pinnedOn(ownerId, to._id)).at(-1)?.position ?? null;
+            const positions = positionsAfter(last, moving.length);
+            await NoteModel.bulkWrite(
+              moving.map((n, i) => ({
+                updateOne: {
+                  filter: { _id: n.id },
+                  update: { $set: { pin: { boardId: to._id, position: positions[i]! } } },
+                },
+              })),
+            );
+          }
+          await UserModel.updateOne(
+            { _id: ownerId },
+            { $pull: { workingOnBoards: { _id: board._id } } },
+          );
           return me(ctx);
         },
       }),

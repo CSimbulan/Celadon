@@ -11,7 +11,7 @@ import {
 } from "./accounts";
 import { battlePartiesHelp, battleTypeHelp, editPartyHelp, pokemonDetailsHelp } from "./battle";
 import { gymHelp, gymsHelp } from "./gyms";
-import { customizeHomeHelp, homeHelp } from "./home";
+import { customizeHomeHelp, homeHelp, workingOnBoardHelp } from "./home";
 import { luckyChartHelp, luckyPairsHelp } from "./lucky";
 import { medalHelp, medalProgressHelp, medalsHelp } from "./medals";
 import { notesHelp } from "./notes";
@@ -25,6 +25,7 @@ import { wishlistColumnsHelp, wishlistHelp } from "./wishlist";
 const TOPICS: HelpTopic[] = [
   homeHelp,
   customizeHomeHelp,
+  workingOnBoardHelp,
   accountsHelp,
   addAccountHelp,
   bulkAccountsHelp,

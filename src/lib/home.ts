@@ -6,8 +6,12 @@ import { z } from "zod";
 import { TRACKED_COUNTS, updatedAtKey, type TrackedCount } from "./accounts";
 import { compareNotes, NOTE_TABS, type NotePriority, type NoteTab } from "./notes";
 
-/** Home's sections, in page order: notes, then the trackers (in tab order), then accounts. */
+/**
+ * Home's sections, in page order: pinned notes, notes, then the trackers (in tab order), then
+ * accounts.
+ */
 export const HOME_SECTIONS = [
+  "WORKING_ON",
   "DUE",
   "HIGH",
   "TAGS",
@@ -22,6 +26,7 @@ export const HOME_SECTIONS = [
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
 export const HOME_SECTION_INFO: Record<HomeSection, { label: string; anchor: string }> = {
+  WORKING_ON: { label: "Currently Working On", anchor: "home-working-on" },
   DUE: { label: "Overdue and Due Soon", anchor: "home-due" },
   HIGH: { label: "High Priority", anchor: "home-high" },
   TAGS: { label: "By Tag", anchor: "home-tags" },

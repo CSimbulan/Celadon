@@ -193,3 +193,90 @@ test("Home sums up the trackers, links to them, and hides one", async ({ page })
   await expect(page.getByRole("heading", { name: "Gyms", level: 2 })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Medals", level: 2 })).toBeVisible();
 });
+
+test("Notes pin to Currently Working On, fill filtered boards and move between boards", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Go to Accounts" }).click();
+  await addAccount(page, "Ash");
+  await addNote(page, "Ash", "Power up Dragonite", { high: true });
+  await addNote(page, "Ash", "Trade the Lapras", { tag: "Trade" });
+
+  await openTab(page, "Home");
+  const pinned = page.getByRole("list", { name: "Pinned notes" });
+  await expect(pinned).toContainText("Pin notes with their pin button");
+
+  // The pin button puts a note on the first board, and it stays there.
+  await page
+    .getByRole("list", { name: "High priority notes" })
+    .getByRole("listitem")
+    .filter({ hasText: "Power up Dragonite" })
+    .getByRole("button", { name: "Pin to Currently Working On" })
+    .click();
+  await expect(pinned.getByRole("listitem")).toHaveCount(1);
+  await expect(pinned).toContainText("Power up Dragonite");
+  await page.reload();
+  await expect(pinned).toContainText("Power up Dragonite");
+  await expect(
+    pinned.getByRole("button", { name: "Pin to Currently Working On", pressed: true }),
+  ).toBeVisible();
+
+  // A board with a filter shows the open notes that match.
+  await page.getByRole("button", { name: "Add Board" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add Board" });
+  await dialog.getByLabel("Name").fill("Trades");
+  await dialog.getByRole("button", { name: "Tags" }).click();
+  await page
+    .getByRole("listbox", { name: "Tags" })
+    .getByRole("option", { name: "Trade", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  const tradesBoard = page.getByRole("region", { name: "Trades board" });
+  const trades = page.getByRole("list", { name: "Trades notes" });
+  await expect(tradesBoard).toContainText("Matches: tagged Trade");
+  await expect(trades).toContainText("Trade the Lapras");
+
+  // Moved with the keyboard onto the Trades board (beside Pinned, or under it on phones).
+  const pinnedBox = (await pinned.boundingBox())!;
+  const tradesBox = (await trades.boundingBox())!;
+  await pinned.getByRole("button", { name: /^Move note: Power up Dragonite/ }).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press(tradesBox.x > pinnedBox.x + 50 ? "ArrowRight" : "ArrowDown");
+  // Dropped once it's there (on phones the page scrolls to it first), as screen readers hear.
+  await expect(page.getByRole("status").filter({ hasText: /moved to .* on Trades/ })).toHaveCount(
+    1,
+  );
+  await page.keyboard.press("Space");
+  await expect(trades).toContainText("Power up Dragonite");
+  await expect(pinned).toContainText("Pin notes with their pin button");
+  await page.reload();
+  await expect(trades).toContainText("Power up Dragonite");
+
+  // Done notes leave the boards; unpinning one that doesn't match takes it off.
+  await trades
+    .getByRole("listitem")
+    .filter({ hasText: "Trade the Lapras" })
+    .getByLabel("Done")
+    .check();
+  await expect(trades).not.toContainText("Trade the Lapras");
+  await trades
+    .getByRole("listitem")
+    .filter({ hasText: "Power up Dragonite" })
+    .getByRole("button", { name: "Pin to Currently Working On" })
+    .click();
+  await expect(trades).toContainText("No open notes match the filter");
+
+  // A board can be deleted; the last one can't.
+  await page.getByRole("button", { name: "Board actions for Trades" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete Board?" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(tradesBoard).toHaveCount(0);
+  await page.getByRole("button", { name: "Board actions for Pinned" }).click();
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeDisabled();
+});

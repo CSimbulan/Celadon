@@ -17,6 +17,7 @@ function makeCache() {
           medals: { merge: false },
           groups: { merge: false },
           wishlistColumns: { merge: false },
+          workingOnBoards: { merge: false },
           // One object with no id, always sent whole.
           homeSettings: { merge: true },
         },

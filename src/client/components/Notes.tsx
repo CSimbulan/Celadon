@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@apollo/client/react";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { EllipsisVertical, Flag, Plus, X } from "lucide-react";
+import { EllipsisVertical, Flag, Pin, Plus, X } from "lucide-react";
 import Link from "next/link";
 import {
   createContext,
@@ -12,8 +12,10 @@ import {
   useId,
   useLayoutEffect,
   useState,
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import type { NoteFieldsFragment } from "@/gql/graphql";
 import { formatDueDate, formatShortDate } from "@/lib/format-date";
@@ -36,6 +38,8 @@ import {
   BattlePartiesQuery,
   CreateNoteMutation,
   DeleteNoteMutation,
+  PinNoteMutation,
+  UnpinNoteMutation,
   UpdateNoteMutation,
 } from "../operations";
 import { notesHelp } from "../help/notes";
@@ -648,16 +652,34 @@ function NoteLocationFields({
  * (text, due date, tab, sub-tab and Pokémon), change priority or delete it. `accountName` (in the
  * feed) shows which account and where it is (tab › sub-tab › Pokémon); `showTab` shows only where.
  */
+/** What makes a NoteItem draggable (Home's Currently Working On). */
+export type NoteSortable = {
+  ref: Ref<HTMLLIElement>;
+  style: CSSProperties;
+  /** The grip that drags it, drawn before the Done box. */
+  handle: ReactNode;
+};
+
 export function NoteItem({
   note,
   accountName,
   showTab,
+  pinTo,
+  sortable,
 }: {
   note: Note;
   accountName?: string;
   showTab?: boolean;
+  /** The board the pin button puts it on (default: the first board). */
+  pinTo?: string;
+  sortable?: NoteSortable;
 }) {
   const [update] = useMutation(UpdateNoteMutation);
+  const [pin] = useMutation(PinNoteMutation);
+  const [unpin] = useMutation(UnpinNoteMutation);
+  // The pin button changes straight away; it goes back if saving fails.
+  const [pinnedShown, setPinnedShown] = useState<boolean | null>(null);
+  const pinned = pinnedShown ?? !!note.pinBoardId;
   const [remove, { loading: deleting }] = useMutation(DeleteNoteMutation);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => editOf(note));
@@ -719,13 +741,28 @@ export function NoteItem({
     }
   }
 
+  function togglePin() {
+    const next = !pinned;
+    setPinnedShown(next);
+    setProblem(null);
+    const saving = next
+      ? pin({ variables: { id: note.id, boardId: pinTo ?? null } })
+      : unpin({ variables: { id: note.id } });
+    void saving.catch((err: Error) => setProblem(err.message)).finally(() => setPinnedShown(null));
+  }
+
   return (
     <li
+      ref={sortable?.ref}
+      style={sortable?.style}
       className={
         "border-border flex gap-3 rounded-lg border p-3 " +
+        // Opaque while it can be dragged over other notes.
+        (sortable ? "bg-surface pl-1.5 " : "") +
         (high && !note.done ? "border-l-4 border-l-red-700 dark:border-l-red-400" : "")
       }
     >
+      {sortable?.handle}
       <input
         type="checkbox"
         checked={doneShown ?? note.done}
@@ -829,6 +866,21 @@ export function NoteItem({
           </Alert>
         )}
       </div>
+      {(pinned || !note.done) && (
+        <button
+          type="button"
+          onClick={togglePin}
+          aria-pressed={pinned}
+          aria-label="Pin to Currently Working On"
+          title={pinned ? "Unpin" : "Pin"}
+          className={
+            "hover:bg-highlight grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors " +
+            (pinned ? "text-brand-text" : "text-muted hover:text-foreground")
+          }
+        >
+          <Pin size={16} aria-hidden className={pinned ? "fill-current" : ""} />
+        </button>
+      )}
       <Menu>
         <MenuButton
           aria-label="Note actions"

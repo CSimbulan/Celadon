@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 export const dynamic = "force-dynamic";
 
 /** Bump when the text changes in substance (shown under the title). */
-const UPDATED = "December 17, 2026";
+const UPDATED = "December 18, 2026";
 
 /**
  * What Celadon stores, why, who else handles it, and people's rights under Canada's PIPEDA.
@@ -46,8 +46,9 @@ export default function PrivacyPage() {
         names you give them and when your Pokémon went in) and your Wishlist columns (with the
         names, notes and column tags you give them) and Wishlist pages (their names, filters and
         column order). We also keep your Home settings: which sections, tabs and tags your Home page
-        shows. Celadon never asks for your Pokémon GO passwords; please don&apos;t put them in
-        notes.
+        shows, and your Currently Working On boards (their names and filters) with which notes you
+        pinned to each, in your order. Celadon never asks for your Pokémon GO passwords; please
+        don&apos;t put them in notes.
       </p>
       <p>
         <strong>Feedback you send.</strong> When you use Send Feedback, what you write is emailed to
