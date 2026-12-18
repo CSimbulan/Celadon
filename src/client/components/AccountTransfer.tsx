@@ -70,13 +70,15 @@ function NameList({ names }: { names: readonly string[] }) {
   return <p className="text-muted mt-1 max-h-32 overflow-y-auto break-words">{names.join(", ")}</p>;
 }
 
-/** What else an import brings along (groups, tags, columns, medals), as one line each. */
+/** What else an import brings along (groups, tags, columns, boards, medals), as one line each. */
 function extrasOf(s: Summary): string[] {
   return [
     s.newGroups.length > 0 &&
       `${plural(s.newGroups.length, "new group")}: ${s.newGroups.join(", ")}`,
     s.newTags.length > 0 && `${plural(s.newTags.length, "new note tag")}: ${s.newTags.join(", ")}`,
     s.newWishlistColumns > 0 && plural(s.newWishlistColumns, "new Wishlist column"),
+    s.newBoards.length > 0 &&
+      `${plural(s.newBoards.length, "new Currently Working On board")}: ${s.newBoards.join(", ")}`,
     s.newMedals > 0 && plural(s.newMedals, "new medal of your own", "new medals of your own"),
     s.changedMedals > 0 && `Changed targets for ${plural(s.changedMedals, "medal")}`,
   ].filter((line): line is string => !!line);

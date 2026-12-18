@@ -21,6 +21,7 @@ import { positionsAfter, sortByPosition } from "../../lib/position";
 import { compareOutboxPosition, isTradeFlag, QUANTITY_MAX } from "../../lib/trade";
 import { sortLetters, UNOWN_VARIANTS } from "../../lib/unown";
 import { COLUMN_LIMIT, trimSlots, WISHLIST_FLAGS, WISHLIST_TAG_LIMIT } from "../../lib/wishlist";
+import { WORKING_ON_BOARD_LIMIT } from "../../lib/working-on";
 import {
   AccountGroupModel,
   BattlePartyModel,
@@ -33,6 +34,7 @@ import {
   NoteTagModel,
   TradeFodderModel,
   UnownModel,
+  UserModel,
   WishlistColumnModel,
   WishlistMarkModel,
   WishlistTagModel,
@@ -50,12 +52,14 @@ import {
   type WishlistColumnDoc,
   type WishlistMarkDoc,
   type WishlistTagDoc,
+  type WorkingOnBoardDoc,
 } from "../db/models";
 import { tagsOfNote } from "./note-tags";
 
 // Export Accounts and Import Accounts (the file format is in src/lib/account-transfer.ts). An
 // import adds only accounts whose names are new to the owner, and brings along only the groups,
-// tags, Wishlist columns and medals those accounts use: importing nothing new changes nothing.
+// tags, Wishlist columns and medals those accounts use, plus the Currently Working On boards the
+// owner doesn't have yet (by name): importing nothing new changes nothing.
 
 /** The account fields an import copies as they are (the rest are worked out). */
 const ACCOUNT_FIELDS = [
@@ -82,11 +86,15 @@ const ACCOUNT_FIELDS = [
 
 const iso = (d: Date | null | undefined) => (d ? new Date(d).toISOString() : null);
 
-/** The owner's accounts (in General order) with everything tracked for them, as an export file. */
+/**
+ * The owner's accounts (in General order) with everything tracked for them, and their Currently
+ * Working On `boards` (in order), as an export file.
+ */
 export async function buildExport(
   ownerId: Types.ObjectId,
   accounts: GoAccountDoc[],
   tags: NoteTagDoc[],
+  boards: WorkingOnBoardDoc[],
 ): Promise<AccountExportFile> {
   const accountId = { $in: accounts.map((a) => a._id) };
   const [
@@ -146,6 +154,30 @@ export async function buildExport(
     friendsOf.set(b, [...(friendsOf.get(b) ?? []), accountName.get(a)!]);
   }
   const pokemon = (p: OwnedPokemon) => ({ ...p });
+  const tagName = new Map(tags.map((t) => [t._id.toString(), t.name]));
+  // Each pinned note's board (by index; a missing board is the first, as Home shows it) and its
+  // place among that board's pins.
+  const boardIndex = new Map(boards.map((b, i) => [b._id.toString(), i]));
+  const pinOf = new Map<string, { board: number; order: number }>();
+  if (boards.length) {
+    const pinned = notes.flatMap((n) =>
+      n.pin && !n.done
+        ? [
+            {
+              id: n._id.toString(),
+              board: boardIndex.get(n.pin.boardId.toString()) ?? 0,
+              position: n.pin.position,
+            },
+          ]
+        : [],
+    );
+    const counts = new Map<number, number>();
+    for (const p of sortByPosition(pinned)) {
+      const order = counts.get(p.board) ?? 0;
+      counts.set(p.board, order + 1);
+      pinOf.set(p.id, { board: p.board, order });
+    }
+  }
 
   return {
     format: EXPORT_FORMAT,
@@ -166,6 +198,13 @@ export async function buildExport(
       tags: (c.tagIds ?? []).flatMap((id) => wishlistTagName.get(id.toString()) ?? []),
     })),
     wishlistTags: wishlistTags.map((t) => ({ name: t.name, color: t.color })),
+    workingOnBoards: boards.map((b) => ({
+      name: b.name,
+      tags: (b.tagIds ?? []).flatMap((id) => tagName.get(id.toString()) ?? []),
+      tabs: [...(b.tabs ?? [])],
+      accounts: (b.accountIds ?? []).flatMap((id) => accountName.get(id.toString()) ?? []),
+      highOnly: b.highOnly ?? false,
+    })),
     medalDefinitions: defs.map((d) => ({
       key: d.key,
       custom: d.custom,
@@ -208,6 +247,7 @@ export async function buildExport(
           done: n.done,
           ownedPokemonId: n.ownedPokemonId,
           subTab: n.subTab ?? null,
+          pin: pinOf.get(n._id.toString()) ?? null,
           createdAt: iso(n.createdAt),
         })),
         battleParties: (partiesOf.get(id) ?? []).map((p) => ({
@@ -255,6 +295,8 @@ export type ImportSummary = {
   newGroups: string[];
   newTags: string[];
   newWishlistColumns: number;
+  /** Currently Working On boards added (the file's boards the owner has no board named like). */
+  newBoards: string[];
   /** Medals of the owner's own added. */
   newMedals: number;
   /** Built-in medals given the file's targets (only where the owner hadn't changed them). */
@@ -283,6 +325,7 @@ export async function importAccounts({
   file,
   existing,
   existingTags,
+  existingBoards,
   lastPosition,
   apply,
   removeAccounts,
@@ -291,6 +334,8 @@ export async function importAccounts({
   file: AccountExport;
   existing: GoAccountDoc[];
   existingTags: NoteTagDoc[];
+  /** The owner's Currently Working On boards, in order (at least the first one, seeded). */
+  existingBoards: WorkingOnBoardDoc[];
   /** The last existing account's General position (null when there are none). */
   lastPosition: string | null;
   apply: boolean;
@@ -356,6 +401,61 @@ export async function importAccounts({
         }
         newTags.set(key, { name, color: fileTags.get(key)?.color ?? DEFAULT_TAG_COLOR });
       }
+    }
+  }
+
+  // Currently Working On boards, by name: the owner's own where a name matches (its filter kept),
+  // the rest added while there's room, with the tags their filters use.
+  const boardIds = new Map<string, Types.ObjectId>();
+  for (const b of existingBoards) {
+    if (!boardIds.has(b.name.toLowerCase())) boardIds.set(b.name.toLowerCase(), b._id);
+  }
+  type FileBoard = AccountExport["workingOnBoards"][number];
+  const newBoards: { _id: Types.ObjectId; board: FileBoard }[] = [];
+  const boardAt = new Map<number, Types.ObjectId>();
+  for (const [i, board] of (adding.length ? file.workingOnBoards : []).entries()) {
+    const key = board.name.toLowerCase();
+    const mine = boardIds.get(key);
+    if (mine) boardAt.set(i, mine);
+    else if (existingBoards.length + newBoards.length >= WORKING_ON_BOARD_LIMIT) {
+      warn(
+        `Some boards were left out: you can have up to ${WORKING_ON_BOARD_LIMIT} on Currently ` +
+          "Working On (their pinned notes go on your first board)",
+      );
+    } else {
+      const _id = new Types.ObjectId();
+      boardIds.set(key, _id);
+      newBoards.push({ _id, board });
+      boardAt.set(i, _id);
+    }
+  }
+  for (const { board } of newBoards) {
+    for (const name of board.tags) {
+      const key = name.toLowerCase();
+      if (tagIds.has(key) || newTags.has(key)) continue;
+      if (existingTags.length + newTags.size >= NOTE_TAG_LIMIT) {
+        warn(`Some note tags were left off: you can have up to ${NOTE_TAG_LIMIT} tags`);
+        continue;
+      }
+      newTags.set(key, { name, color: fileTags.get(key)?.color ?? DEFAULT_TAG_COLOR });
+    }
+  }
+
+  // Pinned open notes, per board in the file's order, to go after the board's own pins.
+  const firstBoard = existingBoards[0]?._id;
+  const pinsOn = new Map<string, { boardId: Types.ObjectId; note: string; order: number }[]>();
+  for (const [ai, a] of adding.entries()) {
+    for (const [ni, n] of a.notes.entries()) {
+      if (!n.pin || n.done) continue;
+      if (n.pin.board >= file.workingOnBoards.length) {
+        warn("Some notes were left unpinned: their board isn't in the file");
+        continue;
+      }
+      const boardId = boardAt.get(n.pin.board) ?? firstBoard;
+      if (!boardId) continue;
+      const list = pinsOn.get(boardId.toString()) ?? [];
+      list.push({ boardId, note: `${ai}:${ni}`, order: n.pin.order });
+      pinsOn.set(boardId.toString(), list);
     }
   }
 
@@ -468,6 +568,7 @@ export async function importAccounts({
     newGroups: [...newGroups.values()].map((g) => g.name),
     newTags: [...newTags.values()].map((t) => t.name),
     newWishlistColumns: newColumns.size,
+    newBoards: newBoards.map((b) => b.board.name),
     newMedals: newMedals.length,
     changedMedals: changedMedals.length,
     warnings,
@@ -483,6 +584,7 @@ export async function importAccounts({
     medals: [] as string[],
     changedMedals: [] as string[],
     accounts: [] as Types.ObjectId[],
+    boards: [] as Types.ObjectId[],
   };
   try {
     if (newGroups.size) {
@@ -569,8 +671,42 @@ export async function importAccounts({
       ...docs.map((d) => [accountNameKey(d.name), d._id] as const),
     ]);
 
+    // The new boards, after the owner's own, their filters by the owner's tags and accounts.
+    if (newBoards.length) {
+      const ids = (values: (Types.ObjectId | undefined)[]) => [
+        ...new Map(values.flatMap((v) => (v ? [[v.toString(), v] as const] : []))).values(),
+      ];
+      const boards: WorkingOnBoardDoc[] = newBoards.map(({ _id, board }) => ({
+        _id,
+        name: board.name,
+        tagIds: ids(board.tags.map((t) => tagIds.get(t.toLowerCase()))),
+        tabs: [...new Set(board.tabs)],
+        accountIds: ids(board.accounts.map((n) => idOf.get(accountNameKey(n)))),
+        highOnly: board.highOnly,
+      }));
+      await UserModel.updateOne(
+        { _id: ownerId },
+        { $push: { workingOnBoards: { $each: boards } } },
+      );
+      created.boards.push(...boards.map((b) => b._id));
+    }
+    // Each pinned note's place: after the board's own pins, in the file's order.
+    const pinOf = new Map<string, { boardId: Types.ObjectId; position: string }>();
+    for (const list of pinsOn.values()) {
+      const boardId = list[0]!.boardId;
+      const last = await NoteModel.findOne({ ownerId, "pin.boardId": boardId }, { pin: 1 })
+        .sort({ "pin.position": -1 })
+        .lean<NoteDoc>();
+      const positions = positionsAfter(last?.pin?.position ?? null, list.length);
+      list
+        .map((p, i) => ({ ...p, i }))
+        .sort((x, y) => x.order - y.order || x.i - y.i)
+        .forEach((p, i) => pinOf.set(p.note, { boardId, position: positions[i]! }));
+    }
+
     for (const [i, a] of adding.entries()) {
       const accountId = docs[i]!._id;
+      const pinFor = (n: number) => pinOf.get(`${i}:${n}`) ?? null;
       // Each kept Pokémon gets a new id; its notes follow it.
       const newIds = new Map<string, string>();
       const renew = (p: OwnedPokemon): OwnedPokemon => {
@@ -628,7 +764,7 @@ export async function importAccounts({
       await Promise.all([
         a.notes.length &&
           NoteModel.insertMany(
-            a.notes.map((n) => ({
+            a.notes.map((n, ni) => ({
               ownerId,
               accountId,
               tab: n.tab as NoteTab,
@@ -641,6 +777,7 @@ export async function importAccounts({
               done: n.done,
               ownedPokemonId: n.ownedPokemonId ? (newIds.get(n.ownedPokemonId) ?? null) : null,
               subTab: n.subTab && isNoteSubTab(n.tab as NoteTab, n.subTab) ? n.subTab : null,
+              pin: pinFor(ni),
               ...(n.createdAt ? { createdAt: n.createdAt } : {}),
             })),
           ),
@@ -710,6 +847,10 @@ export async function importAccounts({
   } catch (err) {
     await removeAccounts(created.accounts).catch(() => {});
     await Promise.all([
+      UserModel.updateOne(
+        { _id: ownerId },
+        { $pull: { workingOnBoards: { _id: { $in: created.boards } } } },
+      ),
       AccountGroupModel.deleteMany({ _id: { $in: created.groups } }),
       NoteTagModel.deleteMany({ _id: { $in: created.tags } }),
       WishlistColumnModel.deleteMany({ _id: { $in: created.columns } }),

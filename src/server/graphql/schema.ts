@@ -362,6 +362,7 @@ async function runImport(ctx: Context, data: string, apply: boolean): Promise<Im
   const existingTags = await noteTagsOf(ownerId);
   await wishlistColumnsOf(ctx, user);
   const existing = await accountsOf(ownerId);
+  const existingBoards = await boardsOf(ownerId);
   const last = existing.at(-1);
   const run = (save: boolean) =>
     importAccounts({
@@ -369,6 +370,7 @@ async function runImport(ctx: Context, data: string, apply: boolean): Promise<Im
       file: read.file,
       existing,
       existingTags,
+      existingBoards,
       lastPosition: last ? positionOn(last, "GENERAL") : null,
       apply: save,
       removeAccounts: (ids) => deleteAccountsAndData(ctx, ids),
@@ -1583,6 +1585,10 @@ function buildSchema() {
       newGroups: t.stringList({ resolve: (s) => s.newGroups }),
       newTags: t.stringList({ resolve: (s) => s.newTags }),
       newWishlistColumns: t.int({ resolve: (s) => s.newWishlistColumns }),
+      newBoards: t.stringList({
+        description: "Currently Working On boards added (by name; the owner's own are kept).",
+        resolve: (s) => s.newBoards,
+      }),
       newMedals: t.int({
         description: "Medals of the owner's own added.",
         resolve: (s) => s.newMedals,
@@ -1756,6 +1762,7 @@ function buildSchema() {
             ownerId,
             await accountsOf(ownerId),
             await noteTagsOf(ownerId),
+            await boardsOf(ownerId),
           );
           return JSON.stringify(file, null, 2);
         },

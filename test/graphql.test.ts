@@ -2988,4 +2988,102 @@ describe("Currently Working On", () => {
       ),
     ).toBe("NOT_FOUND");
   });
+  describe("in the export file", () => {
+    const IMPORT = `mutation ($data: String!) { importAccounts(data: $data) {
+      summary { accounts newBoards newTags warnings } } }`;
+    const exportOf = async (userId: string) =>
+      (await run(userId, `{ accountExport }`)).accountExport as string;
+    const done = `mutation ($id: ID!) { updateNote(id: $id, done: true) { me { id } } }`;
+
+    /** Ann: Ash and Brock, a Raids board (filtered) after Pinned, and pins on both. */
+    async function annWithPins() {
+      const ash = await addAccount(ann, { name: "Ash" });
+      const brock = await addAccount(ann, { name: "Brock" });
+      const pinnedBoard = (await run(ann, BOARDS)).me.workingOnBoards[0].id;
+      const filter = {
+        tagIds: [await tagId(ann, "Trade")],
+        tabs: ["BATTLE"],
+        accountIds: [brock.id],
+      };
+      const raids = (await run(ann, ADD, { input: input("Raids", { ...filter, highOnly: true }) }))
+        .createWorkingOnBoard.workingOnBoards[1].id;
+      const a = await addNote(ann, ash.id, "A");
+      const b = await addNote(ann, brock.id, "B");
+      const c = await addNote(ann, ash.id, "C");
+      const d = await addNote(ann, ash.id, "D");
+      await run(ann, PIN, { id: a, boardId: raids });
+      await run(ann, PIN, { id: b, boardId: raids }); // On top: B, A.
+      await run(ann, PIN, { id: c, boardId: pinnedBoard });
+      await run(ann, PIN, { id: d, boardId: pinnedBoard });
+      await run(ann, done, { id: d }); // Done, so unpinned.
+      return { pinnedBoard, raids };
+    }
+
+    /** The texts of the notes pinned to `boardId`, in order. */
+    async function pinnedTexts(userId: string, boardId: string) {
+      const ids = await pinned(userId, boardId);
+      const { me } = await run(userId, `{ me { notes { id text } } }`);
+      const text = new Map(me.notes.map((n: { id: string; text: string }) => [n.id, n.text]));
+      return ids.map((id) => text.get(id));
+    }
+
+    it("carry the boards with their filters, and each pinned note's board and order", async () => {
+      await annWithPins();
+      const file = JSON.parse(await exportOf(ann));
+      expect(file.workingOnBoards).toEqual([
+        { name: "Pinned", tags: [], tabs: [], accounts: [], highOnly: false },
+        { name: "Raids", tags: ["Trade"], tabs: ["BATTLE"], accounts: ["Brock"], highOnly: true },
+      ]);
+      const pins = Object.fromEntries(
+        file.accounts.flatMap((a: { notes: { text: string; pin: unknown }[] }) =>
+          a.notes.map((n) => [n.text, n.pin]),
+        ),
+      );
+      expect(pins).toEqual({
+        A: { board: 1, order: 1 },
+        B: { board: 1, order: 0 },
+        C: { board: 0, order: 0 },
+        D: null,
+      });
+    });
+
+    it("import into another login: boards matched by name or added, pins after its own", async () => {
+      await annWithPins();
+      const data = await exportOf(ann);
+      const misty = await addAccount(bob, { name: "Misty" });
+      const mine = await addNote(bob, misty.id, "Mine");
+      await run(bob, PIN, { id: mine });
+
+      const { summary } = (await run(bob, IMPORT, { data })).importAccounts;
+      expect(summary).toMatchObject({ accounts: ["Ash", "Brock"], newBoards: ["Raids"] });
+      const boards = (await run(bob, BOARDS)).me.workingOnBoards;
+      expect(boards.map((b: { name: string }) => b.name)).toEqual(["Pinned", "Raids"]);
+      const brock = (await run(bob, `{ me { accounts { id name } } }`)).me.accounts.find(
+        (a: { name: string }) => a.name === "Brock",
+      );
+      expect(boards[1]).toMatchObject({
+        tagIds: [await tagId(bob, "Trade")],
+        tabs: ["BATTLE"],
+        accountIds: [brock.id],
+        highOnly: true,
+      });
+      expect(await pinnedTexts(bob, boards[0].id)).toEqual(["Mine", "C"]);
+      expect(await pinnedTexts(bob, boards[1].id)).toEqual(["B", "A"]);
+    });
+
+    it("past the board limit, put the pins on the first board and say so", async () => {
+      await annWithPins();
+      const data = await exportOf(ann);
+      await run(bob, BOARDS);
+      for (let i = 2; i <= 12; i++) await run(bob, ADD, { input: input(`Board ${i}`) });
+
+      const { summary } = (await run(bob, IMPORT, { data })).importAccounts;
+      expect(summary.newBoards).toEqual([]);
+      expect(summary.warnings).toEqual([
+        expect.stringContaining("you can have up to 12 on Currently Working On"),
+      ]);
+      const first = (await run(bob, BOARDS)).me.workingOnBoards[0].id;
+      expect(await pinnedTexts(bob, first)).toEqual(["C", "B", "A"]);
+    });
+  });
 });

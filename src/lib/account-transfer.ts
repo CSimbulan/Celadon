@@ -23,12 +23,13 @@ import {
   WISH_STATES,
   WISHLIST_TAG_LIMIT,
 } from "./wishlist";
+import { boardNameSchema, WORKING_ON_BOARD_LIMIT } from "./working-on";
 
 // The account export file (General → Export Accounts) and what Import Accounts accepts. One JSON
 // object: the owner-level things the accounts refer to (groups, note tags, Wishlist columns, medal
-// definitions), and each account with everything tracked for it. Accounts and their friends are
-// matched by name, groups and tags by name, Wishlist columns by Pokémon-with-tags, medals by key
-// (own medals by name), so a file can go into any login.
+// definitions, Currently Working On boards), and each account with everything tracked for it.
+// Accounts and their friends are matched by name, groups, tags and boards by name, Wishlist columns
+// by Pokémon-with-tags, medals by key (own medals by name), so a file can go into any login.
 
 export const EXPORT_FORMAT = "celadon-accounts";
 export const EXPORT_VERSION = 1;
@@ -58,6 +59,14 @@ const noteSchema = z.object({
   ownedPokemonId: z.string().max(100).nullable().default(null),
   /** The part of its tab it's on (a party type, BULK), or null. Missing in older files. */
   subTab: z.string().max(30).nullable().default(null),
+  /**
+   * Where it's pinned on Currently Working On: the board's index in the file's
+   * `workingOnBoards`, and its place among the notes pinned there. Missing in older files.
+   */
+  pin: z
+    .object({ board: z.number().int().min(0), order: z.number().int().min(0) })
+    .nullable()
+    .default(null),
   createdAt: isoDate.nullable().default(null),
 });
 
@@ -161,6 +170,18 @@ export const accountExportSchema = z.object({
       }),
     300,
     "medal definitions",
+  ),
+  /** Currently Working On's boards, in order, with their filters (tags and accounts by name). */
+  workingOnBoards: listOf(
+    z.object({
+      name: boardNameSchema,
+      tags: listOf(noteTagNameSchema, 50, "tags"),
+      tabs: listOf(z.enum(NOTE_TABS), NOTE_TABS.length, "tabs"),
+      accounts: listOf(accountPatchSchema.shape.name.unwrap(), 500, "accounts"),
+      highOnly: z.boolean().default(false),
+    }),
+    WORKING_ON_BOARD_LIMIT,
+    "boards",
   ),
   accounts: z
     .array(accountSchema)

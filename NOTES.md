@@ -338,11 +338,15 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then saves
   (`importAccounts`). File format, checks and limits: `src/lib/account-transfer.ts` (version 1);
   server work: `src/server/graphql/account-transfer.ts`.
-- The file holds every account with all its tab data, plus groups, note tags, Wishlist columns and
-  medal definitions. Links go by name (accounts, lucky friends, groups, tags, own medals), by
+- The file holds every account with all its tab data, plus groups, note tags, Wishlist columns,
+  medal definitions and Currently Working On boards (`workingOnBoards`, filters by tag and account
+  name; each pinned note's `pin` is its board's index and its order there). Links go by name
+  (accounts, lucky friends, groups, tags, boards, own medals), by
   Pokémon-with-tags (Wishlist columns) or by key (built-in medals), so a file fits any login.
 - Import adds only names the owner doesn't have (ignoring case) and brings along only the groups,
-  tags, columns and medals those accounts use; built-in medal targets only where unchanged. Kept
+  tags, columns and medals those accounts use; built-in medal targets only where unchanged. Boards
+  the owner has no board named like are added (up to the limit; the owner's own keep their
+  filters), and pins go after each board's own, in the file's order. Kept
   Pokémon get new ids (their notes follow). One main at most. If a write fails, what was added is
   removed. After importing, the dialog resets Apollo's cache (the "aborted" error that reset gives
   in-flight requests is ignored).
@@ -439,7 +443,8 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   (`NoteItem sortable`) within and between boards (drag ids are `<board>|<note>`, since a note can
   match several boards); dropping pins it between the pinned notes around it. The pin button
   (`NoteItem`, every note list) pins to the first board, or to the board it's shown on. Deleting a
-  tag or account `$pull`s it from board filters. Pins and boards aren't in the export file yet.
+  tag or account `$pull`s it from board filters. Boards and pins are in the export file (Export and
+  import).
 - Count tiles (Overdue, Due This Week, High Priority, Open Notes, Stale Counts) jump to their
   section. Sections: Overdue and Due Soon (`DUE_SOON_DAYS` 7), High Priority (High notes not already
   above), By Tag (a card per tag with open notes), Account Summary (count totals without bulk

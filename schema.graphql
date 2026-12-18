@@ -248,6 +248,9 @@ type ImportSummary {
 
   """Built-in medals given the file's targets."""
   changedMedals: Int!
+
+  """Currently Working On boards added (by name; the owner's own are kept)."""
+  newBoards: [String!]!
   newGroups: [String!]!
 
   """Medals of the owner's own added."""

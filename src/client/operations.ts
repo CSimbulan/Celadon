@@ -1479,6 +1479,7 @@ export const ImportSummaryFields = graphql(`
     newGroups
     newTags
     newWishlistColumns
+    newBoards
     newMedals
     changedMedals
     warnings

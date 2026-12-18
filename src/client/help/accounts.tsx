@@ -56,8 +56,8 @@ export const accountsHelp: HelpTopic = {
           <li>
             <Ui>Export Accounts</Ui> downloads a file with every account and everything tracked for
             it (notes, lucky friends, parties, Outbox, Wishlist, Unown, medals, gyms), plus your
-            groups, tags, Wishlist columns and medals. <Ui>Import Accounts</Ui> reads such a file
-            back, here or on another login.
+            groups, tags, Wishlist columns, medals and Currently Working On boards (with which notes
+            are pinned). <Ui>Import Accounts</Ui> reads such a file back, here or on another login.
           </li>
         </HelpList>
       </HelpSection>
@@ -300,13 +300,17 @@ export const importAccountsHelp: HelpTopic = {
             the groups, note tags, Wishlist columns and medals of your own those accounts use and
             you don&apos;t have yet, and medal targets it would change;
           </li>
+          <li>
+            the Currently Working On boards in the file you don&apos;t have a board named like;
+          </li>
           <li>anything in the file it can&apos;t use.</li>
         </HelpList>
       </HelpSection>
       <HelpSection title="Importing">
         <p>
           Each added account comes with everything tracked for it. You keep at most one main
-          account. If anything fails, nothing is added.
+          account. Pinned notes go to the end of their board (your own board where the names match).
+          If anything fails, nothing is added.
         </p>
       </HelpSection>
     </>
