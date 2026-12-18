@@ -802,7 +802,9 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   `PIKACHU_POP_STAR`; 97 in the November 2026 game master, 67 of them Pikachu, plus Armored
   Mewtwo), parsed as entries with `costume: true`. Older costumes the game keeps apart from forms
   (Holiday 2016 Pikachu…) aren't in the game master: they're added from the uploaded pictures
-  (below).
+  (below). Forms whose id ends in a year are costumes too, flag or not (`EVENT_FORM` in
+  `parse.ts`): the game leaves Clone (`CHARIZARD_COPY_2019`, also Venusaur, Blastoise, Pikachu)
+  and Psyduck's `SWIM_2025` unflagged.
   `searchPokemon` leaves costumes out; the details editor's and the Wishlist column form's
   **Costume** box (`CostumePicker` in `OwnedPokemonDetails.tsx`, query `pokemonCostumes(species)`,
   `costumeChoices` in `src/lib/pokemon.ts`) offers them for a plain form or another costume, and
@@ -825,7 +827,9 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
     data has that costume. Ones combined with a form (`pm77.fGALARIAN.cGOFEST_2021…`) are left out.
 - `formOnly` marks a plain entry the game only has in its forms (its game data lists no `_NORMAL`
   form: Vivillon, Unown, Giratina, Zacian, Scatterbug… 54 of them). Search leaves them out (pick
-  the form); saved ones still show. In December 2026, 120 species and forms (mostly Gen 8–9) had no
+  the form); saved ones still show. `unlisted` does the same for forms players never see by that
+  name: the "S" forms of Raikou, Entei, Suicune, Lugia, Ho-Oh, Latias and Latios (`RAIKOU_S`;
+  Unown's S is a letter and stays). In December 2026, 120 species and forms (mostly Gen 8–9) had no
   picture uploaded at all.
 - Move types aren't served either: `src/lib/move-types.ts` is generated from the pokemon-go-api
   repo's `data/gamemaster.json` (`npm run data:move-types`, expects the repo at

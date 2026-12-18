@@ -174,6 +174,21 @@ function iconsOf(variant: ApiVariant) {
   return { icon, shinyIcon };
 }
 
+/**
+ * Event forms the game data doesn't flag isCostume but players see as costumes: their id ends in
+ * the event's year (Charizard's "COPY_2019" Clone, Psyduck's "SWIM_2025").
+ */
+const EVENT_FORM = /_\d{4}$/;
+const isCostumeForm = (f: { form?: string | number; isCostume?: boolean }) =>
+  !!f.isCostume || (typeof f.form === "string" && EVENT_FORM.test(f.form));
+
+/**
+ * Forms the game data has but players never see by that name: the "S" forms of a few legendaries
+ * (Raikou, Lugia, Latios…). Unown's S is a letter, so it stays.
+ */
+const isUnlistedForm = (species: string, form: string) =>
+  form === `${species}_S` && species !== "UNOWN";
+
 /** Every species and form in the API's full list, base form first within each species. */
 export function parsePokemonList(list: unknown): PokemonEntry[] {
   if (!Array.isArray(list)) throw new Error("Expected a list of Pokémon");
@@ -186,11 +201,11 @@ export function parsePokemonList(list: unknown): PokemonEntry[] {
     if (baseTypes.length === 0) continue;
     const pokemonClass = CLASSES[raw.data?.pokemonSettings?.pokemonClass ?? ""] ?? null;
     const formList = raw.data?.formSettings?.forms ?? [];
-    const costumes = new Set(formList.filter((f) => f.isCostume).map((f) => f.form));
+    const costumes = new Set(formList.filter(isCostumeForm).map((f) => f.form));
     // A species the game only has in its forms lists real forms but no "_NORMAL" one (Vivillon's
     // patterns, Giratina's Altered and Origin).
     const formOnly =
-      formList.some((f) => typeof f.form === "string" && !f.isCostume) &&
+      formList.some((f) => typeof f.form === "string" && !isCostumeForm(f)) &&
       !formList.some((f) => typeof f.form === "string" && f.form.endsWith("_NORMAL"));
     const name = speciesName(species);
     const baseDetails = detailsOf(raw);
@@ -226,7 +241,8 @@ export function parsePokemonList(list: unknown): PokemonEntry[] {
         form: label,
         types: types.length > 0 ? types : baseTypes,
         pokemonClass,
-        costume: costumes.has(form),
+        costume: costumes.has(form) || EVENT_FORM.test(form),
+        ...(isUnlistedForm(species, form) ? { unlisted: true } : {}),
         ...iconsOf(variant),
         ...detailsOf(variant, baseDetails),
       });

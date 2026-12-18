@@ -25,6 +25,11 @@ export type PokemonEntry = {
    */
   formOnly?: boolean;
   /**
+   * A form players never see by that name (Raikou's "S"). Left out of search; saved ones still
+   * show.
+   */
+  unlisted?: boolean;
+  /**
    * Icon file names, e.g. "pm19.fALOLA.icon.png" (no URL yet): the game data's own, or once the
    * server has checked them against the uploaded pictures (src/server/pokemon/pictures.ts), the
    * nearest uploaded one, or null when there's none.
@@ -207,7 +212,8 @@ export function editDistance(a: string, b: string, max: number): number {
  * names starting with it, then names containing it, then names a few typos away; base forms before other forms, then by dex,
  * then in the game data's own order (Unown A to Z, then ! and ?). Costumes are left out: they're
  * picked from the Costume box once the Pokémon is chosen (see costumeChoices). So are
- * plain entries the game doesn't have (`formOnly`: pick Vivillon's pattern instead).
+ * plain entries the game doesn't have (`formOnly`: pick Vivillon's pattern instead) and forms
+ * players never see (`unlisted`).
  */
 export function searchPokemon(
   entries: readonly PokemonEntry[],
@@ -218,7 +224,7 @@ export function searchPokemon(
   const dex = /^#?\d+$/.test(query.trim()) ? Number(query.trim().replace("#", "")) : null;
   const scored: { entry: PokemonEntry; score: number }[] = [];
   for (const entry of entries) {
-    if (entry.costume || entry.formOnly) continue;
+    if (entry.costume || entry.formOnly || entry.unlisted) continue;
     if (type && !entry.types.includes(type)) continue;
     const name = fold(entry.name);
     const full = fold(displayName(entry));

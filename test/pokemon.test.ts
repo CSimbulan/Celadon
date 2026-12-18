@@ -13,7 +13,7 @@ import {
   SAVED_TTL_MS,
   CACHE_ID,
 } from "../src/server/pokemon";
-import { costumeChoices } from "../src/lib/pokemon";
+import { costumeChoices, searchPokemon } from "../src/lib/pokemon";
 import { parsePokemonList } from "../src/server/pokemon/parse";
 
 // The uploaded pictures, fixed here so the tests don't follow the owner's real folder (see
@@ -218,6 +218,45 @@ describe("parsePokemonList", () => {
       "PIKACHU_POP_STAR",
       "PIKACHU_GOFEST_2024_STIARA",
     ]);
+  });
+
+  it("treats event-year forms as costumes and leaves legendaries' S forms out of search", () => {
+    const species = (pokemonId: string, dexNumber: number, forms: string[]) => ({
+      pokemonId,
+      dexNumber,
+      data: {
+        pokemonSettings: { type: "POKEMON_TYPE_FIRE" },
+        formSettings: { forms: [`${pokemonId}_NORMAL`, ...forms].map((form) => ({ form })) },
+      },
+      forms: forms.map((form) => ({ form, data: { pokemonSettings: { form } } })),
+    });
+    const entries = parsePokemonList([
+      // Not flagged isCostume, but named after an event's year.
+      species("CHARIZARD", 6, ["CHARIZARD_COPY_2019"]),
+      species("PSYDUCK", 54, ["PSYDUCK_SWIM_2025"]),
+      species("RAIKOU", 243, ["RAIKOU_S"]),
+      species("UNOWN", 201, ["UNOWN_R", "UNOWN_S"]),
+    ]);
+    expect(entries.map((e) => [e.id, e.form, e.costume, !!e.unlisted])).toEqual([
+      ["CHARIZARD", null, false, false],
+      ["CHARIZARD_COPY_2019", "Clone", true, false],
+      ["PSYDUCK", null, false, false],
+      ["PSYDUCK_SWIM_2025", "Swim 2025", true, false],
+      ["RAIKOU", null, false, false],
+      ["RAIKOU_S", "S", false, true],
+      ["UNOWN", null, false, false],
+      ["UNOWN_R", "R", false, false],
+      ["UNOWN_S", "S", false, false],
+    ]);
+    expect(costumeChoices(entries, "CHARIZARD").map((e) => e.id)).toEqual([
+      "CHARIZARD",
+      "CHARIZARD_COPY_2019",
+    ]);
+    const names = (q: string) => searchPokemon(entries, q).map((e) => e.id);
+    expect(names("charizard")).toEqual(["CHARIZARD"]);
+    expect(names("psyduck")).toEqual(["PSYDUCK"]);
+    expect(names("raikou")).toEqual(["RAIKOU"]);
+    expect(names("unown s")[0]).toBe("UNOWN_S");
   });
 
   it("marks plain entries the game only has in their forms", () => {
