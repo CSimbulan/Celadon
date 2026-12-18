@@ -639,6 +639,12 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 - An entry (`MedalProgress`) is a count, or a tier with no count (`progress` null, `tier` set;
   `entryTier` in `src/lib/medals.ts`). `setMedalProgress` takes either; a count above 0 wins and
   clears the tier, and neither deletes the entry. Cells with no count show only the badge.
+- The last column, pinned on the right (`sticky right-0`, its line drawn by `RIGHT_COLUMN_DIVIDER`
+  / `RIGHT_CORNER_DIVIDER` in `TableBox.ts`), is each account's count of medals at Platinum out of
+  all medals (not just those shown); `platinumCount` caches it per account object and medal list,
+  and the Platinum Medals sort uses the same count. From `sm` up only (4rem wide): phones have no
+  room beside the account column, so the name cell shows the count as "(19)" after the name
+  (the name truncates first).
 - Not Platinum Yet hides medals every shown account has finished; the chip search picks
   accounts (account chips) and medals (medal and text chips).
 - Pictures: built-in medals show the game's medal art for their rank (`MedalPicture` in

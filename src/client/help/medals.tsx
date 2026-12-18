@@ -28,6 +28,14 @@ export const medalsHelp: HelpTopic = {
         </p>
       </HelpSection>
 
+      <HelpSection title="Platinum">
+        <p>
+          The last column, which stays in place as you scroll sideways, counts each account&apos;s
+          medals at Platinum out of all medals, whatever the search or filters show. On phones the
+          count is in brackets after the account&apos;s name instead.
+        </p>
+      </HelpSection>
+
       <HelpSection title="Last Updated">
         <p>
           Hover an account&apos;s name to see when any of its medals was last saved, and a cell to
@@ -67,7 +75,10 @@ export const medalsHelp: HelpTopic = {
       </HelpSection>
 
       <HelpSection title="Phones">
-        <p>Phones get the same table, which scrolls both ways; names and medals stay in place.</p>
+        <p>
+          Phones get the same table, which scrolls both ways; names and medals stay in place. The
+          Platinum count shows after each name, as “(19)”.
+        </p>
       </HelpSection>
 
       <SortByHelp

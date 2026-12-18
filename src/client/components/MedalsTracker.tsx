@@ -35,6 +35,8 @@ import {
   HEADER_DIVIDER,
   HEADER_HIGHLIGHT,
   NAME_DIVIDER,
+  RIGHT_CORNER_DIVIDER,
+  RIGHT_COLUMN_DIVIDER,
   useFitHeight,
 } from "./TableBox";
 import { useSavedView, ViewToggle } from "./ViewToggle";
@@ -62,6 +64,12 @@ const MEDAL_COLUMN_REM: Record<View, number> = { compact: 5.5, detailed: 6.5 };
 
 /** The medal picture's size in each view's cells, in pixels. */
 const MEDAL_PICTURE_PX: Record<View, number> = { compact: 40, detailed: 36 };
+
+/**
+ * The pinned Platinum column: from `sm` up only. Phones have no room for it beside the account
+ * column, so they show the count as "(19)" after the name instead.
+ */
+const PLATINUM_COLUMN = "hidden w-16 min-w-16 max-w-16 sm:table-cell";
 
 /** The category header row's height; the medal names' row is pinned just under it. */
 const CATEGORY_ROW = "h-7";
@@ -116,7 +124,7 @@ function AccountName({ account }: { account: Account }) {
   const [title, setTitle] = useState(account.name);
   return (
     <span
-      className="min-w-0 flex-1 truncate"
+      className="min-w-0 truncate"
       title={title}
       onMouseEnter={() =>
         setTitle(`${account.name}\nMedals: ${describeUpdated(account.medalsUpdatedAt)}`)
@@ -129,6 +137,18 @@ function AccountName({ account }: { account: Account }) {
 
 const tierFor = (account: Account, medal: Medal) =>
   entryTier(medal.targets, entryOf(account, medal));
+
+/** Each account's platinum count, worked out once per account object and medal list. */
+const platinumCounts = new WeakMap<Account, { medals: readonly Medal[]; count: number }>();
+
+/** How many of the medals the account has at Platinum (the pinned last column, and the sort). */
+function platinumCount(account: Account, medals: readonly Medal[]): number {
+  const known = platinumCounts.get(account);
+  if (known?.medals === medals) return known.count;
+  const count = medals.filter((m) => tierFor(account, m) === "PLATINUM").length;
+  platinumCounts.set(account, { medals, count });
+  return count;
+}
 
 /** "Not Platinum Yet": medals some account hasn't finished. */
 const unfinished = (medal: Medal, accounts: readonly Account[]) =>
@@ -238,7 +258,8 @@ const MedalCells = memo(function MedalCells({
  * The Medal tracker: accounts (rows, draggable) against medals (columns, grouped by category).
  * Compact cells show the tier reached; Detailed adds the count and a bar to the next tier.
  * Clicking a medal's name edits the medal; clicking a cell opens that account's progress on it.
- * Phones get the same table, scrolling sideways with the account column pinned.
+ * The last column, pinned on the right, counts each account's medals at Platinum.
+ * Phones get the same table, scrolling sideways with the account and Platinum columns pinned.
  * With `scopeId` (/medals/<id>, from the side nav) the accounts are that account or group's.
  */
 export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
@@ -275,7 +296,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     ownLabel: "Medal Order",
     ownByDefault: false,
     extraLabel: "Platinum Medals",
-    extraOf: (a) => (me?.medals ?? []).filter((m) => tierFor(a, m) === "PLATINUM").length,
+    extraOf: (a) => platinumCount(a, me?.medals ?? NONE),
     groupInfo,
   });
   const infoOf = (a: { groupId: string | null }) =>
@@ -518,6 +539,14 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                           </span>
                         </th>
                       ))}
+                      <th
+                        rowSpan={2}
+                        scope="col"
+                        title="How many medals each account has at Platinum"
+                        className={`bg-surface sticky top-0 right-0 z-[3] px-1 align-bottom text-xs font-semibold ${PLATINUM_COLUMN} ${RIGHT_CORNER_DIVIDER}`}
+                      >
+                        <span className="block py-2 text-center">Platinum</span>
+                      </th>
                     </tr>
                     <tr>
                       {groups.map(({ medals }, g) =>
@@ -546,7 +575,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                   </thead>
                   <GroupedRows
                     drag={drag}
-                    colSpan={columns.length + 1}
+                    colSpan={columns.length + 2}
                     renderRow={(account, row) => (
                       <tr ref={row.setNode} style={row.style} className="border-border border-t">
                         <th
@@ -562,7 +591,16 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                           <span className={`flex items-center gap-2 ${TABLE_NAME_WIDTH}`}>
                             {row.grip}
                             <TeamEmblem team={account.team} outline="white" />
-                            <AccountName account={account} />
+                            {/* Phones: the Platinum count right after the name (the name truncates first). */}
+                            <span className="flex min-w-0 flex-1 items-center gap-1">
+                              <AccountName account={account} />
+                              <span
+                                className="text-muted shrink-0 text-xs tabular-nums sm:hidden"
+                                title={`${platinumCount(account, medals)} of ${medals.length} medals at Platinum`}
+                              >
+                                ({platinumCount(account, medals)})
+                              </span>
+                            </span>
                             <span className="shrink-0">{notesButton(account)}</span>
                           </span>
                         </th>
@@ -576,6 +614,15 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                           root={boxRef}
                           onOpen={openCell}
                         />
+                        <td
+                          title={`${account.name}: ${platinumCount(account, medals)} of ${medals.length} medals at Platinum`}
+                          className={`${row.cellBg} sticky right-0 z-[1] px-1 text-center align-middle tabular-nums ${PLATINUM_COLUMN} ${RIGHT_COLUMN_DIVIDER}`}
+                        >
+                          <span className="block font-semibold">
+                            {platinumCount(account, medals)}
+                          </span>
+                          <span className="text-muted block text-xs">of {medals.length}</span>
+                        </td>
                       </tr>
                     )}
                   />
