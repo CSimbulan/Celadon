@@ -24,8 +24,12 @@ export const HEADER_COLUMN_LINE =
 /** The top-left corner cell: both lines (right and bottom). */
 export const CORNER_DIVIDER = "shadow-[inset_-1px_-1px_0_var(--border)]";
 
-/** A column pinned on the right (Medals' Platinum count): its left line. */
-export const RIGHT_COLUMN_DIVIDER = "shadow-[inset_1px_0_0_var(--border)]";
+/**
+ * A column pinned on the right (Medals' Platinum count): its left line. Inside a group's box the
+ * box's right edge is drawn on the same cell, so the line goes in `--cell-line` for it to keep.
+ */
+export const RIGHT_COLUMN_DIVIDER =
+  "shadow-[inset_1px_0_0_var(--border)] [--cell-line:inset_1px_0_0_var(--border)]";
 
 /** That column's header cell: its left line and the header's bottom line. */
 export const RIGHT_CORNER_DIVIDER = "shadow-[inset_1px_-1px_0_var(--border)]";

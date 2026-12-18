@@ -190,9 +190,11 @@ const STICKY_BG_CLIP = "bg-clip-padding";
  * A group's box. Its top and bottom are the tbody's own borders; its sides are drawn by the cells
  * (the name cell's left edge, `groupStripStyle`; the last cell's right edge, here; both edges of
  * the label row), because a table's side border stays behind pinned cells when they scroll, shows
- * through the pinned header, and doubles the name cell's own line.
+ * through the pinned header, and doubles the name cell's own line. A last cell with a line of its
+ * own sets it in `--cell-line` (as `RIGHT_COLUMN_DIVIDER` does) so the edge doesn't replace it.
  */
-const BOX_RIGHT_EDGE = "[&>tr>td:last-child]:shadow-[inset_-2px_0_0_var(--border)]";
+const BOX_RIGHT_EDGE =
+  "[&>tr>td:last-child]:shadow-[inset_-2px_0_0_var(--border),var(--cell-line,0_0_#0000)]";
 const LABEL_RIGHT_EDGE = "shadow-[inset_-2px_0_0_var(--border)]";
 /**
  * The label row's left edge, drawn by the pinned label itself (from 4px inside the cell, `p-1`) so
