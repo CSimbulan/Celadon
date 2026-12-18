@@ -137,7 +137,15 @@ export function checkEmail(email: unknown): string {
   return parse(emailSchema, email);
 }
 
-export async function signUp(input: SignUpInput, baseUrl: string): Promise<SignUpResult> {
+/**
+ * Create an email-and-password account (unconfirmed) and email it a confirmation link.
+ * `honeypot`: Create Account's hidden field was filled in; noted on the user, never refused yet.
+ */
+export async function signUp(
+  input: SignUpInput,
+  baseUrl: string,
+  { honeypot = false }: { honeypot?: boolean } = {},
+): Promise<SignUpResult> {
   const { name, email, password } = checkSignUp(input);
   await connectDb();
 
@@ -161,6 +169,7 @@ export async function signUp(input: SignUpInput, baseUrl: string): Promise<SignU
         sessionVersion: 0,
         signInMethods: ["password"],
         image: null,
+        ...(honeypot ? { signUpHoneypot: true } : {}),
       })
     ).toObject() as UserDoc;
   } catch (err) {

@@ -21,6 +21,10 @@ test("sign up, confirm the email, sign out and sign in with the password", async
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
   await expect(page.getByText(`Confirm your email: we sent a link to ${email}.`)).toBeVisible();
+  // Send Feedback waits for a confirmed email (bots signed up with addresses they can't open).
+  await page.goto("/feedback");
+  await expect(page.getByText(/Confirm your email to send feedback/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send Feedback" })).toHaveCount(0);
 
   const res = await request.get(`/api/dev/last-email?to=${encodeURIComponent(email)}`);
   expect(res.ok()).toBe(true);
@@ -33,6 +37,8 @@ test("sign up, confirm the email, sign out and sign in with the password", async
   await page.getByRole("link", { name: "Go to Celadon" }).click();
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByText("Confirm your email")).toHaveCount(0);
+  await page.goto("/feedback");
+  await expect(page.getByRole("button", { name: "Send Feedback" })).toBeVisible();
 
   await page.getByRole("button", { name: "Account Menu" }).click();
   await page.getByRole("menuitem", { name: "Sign Out" }).click();

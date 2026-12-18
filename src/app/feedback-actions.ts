@@ -4,6 +4,7 @@ import type { FeedbackType } from "@/lib/feedback";
 import { contactEmail } from "@/server/env";
 import { sendFeedback } from "@/server/feedback";
 import { auth } from "@/server/auth/config";
+import { HONEYPOT_FIELD, honeypotFilled } from "@/lib/honeypot";
 import { field, kept, type FormState } from "./form-data";
 
 // The Send Feedback form's server action (see src/server/feedback.ts).
@@ -31,6 +32,7 @@ export async function sendFeedbackAction(_prev: FormState, formData: FormData): 
       theme: field(formData, "theme"),
       from: field(formData, "from"),
     },
+    { honeypot: honeypotFilled(formData.get(HONEYPOT_FIELD)) },
   );
   switch (result.status) {
     case "sent":
@@ -49,5 +51,10 @@ export async function sendFeedbackAction(_prev: FormState, formData: FormData): 
       };
     case "no-user":
       return { error: "Sign in first.", values };
+    case "unconfirmed":
+      return {
+        error: "Confirm your email first: open the link we sent you, then send this again.",
+        values,
+      };
   }
 }

@@ -84,6 +84,14 @@ describe("signing up with email and password", () => {
     expect(outbox[0].subject).toBe("Confirm your email for Celadon");
     expect(outbox[0].text).toContain(`${BASE}/verify-email?token=`);
     expect((await currentSessionState(user._id.toString()))?.verified).toBe(false);
+    expect(user.signUpHoneypot).toBeUndefined();
+  });
+
+  it("notes a filled-in honeypot on the account, but still creates it", async () => {
+    const result = await signUp(SIGN_UP, BASE, { honeypot: true });
+    expect(result.status).toBe("created");
+    expect((await userByEmail("ann@example.com")).signUpHoneypot).toBe(true);
+    expect(outbox).toHaveLength(1);
   });
 
   it("confirms the email once per link", async () => {

@@ -21,6 +21,7 @@ import { HOME_PATH, safeReturnPath } from "@/lib/return-path";
 import { deleteUser } from "@/server/delete-user";
 import { configuredSiteUrl } from "@/server/env";
 import { clientIp, FORM_LIMITS, hitLimit, TOO_MANY_FROM_NETWORK } from "@/server/rate-limit";
+import { HONEYPOT_FIELD, honeypotFilled } from "@/lib/honeypot";
 import { auth, signIn, signOut, TOO_MANY_ATTEMPTS } from "@/server/auth/config";
 import { field, kept, type FormState } from "./form-data";
 
@@ -119,8 +120,10 @@ export async function signUpAction(_prev: FormState, formData: FormData): Promis
   if (await overFormLimit("signUp")) {
     return { error: TOO_MANY_FROM_NETWORK, values: kept(formData, ["name", "email"]) };
   }
+  const honeypot = honeypotFilled(formData.get(HONEYPOT_FIELD));
+  if (honeypot) console.warn("[bot-check] Create Account's honeypot was filled in");
   try {
-    const result = await signUp(input, await baseUrl());
+    const result = await signUp(input, await baseUrl(), { honeypot });
     if (result.status === "check-inbox") {
       const values = kept(formData, ["name", "email"]);
       return result.email === "failed"

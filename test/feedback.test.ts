@@ -120,6 +120,7 @@ describe("sendFeedback", () => {
       "Theme: dark",
       "Page: /lucky",
       `App Version: ${appVersion()}`,
+      "Bot Check: Passed",
     ]) {
       expect(email.text).toContain(text);
     }
@@ -128,13 +129,12 @@ describe("sendFeedback", () => {
     expect(email.html).toContain("it was gone");
   });
 
-  it("leaves out Reply-To when the sender doesn't want a reply, and marks unconfirmed emails", async () => {
-    const id = await makeUser({ emailVerifiedAt: null });
+  it("leaves out Reply-To when the sender doesn't want a reply", async () => {
+    const id = await makeUser();
     await sendFeedback(id, { ...BUG, type: "OTHER", allowReply: false, area: "" }, {});
     const email = outbox[0]!;
     expect(email.replyTo).toBeUndefined();
     expect(email.subject).toBe("[Celadon Feedback] Pairs <b>vanish</b>");
-    expect(email.text).toContain("ash@example.com (not confirmed)");
     expect(email.text).toContain("Area: Not given");
     expect(email.text).toContain("Browser: Unknown");
     expect(email.text).not.toContain("Steps to Reproduce");
@@ -151,6 +151,25 @@ describe("sendFeedback", () => {
     });
     expect(await sendFeedback("not-an-id", BUG, {})).toEqual({ status: "no-user" });
     expect(outbox).toHaveLength(0);
+  });
+
+  it("refuses an unconfirmed email without sending or counting it", async () => {
+    const id = await makeUser({ emailVerifiedAt: null });
+    expect(await sendFeedback(id, BUG, {})).toEqual({ status: "unconfirmed" });
+    expect(outbox).toHaveLength(0);
+    // Once confirmed, the hour's 5 are all still there.
+    await UserModel.updateOne({ _id: id }, { emailVerifiedAt: new Date() });
+    for (let i = 0; i < 5; i++) expect((await sendFeedback(id, BUG, {})).status).toBe("sent");
+  });
+
+  it("reports a filled-in honeypot, on this form or at Create Account, but still sends", async () => {
+    const id = await makeUser({ signUpHoneypot: true });
+    expect(await sendFeedback(id, BUG, {}, { honeypot: true })).toEqual({ status: "sent" });
+    expect(outbox[0]!.text).toContain(
+      "Bot Check: Honeypot filled on this form; honeypot filled at Create Account",
+    );
+    await sendFeedback(id, BUG, {});
+    expect(outbox[1]!.text).toContain("Bot Check: Honeypot filled at Create Account");
   });
 
   it("allows 5 a user an hour", async () => {

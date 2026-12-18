@@ -15,6 +15,7 @@ import {
 import type { FormState } from "@/app/form-data";
 import { deleteUserHelp } from "../help/profile";
 import { Dialog } from "./Dialog";
+import { HoneypotField } from "./HoneypotField";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
 
@@ -58,7 +59,8 @@ export function PasswordSignInForm({ next }: { next?: string | null }) {
 export function SignUpForm() {
   const [state, action, pending] = useActionState(signUpAction, null);
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form action={action} className="relative flex flex-col gap-3">
+      <HoneypotField />
       <Feedback state={state} />
       <TextField
         name="name"
@@ -223,6 +225,27 @@ export function ConfirmEmailBanner({ email }: { email: string }) {
         <X size={16} aria-hidden />
       </button>
     </div>
+  );
+}
+
+/**
+ * In place of the Send Feedback form for someone whose email isn't confirmed: only confirmed
+ * accounts can send feedback. Resend Link emails the confirmation link again.
+ */
+export function ConfirmEmailToSend({ email }: { email: string }) {
+  const [state, action, pending] = useActionState(resendVerificationAction, null);
+  return (
+    <form action={action} className="flex flex-col items-start gap-3">
+      <p className="text-sm">
+        Confirm your email to send feedback: open the link we sent to{" "}
+        <span className="font-medium break-all">{email}</span>, then come back to this page.
+      </p>
+      {state?.error && <Alert tone="error">{state.error}</Alert>}
+      {state?.message && <Alert tone="success">{state.message}</Alert>}
+      <button type="submit" className={button.cancel} disabled={pending}>
+        Resend Link
+      </button>
+    </form>
   );
 }
 

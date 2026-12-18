@@ -112,7 +112,8 @@ export const feedbackHelp: HelpTopic = {
     <>
       <p>
         Tell the owner about a bug, an idea or anything else. It&apos;s sent by email, and you can
-        send up to 5 an hour.
+        send up to 5 an hour. You need to confirm your email first: until then the page asks you to,
+        and <Ui>Resend Link</Ui> emails the confirmation link again.
       </p>
 
       <HelpSection title="Fields">

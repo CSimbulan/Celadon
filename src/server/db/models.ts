@@ -34,6 +34,8 @@ export interface UserDoc extends Timestamps {
   signInMethods?: string[];
   /** Whether their Wishlist has been given its default columns (only ever once). */
   wishlistSeeded?: boolean;
+  /** True when Create Account's honeypot was filled in (src/lib/honeypot.ts): likely a bot. */
+  signUpHoneypot?: boolean;
   /** Whether they've been given the default note tags, and their notes' old categories turned
    * into tags (only ever once). */
   noteTagsSeeded?: boolean;
@@ -369,6 +371,7 @@ const userSchema = new Schema<UserDoc>(
     sessionVersion: { type: Number },
     signInMethods: { type: [String], default: undefined },
     wishlistSeeded: { type: Boolean },
+    signUpHoneypot: { type: Boolean },
     noteTagsSeeded: { type: Boolean },
     homeSettings: {
       type: new Schema(

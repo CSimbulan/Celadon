@@ -370,6 +370,13 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   `CONTACT_EMAIL` in `.env.local` and run `npm run dev:memory:email`.
 - Limit: 5 per signed-in user per hour (`FORM_LIMITS.feedback`, keyed by user id, so it also
   applies locally). Nothing is stored apart from that count. `/privacy` describes what's sent.
+- Only confirmed emails can send (`sendFeedback` returns `unconfirmed`; the page shows
+  `ConfirmEmailToSend` with Resend Link instead of the form): bots signed up with addresses they
+  couldn't open and sent feedback through it.
+- Honeypot (`src/lib/honeypot.ts`, `HoneypotField`): a hidden `website` field on Create Account
+  and Send Feedback. **Report-only for now**: a filled one logs `[bot-check]`, sets
+  `signUpHoneypot` on the user at Create Account, and adds a "Bot Check" line to the feedback
+  email; nothing is refused. A to-do card is to look at the bot accounts and decide on blocking.
 
 ## Notes and tags
 

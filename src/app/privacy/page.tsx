@@ -31,7 +31,9 @@ export default function PrivacyPage() {
         <strong>Your account.</strong> Your name and email address. If you sign up with an email and
         password, we store a scrambled form of the password (a scrypt hash), never the password
         itself. If you sign in with Google, we receive your name, email address and profile picture
-        from Google. We record whether your email address is confirmed and which ways you sign in.
+        from Google. We record whether your email address is confirmed and which ways you sign in,
+        and whether the sign-up form&apos;s hidden anti-spam field (which people never see) was
+        filled in.
       </p>
       <p>
         <strong>What you enter.</strong> The Pokémon GO account details you add to Celadon, such as
@@ -53,8 +55,9 @@ export default function PrivacyPage() {
       <p>
         <strong>Feedback you send.</strong> When you use Send Feedback, what you write is emailed to
         us with your name, email address and account ID, the page you came from, and technical
-        details: your browser and device, window size, color theme, and which version of Celadon you
-        were using. It&apos;s kept in our inbox, not in Celadon&apos;s database.
+        details: your browser and device, window size, color theme, which version of Celadon you
+        were using, and whether a hidden anti-spam field was filled in. It&apos;s kept in our inbox,
+        not in Celadon&apos;s database.
       </p>
       <p>
         <strong>Security records.</strong> To keep accounts safe we briefly keep:

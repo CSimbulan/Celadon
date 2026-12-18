@@ -13,6 +13,7 @@ import {
   FEEDBACK_TYPES,
   type FeedbackType,
 } from "@/lib/feedback";
+import { HoneypotField } from "./HoneypotField";
 import { TextField } from "./TextField";
 import { Alert, button, CharCount, textareaClass } from "./ui";
 
@@ -201,11 +202,12 @@ export function FeedbackForm({
     setRound(round + 1);
   }
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form action={action} className="relative flex flex-col gap-4">
       {state?.error && <Alert tone="error">{state.error}</Alert>}
       {state?.message && <Alert tone="success">{state.message}</Alert>}
       <Fields key={round} values={state?.values} defaultArea={defaultArea} email={email} />
       <Diagnostics from={from} />
+      <HoneypotField />
       <p className="text-muted text-xs">
         Included automatically: your browser and device, screen size, theme, the page you came from
         and the app version.
