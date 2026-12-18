@@ -26,6 +26,7 @@ import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { BattlePartyDialog, partySummary, type PartyTarget } from "./BattlePartyDialog";
 import { NotesDialog } from "./Notes";
+import { NotesName } from "./NotesName";
 import { RatingLetter } from "./RatingLetter";
 import { toView } from "./OwnedPokemon";
 import { PartyTypeBadge, PokemonAvatar } from "./PokemonBadges";
@@ -237,20 +238,12 @@ function PartyIcons({
 /**
  * The account column's content width in each view (inside the cell's padding), the same for every
  * account, so the column doesn't grow or shrink with the longest name on the page. It holds the
- * grip (28px), the team emblem (16px) and two 8px gaps, then the name: about 148px in Large (a
- * typical 15-character trainer name), 84px in Small (its cells are narrower) and, beside the notes
- * button and its count, about 120px in Compact. Longer names end in "…" (AccountName).
+ * grip (28px), the team emblem (16px) and two 8px gaps, then the name (which opens the notes, with
+ * the open count in a circle on its corner; NotesName): about 148px in Large (a typical
+ * 15-character trainer name), 84px in Small (its cells are narrower) and 132px in Compact. Longer
+ * names end in "…".
  */
-const NAME_CELL_WIDTH: Record<View, string> = { large: "w-52", small: "w-36", compact: "w-56" };
-
-/** An account's name in the grid, cut short with "…" when it doesn't fit; whole on hover. */
-function AccountName({ name }: { name: string }) {
-  return (
-    <span className="max-w-full min-w-0 truncate" title={name}>
-      {name}
-    </span>
-  );
-}
+const NAME_CELL_WIDTH: Record<View, string> = { large: "w-52", small: "w-36", compact: "w-48" };
 
 /**
  * Party icon sizes in pixels, the same on every screen (the grid and the phone list), whether the
@@ -354,8 +347,10 @@ export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
     (search.searchesPokemon && !partyMatches(account, p.type));
   const needingWork = allParties.filter((p) => needsWork(p.rating)).length;
 
+  const openBattleNotes = (account: Account) =>
+    account.notes.filter((n) => noteOnPage(n, "BATTLE") && !n.done).length;
   const notesButton = (account: Account) => {
-    const open = account.notes.filter((n) => noteOnPage(n, "BATTLE") && !n.done).length;
+    const open = openBattleNotes(account);
     return (
       <button
         type="button"
@@ -526,20 +521,14 @@ export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
                           <span className={`flex items-center gap-2 ${NAME_CELL_WIDTH[view]}`}>
                             {row.grip}
                             {teamEmblem(account)}
-                            {view !== "compact" ? (
-                              // The party icons views have tall cells: the notes go under the name.
-                              <span className="flex min-w-0 flex-1 flex-col items-start">
-                                <AccountName name={account.name} />
-                                <span className="-ml-1.5">{notesButton(account)}</span>
-                              </span>
-                            ) : (
-                              <>
-                                <span className="flex min-w-0 flex-1">
-                                  <AccountName name={account.name} />
-                                </span>
-                                <span className="shrink-0">{notesButton(account)}</span>
-                              </>
-                            )}
+                            <span className="flex min-w-0 flex-1">
+                              <NotesName
+                                name={account.name}
+                                open={openBattleNotes(account)}
+                                label="Battle"
+                                onOpen={() => setNotesFor(account.id)}
+                              />
+                            </span>
                           </span>
                         </th>
                         {PARTY_TYPES.map((type) => {

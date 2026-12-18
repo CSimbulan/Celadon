@@ -128,6 +128,7 @@ export const battlePartiesHelp: HelpTopic = {
 
       <NotesButtonHelp
         tab="Battle Parties"
+        names="table"
         extra="Here they're all the account's Battle notes, each showing its party type; one written here is on no type. A party's own notes are in Edit Party."
       />
 

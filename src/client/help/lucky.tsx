@@ -81,10 +81,7 @@ export const luckyChartHelp: HelpTopic = {
         picks="Every chip widens the search. Only rows (and cards) are narrowed: every account stays a column, and on phones in the list."
       />
 
-      <NotesButtonHelp
-        tab="Lucky Chart"
-        extra="In the table it's beside each name; cards show only the count."
-      />
+      <NotesButtonHelp tab="Lucky Chart" names="table" extra="Cards show only the count." />
 
       <BulkAccountsHelp />
 

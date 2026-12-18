@@ -111,7 +111,7 @@ export const wishlistHelp: HelpTopic = {
         picks="Account, group and team chips pick the rows; tag, column tag and text chips pick the columns."
       />
 
-      <NotesButtonHelp tab="Wishlist" />
+      <NotesButtonHelp tab="Wishlist" names="table" />
       <GroupFiltersHelp />
       <BulkAccountsHelp />
 

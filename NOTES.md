@@ -369,6 +369,11 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 
 ## Notes and tags
 
+- In the tables' row headers (Battle Parties grid, Lucky Chart table, Wishlist List, Unown table,
+  Medals) the account's name is the notes button (`NotesName.tsx`): clicking it opens the page's
+  notes, and open notes show as a small gold circle with their count on the name's top right
+  corner (the same badge as a Pokémon tile's note count). Its accessible name stays "<Page>
+  notes for <name> (N open)". Phone lists and cards keep the note icon button.
 - A note belongs to one account and one tab, has High/Normal priority, any number of the owner's tags (`tagIds`) and
   an optional due date (`dueAt`, shown "Finish by: Aug 8 7:00 PM" in the viewer's time zone, red
   when overdue). It's picked as a date and an hour (`DueDateFields` in `Notes.tsx`).
@@ -469,7 +474,7 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   The grid scrolls inside a box about a screen tall, so its header row and account column stay
   in place (sticky). Hovering a type badge or account name lights its whole column or row.
   The account column is one fixed width per view (`NAME_CELL_WIDTH`: Large 232px, Small 168px,
-  Compact 248px with padding), so it doesn't change with the longest name or when the grip goes
+  Compact 216px with padding; the name opens the notes, so there's no note button beside it), so it doesn't change with the longest name or when the grip goes
   (search); names that don't fit end in "…", whole on hover. Its padding matches Medals and the
   Wishlist (`px-2 sm:px-3`).
 - Battle party ranks (`src/lib/battle.ts`): S, A, B, C, D, best first; C, D and unrated count as
@@ -618,7 +623,7 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   table, scrolling both ways in a box that ends on screen (`useFitHeight`, `TableBox.ts`, shared
   with Battle Parties).
 - The account column is one fixed width (`TABLE_NAME_WIDTH` in `DraggableRows.tsx`, shared with
-  the Wishlist: 264px with padding from `sm` up, 208px on phones), so it doesn't change with the
+  the Wishlist: 216px with padding from `sm` up, 176px on phones; the name itself opens the notes), so it doesn't change with the
   longest name or when the grip goes (search); names that don't fit end in "…", whole on hover.
   Padding `px-2 sm:px-3`, as in Battle Parties.
 - Speed with many accounts: each row's cells are one memoized `MedalCells`, an account's entries

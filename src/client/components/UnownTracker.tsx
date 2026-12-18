@@ -21,6 +21,7 @@ import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { Dialog } from "./Dialog";
 import { NotesDialog } from "./Notes";
+import { NotesName } from "./NotesName";
 import { TeamEmblem } from "./TeamChip";
 import { groupStripStyle, nameWithGroup, useGroupInfo } from "./Groups";
 import { useAccountsOnlySearch } from "./AccountSearch";
@@ -285,8 +286,16 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
                         <span className="flex items-center gap-2">
                           {row.grip}
                           {teamDot(account)}
-                          <span className="max-w-40 truncate">{account.name}</span>
-                          {notesButton(account)}
+                          <span className="flex max-w-44 min-w-0">
+                            <NotesName
+                              name={account.name}
+                              open={
+                                account.notes.filter((n) => n.tab === "UNOWN" && !n.done).length
+                              }
+                              label="Unown"
+                              onOpen={() => setNotesFor(account.id)}
+                            />
+                          </span>
                         </span>
                       </th>
                       {UNOWN_LETTERS.map((l) => (

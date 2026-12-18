@@ -63,7 +63,7 @@ export const unownHelp: HelpTopic = {
         picks="Every chip widens the search: Ash + Misty shows both. Accounts that don't match are hidden."
       />
 
-      <NotesButtonHelp tab="Unown" />
+      <NotesButtonHelp tab="Unown" names="table" />
       <BulkAccountsHelp />
       <DraggingHelp handle="row" own="Unown Order" />
       <SideNavFilterHelp />

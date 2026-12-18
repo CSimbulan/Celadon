@@ -231,14 +231,41 @@ export function SideNavFilterHelp({ extra }: { extra?: ReactNode }) {
   );
 }
 
-/** The note button beside each account, for this page's tab. */
-export function NotesButtonHelp({ tab, extra }: { tab: string; extra?: ReactNode }) {
+/**
+ * How to open an account's notes for this page's tab: its name in the table (`names`: "only" when
+ * the page is just a table, "table" when other views use the note button), or the note button.
+ */
+export function NotesButtonHelp({
+  tab,
+  names,
+  extra,
+}: {
+  tab: string;
+  names?: "only" | "table";
+  extra?: ReactNode;
+}) {
   return (
     <HelpSection title="Notes">
       <p>
-        The note button (<InlineIcon icon={StickyNote} /> with the number of open notes) beside each
-        account opens its notes for this tab, {tab}. Notes can be High priority, have tags and a due
-        date, and open ones show on Home. The ? in the notes dialog explains the rest.
+        {names === "only" ? (
+          <>Click an account&apos;s name to open its notes for this tab, {tab}.</>
+        ) : names === "table" ? (
+          <>
+            In the table, click an account&apos;s name to open its notes for this tab, {tab};
+            elsewhere use the note button (
+            <InlineIcon icon={StickyNote} /> with the number of open notes).
+          </>
+        ) : (
+          <>
+            The note button (<InlineIcon icon={StickyNote} /> with the number of open notes) beside
+            each account opens its notes for this tab, {tab}.
+          </>
+        )}{" "}
+        {names
+          ? "A small yellow circle on the name's corner shows how many of its notes are open. "
+          : ""}
+        Notes can be High priority, have tags and a due date, and open ones show on Home. The ? in
+        the notes dialog explains the rest.
         {extra ? <> {extra}</> : null}
       </p>
     </HelpSection>

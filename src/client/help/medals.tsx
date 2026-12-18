@@ -94,7 +94,7 @@ export const medalsHelp: HelpTopic = {
         picks="Medal suggestions are offered too. Account, group and team chips pick the rows; medal and text chips pick the columns. An account shows if a chip picked it or any of its medals matches."
       />
 
-      <NotesButtonHelp tab="Medals" />
+      <NotesButtonHelp tab="Medals" names="only" />
       <BulkAccountsHelp />
       <DraggingHelp handle="row" own="Medal Order" />
       <SideNavFilterHelp />

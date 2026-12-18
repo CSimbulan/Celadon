@@ -9,6 +9,7 @@ import { luckyChartHelp } from "../help/lucky";
 import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { NotesDialog } from "./Notes";
+import { NotesName } from "./NotesName";
 import { TeamEmblem } from "./TeamChip";
 import { AccountCardShell } from "./AccountCardShell";
 import { LuckyFriends } from "./LuckyFriends";
@@ -484,8 +485,16 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
                               <span className="flex items-center gap-2">
                                 {sortable.grip}
                                 <TeamEmblem team={row.team} outline="white" />
-                                <span className="max-w-40 truncate">{row.name}</span>
-                                {notesButton({ account: row })}
+                                <span className="flex max-w-44 min-w-0">
+                                  <NotesName
+                                    name={row.name}
+                                    open={
+                                      row.notes.filter((n) => n.tab === "LUCKY" && !n.done).length
+                                    }
+                                    label="Lucky"
+                                    onOpen={() => setNotesFor(row.id)}
+                                  />
+                                </span>
                               </span>
                             </th>
                             {columns.map((col) => (

@@ -46,6 +46,7 @@ import {
   useGroupInfo,
 } from "./Groups";
 import { NotesDialog } from "./Notes";
+import { NotesName } from "./NotesName";
 import { PokemonAvatar } from "./PokemonBadges";
 import { ACCOUNT_CARD_REM } from "./PokemonTile";
 import { useBulkFilter } from "./BulkToggle";
@@ -401,13 +402,14 @@ export function WishlistTracker({ scopeId, pageId }: { scopeId?: string; pageId?
                           <span className={`flex items-center gap-2 ${TABLE_NAME_WIDTH}`}>
                             {row.grip}
                             <TeamEmblem team={account.team} outline="white" />
-                            <span className="min-w-0 flex-1 truncate" title={account.name}>
-                              {account.name}
-                            </span>
-                            {notesButton(
-                              account,
-                              "text-muted hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1",
-                            )}
+                            <NotesName
+                              name={account.name}
+                              open={
+                                account.notes.filter((n) => n.tab === "WISHLIST" && !n.done).length
+                              }
+                              label="Wishlist"
+                              onOpen={() => setNotesFor(account.id)}
+                            />
                           </span>
                         </th>
                         {shownColumns.map((c, i) => (

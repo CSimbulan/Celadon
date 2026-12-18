@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@apollo/client/react";
-import { Medal as MedalIcon, Plus, StickyNote } from "lucide-react";
+import { Medal as MedalIcon, Plus } from "lucide-react";
 import Link from "next/link";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { MedalFieldsFragment, MedalsQuery as MedalsData } from "@/gql/graphql";
@@ -24,6 +24,7 @@ import { MedalPicture, NextTierBar, TierBadge } from "./MedalBadges";
 import { formatNumber, MedalDialog } from "./MedalDialog";
 import { MedalProgressDialog } from "./MedalProgressDialog";
 import { NotesDialog } from "./Notes";
+import { NotesName } from "./NotesName";
 import { TeamEmblem } from "./TeamChip";
 import { groupStripStyle, useGroupInfo } from "./Groups";
 import { useBulkFilter } from "./BulkToggle";
@@ -115,25 +116,6 @@ function entryOf(account: Account, medal: Medal): MedalEntry {
 /** When an account's entry on a medal was last saved, or null when it has none. */
 const updatedAtOf = (account: Account, medal: Medal) =>
   account.medalProgress.find((p) => p.medalKey === medal.id)?.updatedAt ?? null;
-
-/**
- * The account's name, whose hover text also says when its medals were last saved (worked out on
- * hover, so "5 minutes ago" is never stale; like the Accounts tab's counts).
- */
-function AccountName({ account }: { account: Account }) {
-  const [title, setTitle] = useState(account.name);
-  return (
-    <span
-      className="min-w-0 truncate"
-      title={title}
-      onMouseEnter={() =>
-        setTitle(`${account.name}\nMedals: ${describeUpdated(account.medalsUpdatedAt)}`)
-      }
-    >
-      {account.name}
-    </span>
-  );
-}
 
 const tierFor = (account: Account, medal: Medal) =>
   entryTier(medal.targets, entryOf(account, medal));
@@ -399,21 +381,6 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     );
   }
 
-  const notesButton = (account: Account) => {
-    const count = account.notes.filter((n) => n.tab === "MEDALS" && !n.done).length;
-    return (
-      <button
-        type="button"
-        onClick={() => setNotesFor(account.id)}
-        aria-label={`Medal notes for ${account.name}${count ? ` (${count} open)` : ""}`}
-        className="text-muted hover:text-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-1"
-      >
-        <StickyNote size={15} aria-hidden />
-        {count > 0 && <span className="text-foreground text-xs font-semibold">{count}</span>}
-      </button>
-    );
-  };
-
   return (
     <div className="flex flex-col gap-6">
       <HeadingRow help={medalsHelp}>
@@ -593,7 +560,15 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                             <TeamEmblem team={account.team} outline="white" />
                             {/* Phones: the Platinum count right after the name (the name truncates first). */}
                             <span className="flex min-w-0 flex-1 items-center gap-1">
-                              <AccountName account={account} />
+                              <NotesName
+                                name={account.name}
+                                open={
+                                  account.notes.filter((n) => n.tab === "MEDALS" && !n.done).length
+                                }
+                                label="Medal"
+                                onOpen={() => setNotesFor(account.id)}
+                                hint={() => `Medals: ${describeUpdated(account.medalsUpdatedAt)}`}
+                              />
                               <span
                                 className="text-muted shrink-0 text-xs tabular-nums sm:hidden"
                                 title={`${platinumCount(account, medals)} of ${medals.length} medals at Platinum`}
@@ -601,7 +576,6 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                                 ({platinumCount(account, medals)})
                               </span>
                             </span>
-                            <span className="shrink-0">{notesButton(account)}</span>
                           </span>
                         </th>
                         <MedalCells
