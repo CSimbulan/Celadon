@@ -74,7 +74,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await dialog.getByLabel("Attack IV").fill("16");
   await dialog.getByLabel("Defense IV").fill("15");
   await dialog.getByLabel("HP IV").fill("15");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     dialog.getByText("Check Charizard's details. Attack IV: IVs go from 0 to 15"),
   ).toBeVisible();
@@ -100,7 +100,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await page.getByRole("option", { name: "Fire Spin" }).click();
   await dialog.getByLabel("Charged Move", { exact: true }).click();
   await page.getByRole("option", { name: "Blast Burn (Elite)" }).click();
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("37 of 38 parties need work")).toBeVisible();
 
