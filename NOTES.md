@@ -475,6 +475,11 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   last (the owner's choice), then `GENERIC` (GraphQL enum `BattlePartyType`, page
   `/battle/generic`, Poké Ball badge `PartyTypeBadge`). Party pickers search every Pokémon; the
   "Only <type> type" checkbox narrows to the party's type (`pickerType`; none for Generic). Use `PokemonType` only for Pokémon themselves (search filters, types).
+- Edit Party (`BattlePartyDialog.tsx`, main grid and type pages): each saved Pokémon's notes button
+  (`PokemonNotesButton`, open count beside it) opens `PokemonNotesDialog`, that Pokémon's notes
+  and Add Note (save-as-you-go, Exit only). Pokémon added in the same edit have it disabled until
+  the party is saved (`savedIds`). Members kept before notes existed get an id when the editor
+  opens, saved quietly, as `PokemonDetailsDialog` does.
 - Import Pokémon (Edit Party, `ImportFromParty` in `BattlePartyDialog.tsx`): copies Pokémon from
   another of the same account's parties (`importSources`: the other types with Pokémon). The
   owner ticks which to bring (`importChoices`: ones already in the party, by `ownedKey`, start

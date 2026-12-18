@@ -1,6 +1,6 @@
 // Help for Battle Parties: the grid, the type pages, and the party and Pokémon dialogs.
 
-import { ChevronDown, ChevronUp, Import, Pencil, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Import, Pencil, StickyNote, X } from "lucide-react";
 import { HelpList, HelpSection, InlineIcon, Ui, type HelpTopic } from "./parts";
 import {
   BulkAccountsHelp,
@@ -262,6 +262,11 @@ export const editPartyHelp: HelpTopic = {
             Dynamax and Gigantamax rule each other out.
           </li>
           <li>
+            <InlineIcon icon={StickyNote} /> opens that Pokémon&apos;s own notes, with the count of
+            open ones beside it. It&apos;s greyed out for a Pokémon added since the party was last
+            saved: save the party first.
+          </li>
+          <li>
             <InlineIcon icon={ChevronUp} />
             <InlineIcon icon={ChevronDown} /> move a Pokémon up or down the party, and{" "}
             <InlineIcon icon={X} /> removes it.
@@ -282,6 +287,25 @@ export const editPartyHelp: HelpTopic = {
           Pokémon&apos;s card.
         </p>
       </HelpSection>
+    </>
+  ),
+};
+
+/** Help for one party Pokémon's notes, opened from its notes button in Edit Party. */
+export const pokemonNotesHelp: HelpTopic = {
+  title: "Pokémon Notes",
+  body: (
+    <>
+      <p>
+        Notes on one Pokémon in this party. <Ui>Add Note</Ui> opens a dialog to write one; it&apos;s
+        on the party&apos;s type (Battle Parties › Fire) and names this Pokémon. Notes save as soon
+        as you add or change them, without the party&apos;s <Ui>Save</Ui>, so there&apos;s only{" "}
+        <Ui>Exit</Ui>.
+      </p>
+      <p>
+        They&apos;re also listed in the party&apos;s notes and counted on the Pokémon&apos;s card on
+        the type page.
+      </p>
     </>
   ),
 };

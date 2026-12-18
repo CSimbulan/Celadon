@@ -9,7 +9,13 @@ import {
   manageGroupsHelp,
   newGroupHelp,
 } from "./accounts";
-import { battlePartiesHelp, battleTypeHelp, editPartyHelp, pokemonDetailsHelp } from "./battle";
+import {
+  battlePartiesHelp,
+  battleTypeHelp,
+  editPartyHelp,
+  pokemonDetailsHelp,
+  pokemonNotesHelp,
+} from "./battle";
 import { gymHelp, gymsHelp } from "./gyms";
 import { customizeHomeHelp, homeHelp, workingOnBoardHelp } from "./home";
 import { luckyChartHelp, luckyPairsHelp } from "./lucky";
@@ -40,6 +46,7 @@ const TOPICS: HelpTopic[] = [
   battleTypeHelp("Fire"),
   battleTypeHelp("Generic"),
   editPartyHelp,
+  pokemonNotesHelp,
   pokemonDetailsHelp(true),
   pokemonDetailsHelp(false),
   outboxHelp(false),

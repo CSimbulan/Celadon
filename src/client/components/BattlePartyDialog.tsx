@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@apollo/client/react";
-import { ArrowDown, ArrowUp, ChevronDown, Import, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Import, StickyNote, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { NoteFieldsFragment } from "@/gql/graphql";
@@ -19,7 +19,7 @@ import {
 import { BATTLE_FLAGS, ownedPokemon, PARTY_FLAGS } from "@/lib/owned-pokemon";
 import { noteOnPage } from "@/lib/notes";
 import { BattlePartiesQuery, SetBattlePartyMutation } from "../operations";
-import { editPartyHelp } from "../help/battle";
+import { editPartyHelp, pokemonNotesHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
 import { AddNoteButton, NoteItem, useReportUnsaved, useUnsavedNotesGuard } from "./Notes";
 import {
@@ -49,7 +49,8 @@ export type PartyTarget = {
 /**
  * Edit one account's party for one type: add attackers (the picker offers that type unless "Show
  * all types" is ticked), tag them, reorder or remove them, and rate the party. Saves on Save;
- * leaving with changes (or an unsaved note) asks "Discard Changes?" first.
+ * leaving with changes (or an unsaved note) asks "Discard Changes?" first. Each saved Pokémon's
+ * notes button opens its own notes (PokemonNotesDialog).
  */
 export function BattlePartyDialog({
   target,
@@ -117,8 +118,16 @@ function PartyEditor({
   onClose: () => void;
   saveRef: RefObject<(() => void) | null>;
 }) {
+  // A Pokémon kept before notes existed has no id of its own yet: each gets one straight away
+  // (saved quietly below), so its notes have something to attach to.
+  const [initial] = useState(() =>
+    target.members.map((m) => (m.id ? m : { ...m, id: crypto.randomUUID() })),
+  );
   // Each member gets a key that stays put when it's moved, so its details boxes move with it.
-  const [members, setMembers] = useState<Member[]>(() => target.members.map(withKey));
+  const [members, setMembers] = useState<Member[]>(() => initial.map(withKey));
+  // The saved Pokémon (by id), which can have notes; ones added here can once the party is saved.
+  const [savedIds] = useState(() => new Set(initial.map((m) => m.id)));
+  const [notesFor, setNotesFor] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleDetails = (key: string, open?: boolean) =>
     setExpanded((all) => {
@@ -194,6 +203,24 @@ function PartyEditor({
     saveRef.current = onSave;
   });
 
+  useEffect(() => {
+    if (target.members.some((m) => !m.id)) {
+      void save({
+        variables: {
+          accountId: target.account.id,
+          type: target.type,
+          members: initial.map(toInput),
+          rating: target.rating,
+        },
+      }).catch(() => {});
+    }
+    // Runs once, to persist the ids given above: the editor remounts (new `key`) per party.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const openNotesOf = (id: string | null) =>
+    target.notes.filter((n) => !!id && n.ownedPokemonId === id && !n.done).length;
+
   return (
     <div className="flex flex-col gap-5">
       <fieldset className="flex flex-col gap-2">
@@ -248,6 +275,12 @@ function PartyEditor({
                       onChange={(next) => replace(i, next)}
                     />
                     <div className="flex shrink-0">
+                      <PokemonNotesButton
+                        name={baseName(m)}
+                        open={openNotesOf(m.id)}
+                        saved={!!m.id && savedIds.has(m.id)}
+                        onClick={() => setNotesFor(m.id)}
+                      />
                       <IconButton
                         label={`Move ${baseName(m)} Up`}
                         disabled={i === 0}
@@ -380,7 +413,103 @@ function PartyEditor({
           <p className="text-muted text-sm">No notes on this party yet.</p>
         )}
       </section>
+      <PokemonNotesDialog
+        target={target}
+        pokemon={members.find((m) => !!notesFor && m.id === notesFor) ?? null}
+        onClose={() => setNotesFor(null)}
+      />
     </div>
+  );
+}
+
+/**
+ * A party Pokémon's notes button, with its open count. Only for Pokémon already saved in the
+ * party: one added in this edit can have notes once the party is saved.
+ */
+function PokemonNotesButton({
+  name,
+  open,
+  saved,
+  onClick,
+}: {
+  name: string;
+  open: number;
+  saved: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!saved}
+      aria-label={
+        saved
+          ? `Notes for ${name}${open ? ` (${open} open)` : ""}`
+          : `Notes for ${name} (save the party first)`
+      }
+      title={saved ? `Notes for ${name}` : "Save the party to add notes to this Pokémon"}
+      className="text-muted hover:text-foreground inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 disabled:opacity-30"
+    >
+      <StickyNote size={15} aria-hidden />
+      {open > 0 && <span className="text-foreground text-xs font-semibold">{open}</span>}
+    </button>
+  );
+}
+
+/**
+ * One party Pokémon's notes, opened from its notes button in the party editor: the list and Add
+ * Note. Notes save as they're added or changed, so there's only Exit.
+ */
+function PokemonNotesDialog({
+  target,
+  pokemon,
+  onClose,
+}: {
+  target: PartyTarget;
+  pokemon: OwnedPokemonView | null;
+  onClose: () => void;
+}) {
+  const { guard, requestClose, confirm } = useUnsavedNotesGuard(onClose);
+  const name = pokemon ? baseName(pokemon) : "";
+  const notes = pokemon?.id ? target.notes.filter((n) => n.ownedPokemonId === pokemon.id) : [];
+  return (
+    <Dialog
+      open={!!pokemon}
+      onClose={requestClose}
+      title={`${target.account.name} · ${name} Notes`}
+      help={pokemonNotesHelp}
+      actions={
+        <button type="button" className={button.cancel} onClick={requestClose}>
+          Exit
+        </button>
+      }
+    >
+      {pokemon?.id &&
+        guard(
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <OwnedPokemonLabel pokemon={pokemon} />
+              <AddNoteButton
+                accountId={target.account.id}
+                tab="BATTLE"
+                subTab={target.type}
+                ownedPokemonId={pokemon.id}
+                hint={`Saved to ${name} right away. You don't need to click the party's Save.`}
+              />
+            </div>
+            {notes.length > 0 ? (
+              <ul className="flex flex-col gap-2" aria-label={`${name} notes`}>
+                {notes.map((note) => (
+                  <NoteItem key={note.id} note={note} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted text-sm">No notes on this Pokémon yet.</p>
+            )}
+          </div>,
+        )}
+      {confirm}
+    </Dialog>
   );
 }
 

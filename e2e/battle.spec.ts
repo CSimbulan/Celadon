@@ -46,6 +46,10 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await expect(dialog.getByText("Pokémon (2 of 6)")).toBeVisible();
   await dialog.getByRole("button", { name: "Remove Lapras" }).click();
   await expect(dialog.getByText("Pokémon (1 of 6)")).toBeVisible();
+  // A Pokémon can have notes once the party is saved.
+  await expect(
+    dialog.getByRole("button", { name: "Notes for Charizard (save the party first)" }),
+  ).toBeDisabled();
 
   // Tags that can't go together turn each other off.
   const charizard = dialog.getByRole("listitem").filter({ hasText: "Charizard" });
@@ -111,6 +115,34 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
       .filter({ hasText: "Charizard" })
       .getByRole("button", { name: "Mega" }),
   ).toHaveAttribute("aria-pressed", "true");
+  // Saved now, so its notes open in their own dialog; a note saves straight away.
+  await dialog.getByRole("button", { name: "Notes for Charizard", exact: true }).click();
+  const pokemonNotes = page.getByRole("dialog", { name: "Ash · Charizard Notes" });
+  await expect(pokemonNotes.getByText("No notes on this Pokémon yet.")).toBeVisible();
+  await addNote(page, pokemonNotes, "Use in raids");
+  await pokemonNotes.getByRole("button", { name: "Exit" }).click();
+  await expect(pokemonNotes).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Notes for Charizard (1 open)" })).toBeVisible();
+  // The party's notes list it too, naming the Pokémon.
+  await expect(
+    dialog
+      .getByRole("list", { name: "Notes" })
+      .getByRole("listitem")
+      .filter({ hasText: "Use in raids" }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Notes for Charizard (1 open)" }).click();
+  await pokemonNotes
+    .getByRole("listitem")
+    .filter({ hasText: "Use in raids" })
+    .getByRole("button", { name: "Note actions" })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page
+    .getByRole("dialog", { name: "Delete Note?" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(pokemonNotes.getByText("No notes on this Pokémon yet.")).toBeVisible();
+  await pokemonNotes.getByRole("button", { name: "Exit" }).click();
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   // "Needs Work Only" hides the S-ranked party from the phone list (the grid fades it instead).
