@@ -4,6 +4,9 @@ import { useState, type FormEvent } from "react";
 import type { MedalFieldsFragment } from "@/gql/graphql";
 import {
   CATEGORY_LABELS,
+  isLegacyMedal,
+  LEGACY_LEVELS,
+  legacyColors,
   MEDAL_TIERS,
   parseProgress,
   progressProblem,
@@ -15,7 +18,7 @@ import {
 import { describeUpdated } from "@/lib/updated";
 import { medalProgressHelp } from "../help/medals";
 import { Dialog } from "./Dialog";
-import { MedalPicture, NextTierBar, nextTierText } from "./MedalBadges";
+import { LegacyMedal, MedalPicture, NextTierBar, nextTierText } from "./MedalBadges";
 import { formatNumber } from "./MedalDialog";
 import { TextField } from "./TextField";
 import { button, CeladonGradient } from "./ui";
@@ -57,6 +60,17 @@ export function MedalProgressDialog({
   onSave: (entry: MedalEntry) => void;
 }) {
   if (!target) return null;
+  if (isLegacyMedal(target.medal.id)) {
+    return (
+      <LegacyEditor
+        key={target.account.id}
+        target={target}
+        pictures={pictures}
+        onClose={onClose}
+        onSave={onSave}
+      />
+    );
+  }
   return (
     <ProgressEditor
       key={`${target.account.id}:${target.medal.id}`}
@@ -216,25 +230,151 @@ function ProgressEditor({
         )}
       </form>
 
-      <Dialog
+      <DiscardChanges
         open={confirming}
-        onClose={() => setConfirming(false)}
-        title="Discard Changes?"
-        actions={
-          <>
-            <button type="button" className={button.cancel} onClick={() => setConfirming(false)}>
-              Keep Editing
-            </button>
-            <button type="button" className={button.danger} onClick={onClose}>
-              Discard
-            </button>
-          </>
+        what={`${account.name}'s ${medal.name}`}
+        onKeep={() => setConfirming(false)}
+        onDiscard={onClose}
+      />
+    </Dialog>
+  );
+}
+
+/** "Discard Changes?", over a dialog closed with something changed. */
+function DiscardChanges({
+  open,
+  what,
+  onKeep,
+  onDiscard,
+}: {
+  open: boolean;
+  what: string;
+  onKeep: () => void;
+  onDiscard: () => void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onKeep}
+      title="Discard Changes?"
+      actions={
+        <>
+          <button type="button" className={button.cancel} onClick={onKeep}>
+            Keep Editing
+          </button>
+          <button type="button" className={button.danger} onClick={onDiscard}>
+            Discard
+          </button>
+        </>
+      }
+    >
+      <p className="text-muted text-sm">Your changes to {what} won&apos;t be saved.</p>
+    </Dialog>
+  );
+}
+
+/**
+ * Legacy 50 for one account: Don't Have, or the level on its medal (41 to 50), each a button with
+ * its picture. Save and Exit as for other medals.
+ */
+function LegacyEditor({
+  target: { account, medal, entry, updatedAt },
+  pictures,
+  onClose,
+  onSave,
+}: {
+  target: ProgressTarget;
+  pictures: boolean;
+  onClose: () => void;
+  onSave: (entry: MedalEntry) => void;
+}) {
+  const saved = entry.progress ?? null;
+  const [level, setLevel] = useState<number | null>(saved);
+  const [confirming, setConfirming] = useState(false);
+  const dirty = level !== saved;
+  const requestClose = () => (dirty ? setConfirming(true) : onClose());
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    onSave({ progress: level, tier: null });
+    onClose();
+  }
+
+  const choice = (value: number | null) => {
+    const label = value ? String(value) : "Don't Have";
+    const colors = value ? legacyColors(value) : null;
+    return (
+      <button
+        key={value ?? "none"}
+        type="button"
+        aria-pressed={level === value}
+        aria-label={value ? `Level ${value}` : label}
+        onClick={() => setLevel(value)}
+        style={colors && !pictures ? { background: colors.dark, color: "#ffffff" } : undefined}
+        className={
+          "flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold tabular-nums transition-shadow sm:text-sm " +
+          (colors && !pictures ? "" : "border-border bg-surface text-foreground border ") +
+          (value ? "" : "col-span-2 ") +
+          (level === value
+            ? "ring-foreground ring-offset-surface ring-2 ring-offset-2"
+            : "hover:opacity-90")
         }
       >
-        <p className="text-muted text-sm">
-          Your changes to {account.name}&apos;s {medal.name} won&apos;t be saved.
-        </p>
-      </Dialog>
+        {pictures && (
+          <span aria-hidden>
+            <LegacyMedal level={value} size={36} />
+          </span>
+        )}
+        <span className="max-w-full truncate">{label}</span>
+      </button>
+    );
+  };
+
+  return (
+    <Dialog
+      open
+      onClose={requestClose}
+      title={`${medal.name} · ${account.name}`}
+      help={medalProgressHelp}
+      actions={
+        <>
+          <button type="button" className={button.cancel} onClick={requestClose}>
+            Exit
+          </button>
+          <button type="submit" form={FORM_ID} className={button.save}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <form id={FORM_ID} onSubmit={submit} noValidate className="flex flex-col gap-4">
+        <div className="text-sm">
+          <p>{medal.description}</p>
+          <p className="text-muted mt-1 text-xs">
+            {CATEGORY_LABELS[medal.category]} · One rank: Platinum
+          </p>
+          {updatedAt && <p className="text-muted mt-1 text-xs">{describeUpdated(updatedAt)}</p>}
+        </div>
+        <div className="flex flex-col gap-2">
+          <p id="legacy-level-label" className="text-sm font-medium">
+            Level
+          </p>
+          <div
+            role="group"
+            aria-labelledby="legacy-level-label"
+            className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-2"
+          >
+            {choice(null)}
+            {LEGACY_LEVELS.map((l) => choice(l))}
+          </div>
+        </div>
+      </form>
+      <DiscardChanges
+        open={confirming}
+        what={`${account.name}'s ${medal.name}`}
+        onKeep={() => setConfirming(false)}
+        onDiscard={onClose}
+      />
     </Dialog>
   );
 }

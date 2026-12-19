@@ -19,7 +19,7 @@ import {
 import { gymHelp, gymsHelp } from "./gyms";
 import { customizeHomeHelp, homeHelp, workingOnBoardHelp } from "./home";
 import { luckyChartHelp, luckyPairsHelp } from "./lucky";
-import { medalHelp, medalProgressHelp, medalsHelp } from "./medals";
+import { legacyMedalHelp, medalHelp, medalProgressHelp, medalsHelp } from "./medals";
 import { notesHelp } from "./notes";
 import { outboxHelp, outboxPokemonHelp } from "./outbox";
 import type { HelpTopic } from "./parts";
@@ -61,6 +61,7 @@ const TOPICS: HelpTopic[] = [
   medalHelp(false),
   medalHelp(true),
   medalProgressHelp,
+  legacyMedalHelp,
   gymsHelp,
   gymHelp(false),
   gymHelp(true),

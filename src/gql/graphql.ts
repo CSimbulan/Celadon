@@ -99,6 +99,7 @@ export type MedalCategory =
   | 'ACTIVITY'
   | 'BATTLE'
   | 'CUSTOM'
+  | 'LEGACY'
   | 'POKEDEX'
   | 'TYPE';
 

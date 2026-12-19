@@ -2200,6 +2200,34 @@ describe("medals", () => {
     );
   });
 
+  it("keeps Legacy 50 as a level from 41 to 50, last, with no targets to change", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const list = await medals(ann);
+    expect(list.at(-1)).toMatchObject({ id: "LEGACY_50", name: "Legacy 50", category: "LEGACY" });
+
+    let data = await run(ann, PROGRESS, { a: ash.id, k: "LEGACY_50", p: 44 });
+    expect(data.setMedalProgress.medalProgress).toEqual([{ medalKey: "LEGACY_50", progress: 44 }]);
+    // Other numbers, or a tier without a level, are refused.
+    for (const p of [40, 51, 1000])
+      expect(await errorCode(ann, PROGRESS, { a: ash.id, k: "LEGACY_50", p })).toBe(
+        "BAD_USER_INPUT",
+      );
+    const TIER = `mutation ($a: ID!) {
+      setMedalProgress(accountId: $a, medalKey: "LEGACY_50", tier: PLATINUM) { id }
+    }`;
+    expect(await errorCode(ann, TIER, { a: ash.id })).toBe("BAD_USER_INPUT");
+    // Don't Have clears it.
+    data = await run(ann, PROGRESS, { a: ash.id, k: "LEGACY_50", p: 0 });
+    expect(data.setMedalProgress.medalProgress).toEqual([]);
+
+    expect(
+      await errorCode(ann, SAVE, {
+        key: "LEGACY_50",
+        input: { name: "", description: "", targets: [1, 2, 3, 4] },
+      }),
+    ).toBe("BAD_USER_INPUT");
+  });
+
   it("remembers when each medal and the account's medals were last saved", async () => {
     const ash = await addAccount(ann, { name: "Ash" });
     const id = new mongoose.Types.ObjectId(ash.id);
@@ -2514,6 +2542,7 @@ describe("account export and import", () => {
     await MedalProgressModel.create([
       { ownerId: owner, accountId: ashId, medalKey: "JOGGER", progress: 120 },
       { ownerId: owner, accountId: ashId, medalKey: "MY_abc", progress: null, tier: "GOLD" },
+      { ownerId: owner, accountId: ashId, medalKey: "LEGACY_50", progress: 47 },
     ]);
     // When they were last saved goes with them.
     await MedalProgressModel.collection.updateOne(
@@ -2636,6 +2665,7 @@ describe("account export and import", () => {
     expect(progress.map((p) => [p.medalKey, p.progress, p.tier]).sort()).toEqual(
       [
         ["JOGGER", 120, null],
+        ["LEGACY_50", 47, null],
         [raidBoss.key, null, "GOLD"],
       ].sort(),
     );

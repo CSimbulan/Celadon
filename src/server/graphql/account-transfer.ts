@@ -9,7 +9,7 @@ import {
 } from "../../lib/account-transfer";
 import { ACCOUNT_DEFAULTS, accountNameKey } from "../../lib/accounts";
 import { gymKey } from "../../lib/gyms";
-import { BUILT_IN_KEYS, CUSTOM_MEDAL_LIMIT } from "../../lib/medals";
+import { BUILT_IN_KEYS, CUSTOM_MEDAL_LIMIT, isLegacyMedal, legacyEntry } from "../../lib/medals";
 import { NOTE_TAG_LIMIT, DEFAULT_TAG_COLOR, isNoteSubTab, type NoteTab } from "../../lib/notes";
 import {
   NO_DETAILS,
@@ -528,7 +528,7 @@ export async function importAccounts({
       const def = fileDefs.get(m.key);
       if (BUILT_IN_KEYS.has(m.key)) {
         medalKeyFor.set(m.key, m.key);
-        if (def && !def.custom && !changed.has(m.key)) {
+        if (def && !def.custom && !changed.has(m.key) && !isLegacyMedal(m.key)) {
           changed.add(m.key);
           changedMedals.push({ key: m.key, targets: def.targets });
         }
@@ -743,8 +743,13 @@ export async function importAccounts({
       for (const m of a.medals) {
         const medalKey = medalKeyFor.get(m.key);
         if (!medalKey) continue;
-        const count = m.progress && m.progress > 0 ? m.progress : null;
-        const tier = count ? null : m.tier;
+        let count = m.progress && m.progress > 0 ? m.progress : null;
+        let tier = count ? null : m.tier;
+        if (isLegacyMedal(medalKey)) {
+          // Only a level from 41 to 50 (see legacyEntry); anything else is left out.
+          count = legacyEntry({ progress: count })?.progress ?? null;
+          tier = null;
+        }
         if (count || tier)
           progress.set(medalKey, { progress: count, tier, updatedAt: m.updatedAt });
       }

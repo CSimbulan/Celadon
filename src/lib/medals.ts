@@ -20,7 +20,14 @@ export const TIER_INFO: Record<MedalTier, { label: string; background: string; t
   PLATINUM: { label: "Platinum", background: "#b9dff0", text: "#0f2a36" },
 };
 
-export const MEDAL_CATEGORIES = ["ACTIVITY", "BATTLE", "POKEDEX", "TYPE", "CUSTOM"] as const;
+export const MEDAL_CATEGORIES = [
+  "ACTIVITY",
+  "BATTLE",
+  "POKEDEX",
+  "TYPE",
+  "CUSTOM",
+  "LEGACY",
+] as const;
 export type MedalCategory = (typeof MEDAL_CATEGORIES)[number];
 
 export const CATEGORY_LABELS: Record<MedalCategory, string> = {
@@ -29,7 +36,40 @@ export const CATEGORY_LABELS: Record<MedalCategory, string> = {
   POKEDEX: "Pokédex",
   TYPE: "Type",
   CUSTOM: "My Medals",
+  LEGACY: "Legacy",
 };
+
+/**
+ * Legacy 50: a one-rank medal the game gave in 2025, showing the level the trainer had (41 to 50).
+ * An account has it or not; its entry's count is that level (`LEGACY_LEVELS`), so every level is
+ * Platinum (its targets are all 41) and it counts with the other Platinum medals.
+ */
+export const LEGACY_MEDAL_KEY = "LEGACY_50";
+export const LEGACY_LEVELS = [41, 42, 43, 44, 45, 46, 47, 48, 49, 50] as const;
+export const isLegacyMedal = (key: string) => key === LEGACY_MEDAL_KEY;
+
+/**
+ * Legacy 50's colors behind its white number: teal for 41 to 49, red for 50 (as in the game). The
+ * `light` shade is the disc's rim; the number sits on `dark`, which keeps 4.5:1 with white (tested).
+ */
+export const legacyColors = (level: number) =>
+  level === 50 ? { light: "#e5484d", dark: "#c62828" } : { light: "#3fb8a8", dark: "#0f766e" };
+
+export const legacyLevelSchema = z
+  .number({ error: "Pick a level" })
+  .int("Pick a level from 41 to 50")
+  .min(41, "Pick a level from 41 to 50")
+  .max(50, "Pick a level from 41 to 50");
+
+/** Legacy 50's entry as saved: a level (41 to 50) or nothing; null when it isn't one of those. */
+export function legacyEntry(entry: {
+  progress?: number | null;
+  tier?: MedalTier | null;
+}): MedalEntry | null {
+  if (!entry.progress && !entry.tier) return NO_ENTRY;
+  const level = legacyLevelSchema.safeParse(entry.progress);
+  return level.success ? { progress: level.data, tier: null } : null;
+}
 
 /** Bronze, silver, gold and platinum targets, rising. */
 export type MedalTargets = [number, number, number, number];
@@ -144,6 +184,13 @@ export const BUILT_IN_MEDALS: readonly Medal[] = [
     category: "TYPE",
     targets: [10, 50, 200, 2500],
   })),
+  {
+    key: LEGACY_MEDAL_KEY,
+    name: "Legacy 50",
+    description: "Given in 2025 for the level reached, 41 to 50",
+    category: "LEGACY",
+    targets: [41, 41, 41, 41],
+  },
 ];
 
 export const BUILT_IN_KEYS = new Set(BUILT_IN_MEDALS.map((m) => m.key));

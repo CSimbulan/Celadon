@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { medalImage } from "@/lib/game-images";
-import { nextTier, TIER_INFO, type MedalTier } from "@/lib/medals";
+import { legacyColors, nextTier, TIER_INFO, type MedalTier } from "@/lib/medals";
 import { formatNumber } from "./MedalDialog";
 
 /** A small badge for a tier (see `entryTier`), or "None" below bronze. */
@@ -59,6 +59,56 @@ export function MedalPicture({
         onError={() => setFailedSrc(src)}
       />
       <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+/**
+ * Legacy 50's picture: one per level, `public/medals/legacy-50-41.png` … `-50.png`, drawn by
+ * `npm run images:legacy-50` (there's no game file of it). `level` null draws the grey outline
+ * shown when an account doesn't have it.
+ */
+export function LegacyMedal({ level, size }: { level: number | null; size: number }) {
+  const label = level ? `Level ${level}` : "Don't have";
+  return (
+    <span className="inline-flex shrink-0" title={label}>
+      {level ? (
+        // eslint-disable-next-line @next/next/no-img-element -- small, fixed-size files in public/
+        <img
+          src={`/medals/legacy-50-${level}.png`}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          className="object-contain"
+          style={{ width: size, height: size }}
+        />
+      ) : (
+        <svg
+          viewBox="0 0 100 100"
+          width={size}
+          height={size}
+          aria-hidden
+          className="text-muted opacity-40"
+        >
+          <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" strokeWidth="4" />
+          <circle cx="50" cy="50" r="28" fill="none" stroke="currentColor" strokeWidth="2.5" />
+        </svg>
+      )}
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+/** Legacy 50 as text (Show Rank As: Text): the level on its color, or "None". */
+export function LegacyChip({ level }: { level: number | null }) {
+  if (!level) return <span className="text-muted text-xs">None</span>;
+  return (
+    <span
+      className="rounded px-1.5 py-px text-[11px] font-semibold tabular-nums"
+      style={{ background: legacyColors(level).dark, color: "#ffffff" }}
+    >
+      {level}
     </span>
   );
 }

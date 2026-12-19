@@ -680,6 +680,21 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   and the Platinum Medals sort uses the same count. From `sm` up only (4rem wide): phones have no
   room beside the account column, so the name cell shows the count as "(19)" after the name
   (the name truncates first).
+- **Legacy 50** (`LEGACY_MEDAL_KEY`, category `LEGACY`, the last column before Platinum): a
+  one-rank medal the game gave in 2025 with the trainer's level on it, 41 to 50. Stored as an
+  ordinary entry whose count is that level (`legacyEntry`, also checked by `setMedalProgress` and
+  the import; a tier alone is refused); its targets are all 41, so any level is Platinum and it
+  counts in the Platinum column and Not Platinum Yet. There's no game file of it: its ten
+  pictures (`public/medals/legacy-50-41.png` … `-50.png`, 160px, shown by `LegacyMedal` in
+  `MedalBadges.tsx`) are drawn by `npm run images:legacy-50` (`scripts/legacy-50-medals.mts`) from
+  measurements of the owner's screenshots of 44 and 50: gold rim, teal band (red for 50) around a
+  white centre with the level in the band's colour, and "2025" curved along the band (not on 50,
+  as in the game). "2025" and the 50 are centred by their ink (41–49 by Arial's own spacing,
+  the owner's choice), so re-run the script (it uses Arial in Playwright's Chromium) rather than
+  editing the PNGs. Show Rank As: Text uses
+  `LegacyChip` (white number on `legacyColors`, 4.5:1, tested). Its cell dialog is
+  Don't Have plus 41–50 (`LegacyEditor`); its name opens an Exit-only dialog (no targets), and
+  `saveMedal` refuses it.
 - Not Platinum Yet hides medals every shown account has finished; the chip search picks
   accounts (account chips) and medals (medal and text chips).
 - Pictures: built-in medals show the game's medal art for their rank (`MedalPicture` in

@@ -8,6 +8,7 @@ import type { MedalFieldsFragment, MedalsQuery as MedalsData } from "@/gql/graph
 import {
   CATEGORY_LABELS,
   entryTier,
+  isLegacyMedal,
   MEDAL_CATEGORIES,
   NO_ENTRY,
   TIER_INFO,
@@ -20,7 +21,7 @@ import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { useAccountsOnlySearch, type SearchItem } from "./AccountSearch";
 import { GroupedRows, TableDragContext, TABLE_NAME_WIDTH, useTableDrag } from "./DraggableRows";
-import { MedalPicture, NextTierBar, TierBadge } from "./MedalBadges";
+import { LegacyChip, LegacyMedal, MedalPicture, NextTierBar, TierBadge } from "./MedalBadges";
 import { formatNumber, MedalDialog } from "./MedalDialog";
 import { MedalProgressDialog } from "./MedalProgressDialog";
 import { NotesDialog } from "./Notes";
@@ -186,18 +187,38 @@ const MedalCells = memo(function MedalCells({
     const firstOfCategory = i === 0 || columns[i - 1]!.category !== medal.category;
     const { progress } = entryOf(account, medal);
     const tier = tierFor(account, medal);
+    // Legacy 50's count is the level on it: always just its picture.
+    const legacy = isLegacyMedal(medal.id);
     // The badge only: Compact, a medal with no count (only a tier, or nothing yet), and platinum
     // medals in Detailed unless their details are asked for.
     const badgeOnly =
-      view === "compact" || progress == null || (platinumDetails === "off" && tier === "PLATINUM");
-    const rank =
+      legacy ||
+      view === "compact" ||
+      progress == null ||
+      (platinumDetails === "off" && tier === "PLATINUM");
+    const rank = legacy ? (
       rankStyle === "image" ? (
-        <MedalPicture medalKey={medal.id} tier={tier} size={MEDAL_PICTURE_PX[view]} />
+        <LegacyMedal level={progress} size={MEDAL_PICTURE_PX[view]} />
       ) : (
-        <TierBadge tier={tier} />
-      );
+        <LegacyChip level={progress} />
+      )
+    ) : rankStyle === "image" ? (
+      <MedalPicture medalKey={medal.id} tier={tier} size={MEDAL_PICTURE_PX[view]} />
+    ) : (
+      <TierBadge tier={tier} />
+    );
     const width = `${MEDAL_COLUMN_REM[view]}rem`;
-    const summary = `${medal.name} for ${account.name}: ${progress != null ? formatNumber(progress) : tier ? `${TIER_INFO[tier].label}, no count` : "none yet"}`;
+    const summary = `${medal.name} for ${account.name}: ${
+      legacy
+        ? progress
+          ? `level ${progress}`
+          : "doesn't have it"
+        : progress != null
+          ? formatNumber(progress)
+          : tier
+            ? `${TIER_INFO[tier].label}, no count`
+            : "none yet"
+    }`;
     return (
       <td
         key={medal.id}
@@ -528,7 +549,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                           >
                             <button
                               type="button"
-                              aria-label={`Edit ${medal.name}`}
+                              aria-label={`${isLegacyMedal(medal.id) ? "About" : "Edit"} ${medal.name}`}
                               title={`${medal.name}: ${medal.description}`}
                               onClick={() => setEditing({ medal })}
                               className="block w-full truncate px-2 py-2 text-center text-xs font-semibold"

@@ -16,8 +16,8 @@ export const medalsHelp: HelpTopic = {
     <>
       <p>
         Each account&apos;s progress on the game&apos;s medals, and any you add yourself. Accounts
-        are rows, medals are columns grouped by category (Activity, Battle, Pokédex, Type, then My
-        Medals). Each medal has four tiers: Bronze, Silver, Gold and Platinum.
+        are rows, medals are columns grouped by category (Activity, Battle, Pokédex, Type, My
+        Medals, then Legacy). Each medal has four tiers: Bronze, Silver, Gold and Platinum.
       </p>
 
       <HelpSection title="Cells">
@@ -25,6 +25,14 @@ export const medalsHelp: HelpTopic = {
           Click a cell to set that account&apos;s progress: type its count from the game, or just
           pick the tier it has reached if you don&apos;t want to keep the count. A cell shows the
           tier, and with a count, the number and a bar to the next tier.
+        </p>
+      </HelpSection>
+
+      <HelpSection title="Legacy 50">
+        <p>
+          The last medal has one rank: an account has it or doesn&apos;t. The game gave it in 2025
+          with the level reached on it, 41 to 50, so its cell shows that level&apos;s medal. Having
+          it counts as a Platinum medal.
         </p>
       </HelpSection>
 
@@ -138,6 +146,16 @@ export function medalHelp(editing: boolean): HelpTopic {
   };
 }
 
+export const legacyMedalHelp: HelpTopic = {
+  title: "Legacy 50",
+  body: (
+    <p>
+      A medal the game gave in 2025, with the level reached on it (41 to 50). It has one rank, so
+      there are no targets to change: set it for an account by clicking its cell.
+    </p>
+  ),
+};
+
 export const medalProgressHelp: HelpTopic = {
   title: "Medal Progress",
   body: (
@@ -159,6 +177,12 @@ export const medalProgressHelp: HelpTopic = {
           Or skip the count and just pick the tier reached: <Ui>None</Ui>, <Ui>Bronze</Ui>,{" "}
           <Ui>Silver</Ui>, <Ui>Gold</Ui> or <Ui>Platinum</Ui>. Picking one empties the count. A
           count always wins over a picked tier, and None with no count clears the medal.
+        </p>
+      </HelpSection>
+      <HelpSection title="Legacy 50">
+        <p>
+          Legacy 50 has no count or tiers: pick <Ui>Don&apos;t Have</Ui>, or the level on the
+          account&apos;s medal, <Ui>41</Ui> to <Ui>50</Ui>.
         </p>
       </HelpSection>
     </>

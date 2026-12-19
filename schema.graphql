@@ -294,6 +294,7 @@ enum MedalCategory {
   ACTIVITY
   BATTLE
   CUSTOM
+  LEGACY
   POKEDEX
   TYPE
 }
@@ -531,7 +532,7 @@ type Mutation {
   setMainAccount(id: ID!, main: Boolean!): User!
 
   """
-  Set how far an account is on a medal: a count (its tier follows from the targets), or with no count (or 0) only a tier. Neither clears it. Returns the account.
+  Set how far an account is on a medal: a count (its tier follows from the targets), or with no count (or 0) only a tier. Neither clears it. Legacy 50 takes only a count, the level on it (41 to 50). Returns the account.
   """
   setMedalProgress(accountId: ID!, medalKey: ID!, progress: Int, tier: MedalTier): GoAccount!
 

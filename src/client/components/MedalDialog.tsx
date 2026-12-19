@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import type { MedalFieldsFragment } from "@/gql/graphql";
 import {
   customMedalSchema,
+  isLegacyMedal,
   MEDAL_DESCRIPTION_MAX,
   MEDAL_NAME_MAX,
   MEDAL_TIERS,
@@ -12,7 +13,7 @@ import {
   TIER_INFO,
 } from "@/lib/medals";
 import { DeleteMedalMutation, SaveMedalMutation } from "../operations";
-import { medalHelp } from "../help/medals";
+import { legacyMedalHelp, medalHelp } from "../help/medals";
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { TextField } from "./TextField";
 import { Alert, button } from "./ui";
@@ -37,6 +38,27 @@ export function MedalDialog({
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [remove, removing] = useMutation(DeleteMedalMutation);
+  if (medal && isLegacyMedal(medal.id)) {
+    // One rank and nothing to edit: just what it is.
+    return (
+      <Dialog
+        open={open}
+        onClose={onClose}
+        title={medal.name}
+        help={legacyMedalHelp}
+        actions={
+          <button type="button" className={button.cancel} onClick={onClose}>
+            Exit
+          </button>
+        }
+      >
+        <p className="text-sm">{medal.description}.</p>
+        <p className="text-muted mt-2 text-sm">
+          One rank: an account has it or doesn&apos;t. Click an account&apos;s cell to set it.
+        </p>
+      </Dialog>
+    );
+  }
   return (
     <>
       <Dialog

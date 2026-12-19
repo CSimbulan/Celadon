@@ -69,6 +69,8 @@ import {
   BUILT_IN_MEDALS,
   CUSTOM_MEDAL_LIMIT,
   customMedalSchema,
+  isLegacyMedal,
+  legacyEntry,
   MEDAL_CATEGORIES,
   MEDAL_TIERS,
   progressSchema,
@@ -2265,7 +2267,8 @@ function buildSchema() {
         type: AccountRef,
         description:
           "Set how far an account is on a medal: a count (its tier follows from the targets), " +
-          "or with no count (or 0) only a tier. Neither clears it. Returns the account.",
+          "or with no count (or 0) only a tier. Neither clears it. Legacy 50 takes only a " +
+          "count, the level on it (41 to 50). Returns the account.",
         args: {
           accountId: t.arg.id({ required: true }),
           medalKey: t.arg.id({ required: true }),
@@ -2277,11 +2280,16 @@ function buildSchema() {
           const value = progress == null ? 0 : parse(progressSchema, progress);
           await ownedMedal(account.ownerId, medalKey);
           const filter = { accountId: account._id, medalKey };
-          const fields = value
+          let fields = value
             ? { progress: value, tier: null }
             : tier
               ? { progress: null, tier }
               : null;
+          if (isLegacyMedal(medalKey)) {
+            const entry = legacyEntry({ progress: value, tier });
+            if (!entry) throw badInput("Pick a level from 41 to 50");
+            fields = entry.progress ? { progress: entry.progress, tier: null } : null;
+          }
           // Every save is an update, even of the same value ("still right") or a clear: the
           // progress's own updatedAt (Mongoose sets it on every update) and the account's.
           if (!fields) await MedalProgressModel.deleteOne(filter);
@@ -2317,6 +2325,7 @@ function buildSchema() {
         },
         resolve: async (_root, { key, input }, ctx) => {
           const ownerId = requireUserId(ctx);
+          if (key && isLegacyMedal(key)) throw badInput("Legacy 50 has no targets to change");
           if (key && BUILT_IN_KEYS.has(key)) {
             const targets = parse(targetsSchema, input.targets);
             const builtIn = BUILT_IN_MEDALS.find((m) => m.key === key)!;

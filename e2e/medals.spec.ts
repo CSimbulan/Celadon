@@ -116,6 +116,24 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
     .click();
   await expect(breeder).toBeHidden();
 
+  // Legacy 50, the last medal: one rank, Don't Have or the level on it (41 to 50).
+  await cell("Legacy 50").click();
+  const legacy = dialog("Legacy 50");
+  await expect(legacy.getByRole("button", { name: "Don't Have" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await legacy.getByRole("button", { name: "Level 44" }).click();
+  await legacy.getByRole("button", { name: "Save" }).click();
+  await expect(legacy).toBeHidden();
+  await expect(cell("Legacy 50")).toContainText("Level 44");
+  // Its name only says what it is: there are no targets to change.
+  await page.getByRole("button", { name: "About Legacy 50" }).click();
+  const about = page.getByRole("dialog", { name: "Legacy 50" });
+  await expect(about.getByText(/One rank/)).toBeVisible();
+  await about.getByRole("button", { name: "Exit" }).click();
+  await expect(about).toBeHidden();
+
   // Fix a built-in medal's targets from its column header: platinum at 1,000 makes 1,234 platinum.
   await page.getByRole("button", { name: "Edit Jogger" }).click();
   const edit = page.getByRole("dialog", { name: "Edit Jogger" });
