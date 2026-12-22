@@ -30,6 +30,13 @@ describe("scoped paths", () => {
       base: `/wishlist/pages/${PAGE}`,
       id: ASH,
     });
+    expect(splitScopedPath("/tools/risingstar")).toEqual({ base: "/tools/risingstar", id: null });
+    expect(splitScopedPath(`/tools/risingstar/${ASH}`)).toEqual({
+      base: "/tools/risingstar",
+      id: ASH,
+    });
+    expect(splitScopedPath("/tools")).toEqual({ base: null, id: null });
+    expect(splitScopedPath(`/tools/${ASH}`)).toEqual({ base: null, id: null });
     expect(splitScopedPath("/settings")).toEqual({ base: null, id: null });
     expect(splitScopedPath("/")).toEqual({ base: null, id: null });
   });
@@ -43,6 +50,9 @@ describe("scoped paths", () => {
     expect(scopedHref(`/outbox/bulk/${ASH}`, ASH)).toBe("/outbox/bulk");
     expect(scopedHref(`/wishlist/pages/${PAGE}`, ASH)).toBe(`/wishlist/pages/${PAGE}/${ASH}`);
     expect(scopedHref(`/wishlist/pages/${PAGE}/${ASH}`, ASH)).toBe(`/wishlist/pages/${PAGE}`);
+    expect(scopedHref("/tools/risingstar", ASH)).toBe(`/tools/risingstar/${ASH}`);
+    expect(scopedHref(`/tools/risingstar/${ASH}`, ASH)).toBe("/tools/risingstar");
+    expect(scopedHref("/tools", ASH)).toBe(`/accounts/${ASH}`);
     expect(scopedHref("/settings", ASH)).toBe(`/accounts/${ASH}`);
   });
 
@@ -51,6 +61,8 @@ describe("scoped paths", () => {
     expect(tabHref("/battle", `/battle/fire/${ASH}`)).toBe(`/battle/${ASH}`);
     expect(tabHref("/outbox", `/outbox/bulk/${ASH}`)).toBe(`/outbox/${ASH}`);
     expect(tabHref("/wishlist", `/wishlist/pages/${PAGE}/${ASH}`)).toBe(`/wishlist/${ASH}`);
+    expect(tabHref("/tools/risingstar", `/lucky/${ASH}`)).toBe(`/tools/risingstar/${ASH}`);
+    expect(tabHref("/lucky", `/tools/risingstar/${ASH}`)).toBe(`/lucky/${ASH}`);
     expect(tabHref("/lucky", "/outbox")).toBe("/lucky");
     expect(tabHref("/lucky", "/settings")).toBe("/lucky");
   });

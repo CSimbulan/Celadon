@@ -75,6 +75,12 @@ type Documents = {
     "\n  fragment UnownFields on UnownCollection {\n    id\n    normal\n    shiny\n    lucky\n    xxl\n    xxs\n  }\n": typeof types.UnownFieldsFragmentDoc,
     "\n  query Unown {\n    me {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...SortFields\n        id\n        name\n        team\n        groupId\n        friendCode\n        referralCode\n        position(tab: UNOWN)\n        notes {\n          ...NoteFields\n        }\n        unown {\n          ...UnownFields\n        }\n      }\n    }\n  }\n": typeof types.UnownDocument,
     "\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n": typeof types.SetUnownDocument,
+    "\n  fragment RaidBossFields on RaidBoss {\n    key\n    name\n    kind\n    dex\n    imageUrl\n  }\n": typeof types.RaidBossFieldsFragmentDoc,
+    "\n  query RaidBosses {\n    raidBosses {\n      fetchedAt\n      bosses {\n        tier\n        boss {\n          ...RaidBossFields\n        }\n      }\n    }\n  }\n": typeof types.RaidBossesDocument,
+    "\n  query RisingStar {\n    me {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...SortFields\n        id\n        name\n        team\n        groupId\n        friendCode\n        referralCode\n        raidedBosses {\n          key\n        }\n      }\n    }\n  }\n": typeof types.RisingStarDocument,
+    "\n  query RisingStarAccount($id: ID!) {\n    account(id: $id) {\n      id\n      raidedBosses {\n        ...RaidBossFields\n      }\n      medalProgress {\n        id\n        medalKey\n        progress\n        tier\n      }\n    }\n  }\n": typeof types.RisingStarAccountDocument,
+    "\n  mutation SetRaided($accountId: ID!, $key: ID!, $raided: Boolean!) {\n    setRaided(accountId: $accountId, key: $key, raided: $raided) {\n      account {\n        id\n      }\n      boss {\n        ...RaidBossFields\n      }\n    }\n  }\n": typeof types.SetRaidedDocument,
+    "\n  query PokemonRaidKinds($id: ID!) {\n    pokemon(id: $id) {\n      id\n      raidKinds\n    }\n  }\n": typeof types.PokemonRaidKindsDocument,
     "\n  fragment WishlistColumnFields on WishlistColumn {\n    id\n    count\n    label\n    note\n    tagIds\n    pokemon {\n      ...OwnedPokemonFields\n    }\n  }\n": typeof types.WishlistColumnFieldsFragmentDoc,
     "\n  fragment WishlistTagFields on WishlistTag {\n    id\n    name\n    color\n    textColor\n  }\n": typeof types.WishlistTagFieldsFragmentDoc,
     "\n  fragment WishlistPageFields on WishlistPage {\n    id\n    name\n    order\n    filter {\n      kind\n      value\n    }\n  }\n": typeof types.WishlistPageFieldsFragmentDoc,
@@ -167,6 +173,12 @@ const documents: Documents = {
     "\n  fragment UnownFields on UnownCollection {\n    id\n    normal\n    shiny\n    lucky\n    xxl\n    xxs\n  }\n": types.UnownFieldsFragmentDoc,
     "\n  query Unown {\n    me {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...SortFields\n        id\n        name\n        team\n        groupId\n        friendCode\n        referralCode\n        position(tab: UNOWN)\n        notes {\n          ...NoteFields\n        }\n        unown {\n          ...UnownFields\n        }\n      }\n    }\n  }\n": types.UnownDocument,
     "\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n": types.SetUnownDocument,
+    "\n  fragment RaidBossFields on RaidBoss {\n    key\n    name\n    kind\n    dex\n    imageUrl\n  }\n": types.RaidBossFieldsFragmentDoc,
+    "\n  query RaidBosses {\n    raidBosses {\n      fetchedAt\n      bosses {\n        tier\n        boss {\n          ...RaidBossFields\n        }\n      }\n    }\n  }\n": types.RaidBossesDocument,
+    "\n  query RisingStar {\n    me {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...SortFields\n        id\n        name\n        team\n        groupId\n        friendCode\n        referralCode\n        raidedBosses {\n          key\n        }\n      }\n    }\n  }\n": types.RisingStarDocument,
+    "\n  query RisingStarAccount($id: ID!) {\n    account(id: $id) {\n      id\n      raidedBosses {\n        ...RaidBossFields\n      }\n      medalProgress {\n        id\n        medalKey\n        progress\n        tier\n      }\n    }\n  }\n": types.RisingStarAccountDocument,
+    "\n  mutation SetRaided($accountId: ID!, $key: ID!, $raided: Boolean!) {\n    setRaided(accountId: $accountId, key: $key, raided: $raided) {\n      account {\n        id\n      }\n      boss {\n        ...RaidBossFields\n      }\n    }\n  }\n": types.SetRaidedDocument,
+    "\n  query PokemonRaidKinds($id: ID!) {\n    pokemon(id: $id) {\n      id\n      raidKinds\n    }\n  }\n": types.PokemonRaidKindsDocument,
     "\n  fragment WishlistColumnFields on WishlistColumn {\n    id\n    count\n    label\n    note\n    tagIds\n    pokemon {\n      ...OwnedPokemonFields\n    }\n  }\n": types.WishlistColumnFieldsFragmentDoc,
     "\n  fragment WishlistTagFields on WishlistTag {\n    id\n    name\n    color\n    textColor\n  }\n": types.WishlistTagFieldsFragmentDoc,
     "\n  fragment WishlistPageFields on WishlistPage {\n    id\n    name\n    order\n    filter {\n      kind\n      value\n    }\n  }\n": types.WishlistPageFieldsFragmentDoc,
@@ -456,6 +468,30 @@ export function graphql(source: "\n  query Unown {\n    me {\n      id\n      gr
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SetUnown($accountId: ID!, $letter: String!, $variant: UnownVariant!, $has: Boolean!) {\n    setUnown(accountId: $accountId, letter: $letter, variant: $variant, has: $has) {\n      id\n      unown {\n        ...UnownFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment RaidBossFields on RaidBoss {\n    key\n    name\n    kind\n    dex\n    imageUrl\n  }\n"): (typeof documents)["\n  fragment RaidBossFields on RaidBoss {\n    key\n    name\n    kind\n    dex\n    imageUrl\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query RaidBosses {\n    raidBosses {\n      fetchedAt\n      bosses {\n        tier\n        boss {\n          ...RaidBossFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query RaidBosses {\n    raidBosses {\n      fetchedAt\n      bosses {\n        tier\n        boss {\n          ...RaidBossFields\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query RisingStar {\n    me {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...SortFields\n        id\n        name\n        team\n        groupId\n        friendCode\n        referralCode\n        raidedBosses {\n          key\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query RisingStar {\n    me {\n      id\n      groups {\n        ...GroupFields\n      }\n      accounts {\n        ...SortFields\n        id\n        name\n        team\n        groupId\n        friendCode\n        referralCode\n        raidedBosses {\n          key\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query RisingStarAccount($id: ID!) {\n    account(id: $id) {\n      id\n      raidedBosses {\n        ...RaidBossFields\n      }\n      medalProgress {\n        id\n        medalKey\n        progress\n        tier\n      }\n    }\n  }\n"): (typeof documents)["\n  query RisingStarAccount($id: ID!) {\n    account(id: $id) {\n      id\n      raidedBosses {\n        ...RaidBossFields\n      }\n      medalProgress {\n        id\n        medalKey\n        progress\n        tier\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SetRaided($accountId: ID!, $key: ID!, $raided: Boolean!) {\n    setRaided(accountId: $accountId, key: $key, raided: $raided) {\n      account {\n        id\n      }\n      boss {\n        ...RaidBossFields\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation SetRaided($accountId: ID!, $key: ID!, $raided: Boolean!) {\n    setRaided(accountId: $accountId, key: $key, raided: $raided) {\n      account {\n        id\n      }\n      boss {\n        ...RaidBossFields\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query PokemonRaidKinds($id: ID!) {\n    pokemon(id: $id) {\n      id\n      raidKinds\n    }\n  }\n"): (typeof documents)["\n  query PokemonRaidKinds($id: ID!) {\n    pokemon(id: $id) {\n      id\n      raidKinds\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

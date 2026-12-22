@@ -1050,6 +1050,97 @@ export const SetUnownMutation = graphql(`
   }
 `);
 
+export const RaidBossFields = graphql(`
+  fragment RaidBossFields on RaidBoss {
+    key
+    name
+    kind
+    dex
+    imageUrl
+  }
+`);
+
+/** The bosses in raids now (Rising Star Tracker), apart from the accounts: either can fail alone. */
+export const RaidBossesQuery = graphql(`
+  query RaidBosses {
+    raidBosses {
+      fetchedAt
+      bosses {
+        tier
+        boss {
+          ...RaidBossFields
+        }
+      }
+    }
+  }
+`);
+
+/** Rising Star Tracker: every account and which bosses it has beaten. */
+export const RisingStarQuery = graphql(`
+  query RisingStar {
+    me {
+      id
+      groups {
+        ...GroupFields
+      }
+      accounts {
+        ...SortFields
+        id
+        name
+        team
+        groupId
+        friendCode
+        referralCode
+        raidedBosses {
+          key
+        }
+      }
+    }
+  }
+`);
+
+/** One account's Rising Star page: every boss it has beaten, and its medals. */
+export const RisingStarAccountQuery = graphql(`
+  query RisingStarAccount($id: ID!) {
+    account(id: $id) {
+      id
+      raidedBosses {
+        ...RaidBossFields
+      }
+      medalProgress {
+        id
+        medalKey
+        progress
+        tier
+      }
+    }
+  }
+`);
+
+/** The page adds the boss to (or takes it off) the account's list itself: see useSetRaided. */
+export const SetRaidedMutation = graphql(`
+  mutation SetRaided($accountId: ID!, $key: ID!, $raided: Boolean!) {
+    setRaided(accountId: $accountId, key: $key, raided: $raided) {
+      account {
+        id
+      }
+      boss {
+        ...RaidBossFields
+      }
+    }
+  }
+`);
+
+/** The kinds of raid boss a picked Pokémon can be. */
+export const PokemonRaidKindsQuery = graphql(`
+  query PokemonRaidKinds($id: ID!) {
+    pokemon(id: $id) {
+      id
+      raidKinds
+    }
+  }
+`);
+
 export const WishlistColumnFields = graphql(`
   fragment WishlistColumnFields on WishlistColumn {
     id

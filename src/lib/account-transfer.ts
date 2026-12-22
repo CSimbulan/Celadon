@@ -13,6 +13,7 @@ import {
   noteTextSchema,
 } from "./notes";
 import { ownedPokemonSchema } from "./owned-pokemon";
+import { bossKeySchema, RAIDED_LIMIT } from "./raids";
 import { quantitySchema, tradeNoteSchema } from "./trade";
 import { unownLetterSchema, UNOWN_VARIANTS } from "./unown";
 import {
@@ -124,6 +125,12 @@ const accountSchema = accountPatchSchema.required({ name: true }).extend({
     }),
     100,
     "Wishlist marks",
+  ),
+  /** Raid bosses it has beaten (Rising Star Tracker). Missing in older files. */
+  raidedBosses: listOf(
+    z.object({ key: bossKeySchema, name: z.string().max(100).default("") }),
+    RAIDED_LIMIT,
+    "raid bosses",
   ),
   /** Names of this account's lucky friends. */
   luckyFriends: listOf(accountPatchSchema.shape.name.unwrap(), IMPORT_ACCOUNTS_MAX, "friends"),

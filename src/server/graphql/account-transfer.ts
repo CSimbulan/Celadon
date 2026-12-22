@@ -32,6 +32,7 @@ import {
   MedalProgressModel,
   NoteModel,
   NoteTagModel,
+  RaidedBossModel,
   TradeFodderModel,
   UnownModel,
   UserModel,
@@ -47,6 +48,7 @@ import {
   type MedalProgressDoc,
   type NoteDoc,
   type NoteTagDoc,
+  type RaidedBossDoc,
   type TradeFodderDoc,
   type UnownDoc,
   type WishlistColumnDoc,
@@ -110,6 +112,7 @@ export async function buildExport(
     defs,
     pairs,
     wishlistTags,
+    raided,
   ] = await Promise.all([
     AccountGroupModel.find({ ownerId }).sort({ createdAt: 1 }).lean<AccountGroupDoc[]>(),
     NoteModel.find({ ownerId, accountId }).sort({ createdAt: 1 }).lean<NoteDoc[]>(),
@@ -123,6 +126,7 @@ export async function buildExport(
     MedalDefinitionModel.find({ ownerId }).sort({ createdAt: 1 }).lean<MedalDefinitionDoc[]>(),
     LuckyPairModel.find({ ownerId }).lean<LuckyPairDoc[]>(),
     WishlistTagModel.find({ ownerId }).sort({ createdAt: 1 }).lean<WishlistTagDoc[]>(),
+    RaidedBossModel.find({ ownerId, accountId }).sort({ _id: 1 }).lean<RaidedBossDoc[]>(),
   ]);
 
   const groupName = new Map(groups.map((g) => [g._id.toString(), g.name]));
@@ -146,6 +150,7 @@ export async function buildExport(
   const unownOf = new Map(unowns.map((u) => [u.accountId.toString(), u]));
   const progressOf = byAccount(progress);
   const marksOf = byAccount(marks);
+  const raidedOf = byAccount(raided);
   const friendsOf = new Map<string, string[]>();
   for (const pair of pairs) {
     const [a, b] = pair.accountIds.map(String);
@@ -280,6 +285,7 @@ export async function buildExport(
           const column = columnIndex.get(m.columnId.toString());
           return column === undefined ? [] : [{ column, slots: [...m.slots] }];
         }),
+        raidedBosses: (raidedOf.get(id) ?? []).map((r) => ({ key: r.key, name: r.name })),
         luckyFriends: friendsOf.get(id) ?? [],
       };
     }),
@@ -762,6 +768,7 @@ export async function importAccounts({
         const slots = trimSlots(mark.slots);
         if (slots.length) marks.set(key, slots);
       }
+      const raidedBosses = new Map(a.raidedBosses.map((r) => [r.key, r.name]));
       const letters = a.unown
         ? Object.fromEntries(UNOWN_VARIANTS.map((v) => [v, sortLetters(a.unown?.[v] ?? [])]))
         : null;
@@ -818,6 +825,10 @@ export async function importAccounts({
               ownerId,
               accountId,
             })),
+          ),
+        raidedBosses.size &&
+          RaidedBossModel.insertMany(
+            [...raidedBosses].map(([key, name]) => ({ key, name, ownerId, accountId })),
           ),
         marks.size &&
           WishlistMarkModel.insertMany(

@@ -1,0 +1,189 @@
+"use client";
+
+// Raid bosses on the Rising Star Tracker's two views (the table and one account's page): their
+// pictures, checkboxes and cards, saving a check, and the credit for where they come from.
+
+import { useMutation } from "@apollo/client/react";
+import { Check } from "lucide-react";
+import type { RaidBossesQuery as RaidBossesData, RaidBossFieldsFragment } from "@/gql/graphql";
+import { gameImage, STATUS_ICONS } from "@/lib/game-images";
+import { describeUpdated } from "@/lib/updated";
+import { SetRaidedMutation } from "../operations";
+import { PokemonAvatar } from "./PokemonBadges";
+
+export type RaidBoss = RaidBossFieldsFragment;
+export type CurrentBoss = RaidBossesData["raidBosses"]["bosses"][number];
+
+/** A boss's picture, with the purple flame on a Shadow one (its picture is the plain one). */
+export function RaidPicture({ boss, size }: { boss: RaidBoss; size: number }) {
+  return (
+    <span className="relative flex shrink-0">
+      <PokemonAvatar
+        pokemon={{ dex: boss.dex, name: boss.name, imageUrl: boss.imageUrl, shinyImageUrl: null }}
+        size={size}
+      />
+      {boss.kind === "SHADOW" && (
+        // eslint-disable-next-line @next/next/no-img-element -- Cloudinary sizes it
+        <img
+          src={gameImage(STATUS_ICONS.shadow, { width: 18 })}
+          alt=""
+          width={18}
+          height={18}
+          className="absolute -bottom-1 -left-1"
+          style={{ width: 18, height: 18 }}
+        />
+      )}
+    </span>
+  );
+}
+
+const CHECK_BOX = {
+  on: "border-2 border-brand bg-brand text-on-brand",
+  off: "border-2 border-foreground/60 bg-surface",
+};
+
+/** One account's checkbox for one boss, in the table. */
+export function RaidCheck({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      title={label}
+      onClick={() => onChange(!checked)}
+      className={`grid size-8 shrink-0 place-items-center rounded-md transition-colors ${checked ? `${CHECK_BOX.on} hover:border-brand-hover hover:bg-brand-hover` : `${CHECK_BOX.off} hover:bg-highlight`}`}
+    >
+      {checked && <Check size={16} strokeWidth={3} aria-hidden />}
+    </button>
+  );
+}
+
+/** A boss as a small card with its check mark at the top right; clicking anywhere on it toggles. */
+export function RaidCard({
+  boss,
+  checked,
+  onChange,
+}: {
+  boss: RaidBoss;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={boss.name}
+      onClick={() => onChange(!checked)}
+      className={
+        "relative flex h-full w-full flex-col items-center gap-1.5 rounded-xl border-2 px-1.5 pt-3 pb-2 text-center text-xs leading-tight transition-colors " +
+        (checked
+          ? "border-brand bg-highlight font-semibold"
+          : "border-border bg-surface hover:bg-highlight")
+      }
+    >
+      <span
+        aria-hidden
+        className={`absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-md ${checked ? CHECK_BOX.on : CHECK_BOX.off}`}
+      >
+        {checked && <Check size={12} strokeWidth={3.5} />}
+      </span>
+      <RaidPicture boss={boss} size={48} />
+      <span className="flex flex-1 items-center text-balance">{boss.name}</span>
+    </button>
+  );
+}
+
+/** Cards side by side, as many as fit. */
+export const RAID_CARDS =
+  "grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 sm:flex sm:flex-wrap";
+export const RAID_CARD_ITEM = "sm:w-28";
+
+/**
+ * Checks or unchecks a boss for an account. The boss joins or leaves whatever list the account
+ * has at that moment, rather than the list the server sent back: checking several quickly then
+ * can't undo each other when the answers arrive in another order. Resolves false if it failed
+ * (after telling `onProblem`). A boss given with only its key and name (one being added by hand)
+ * shows once it's saved; the rest show straight away.
+ */
+export function useSetRaided(onProblem: (message: string | null) => void) {
+  const [setRaided] = useMutation(SetRaidedMutation);
+  return (
+    account: { id: string; name: string },
+    boss: Pick<RaidBoss, "key" | "name"> & Partial<RaidBoss>,
+    raided: boolean,
+  ): Promise<boolean> => {
+    onProblem(null);
+    const known =
+      boss.kind !== undefined && boss.dex !== undefined && boss.imageUrl !== undefined
+        ? (boss as RaidBoss)
+        : null;
+    return setRaided({
+      variables: { accountId: account.id, key: boss.key, raided },
+      ...(known && {
+        optimisticResponse: {
+          setRaided: {
+            __typename: "SetRaidedPayload" as const,
+            account: { __typename: "GoAccount" as const, id: account.id },
+            boss: { ...known, __typename: "RaidBoss" as const },
+          },
+        },
+      }),
+      update(cache, { data }) {
+        const saved = data?.setRaided.boss;
+        if (!saved) return;
+        cache.modify<{ raidedBosses: { __ref: string }[] }>({
+          id: cache.identify({ __typename: "GoAccount", id: account.id }),
+          fields: {
+            raidedBosses(list = [], { readField, toReference }) {
+              const has = list.some((b) => readField("key", b) === saved.key);
+              if (!raided)
+                return has ? list.filter((b) => readField("key", b) !== saved.key) : list;
+              const ref = toReference({ __typename: "RaidBoss", key: saved.key });
+              return has || !ref ? list : [...list, ref];
+            },
+          },
+        });
+      },
+    }).then(
+      () => true,
+      (err: Error) => {
+        onProblem(`Couldn't save ${boss.name} for ${account.name}: ${err.message}`);
+        return false;
+      },
+    );
+  };
+}
+
+const LINK = "text-foreground underline underline-offset-2";
+
+/** Where the bosses come from (ScrapedDuck asks for the credit) and when they were fetched. */
+export function RaidCredit({ fetchedAt }: { fetchedAt: string | undefined }) {
+  return (
+    <p className="text-muted text-xs">
+      Raid bosses from{" "}
+      <a href="https://leekduck.com" target="_blank" rel="noreferrer" className={LINK}>
+        LeekDuck.com
+      </a>
+      , via{" "}
+      <a
+        href="https://github.com/bigfoott/ScrapedDuck"
+        target="_blank"
+        rel="noreferrer"
+        className={LINK}
+      >
+        ScrapedDuck
+      </a>
+      .{fetchedAt && ` ${describeUpdated(fetchedAt)}.`}
+    </p>
+  );
+}

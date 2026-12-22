@@ -9,6 +9,7 @@ import { UNOWN_VARIANTS, type UnownVariant } from "../../lib/unown";
 import { WISH_STATES, WISHLIST_FILTER_KINDS, type WishState } from "../../lib/wishlist";
 import { MEDAL_TIERS, type MedalTargets, type MedalTier } from "../../lib/medals";
 import { HOME_SECTIONS, type HomeSection } from "../../lib/home";
+import type { FeedBoss } from "../raids/parse";
 
 // Explicit interfaces: Mongoose's InferSchemaType is slow enough to exhaust tsc's memory.
 type Timestamps = { createdAt: Date; updatedAt: Date };
@@ -198,6 +199,33 @@ export interface PokemonCacheDoc {
   _id: string;
   fetchedAt: Date;
   entries: PokemonEntry[];
+}
+
+/**
+ * The raid bosses last fetched from ScrapedDuck, shared by every server instance (see
+ * src/server/raids/index.ts). One document, `_id: RAID_CACHE_ID`; `bosses` and `fetchedAt` are
+ * missing until the first fetch works.
+ */
+export interface RaidBossCacheDoc {
+  _id: string;
+  fetchedAt?: Date;
+  bosses?: FeedBoss[];
+  /** The feed isn't asked again before this. */
+  nextTryAt: Date;
+}
+
+/**
+ * A raid boss one account has beaten (Rising Star Tracker). One per account and boss (`key`, see
+ * src/lib/raids.ts); unchecking it removes the document.
+ */
+export interface RaidedBossDoc {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  accountId: Types.ObjectId;
+  key: string;
+  /** Its name when it was checked, for a boss the Pokémon list doesn't have. */
+  name: string;
+  createdAt: Date;
 }
 
 /**
@@ -512,6 +540,24 @@ const pokemonCacheSchema = new Schema<PokemonCacheDoc>({
   entries: { type: Schema.Types.Mixed, required: true },
 });
 
+const raidBossCacheSchema = new Schema<RaidBossCacheDoc>({
+  _id: { type: String, required: true },
+  fetchedAt: { type: Date },
+  bosses: { type: Schema.Types.Mixed },
+  nextTryAt: { type: Date, required: true },
+});
+
+const raidedBossSchema = new Schema<RaidedBossDoc>(
+  {
+    ownerId: { type: ObjectId, ref: "User", required: true, index: true },
+    accountId: { type: ObjectId, ref: "GoAccount", required: true },
+    key: { type: String, required: true },
+    name: { type: String, default: "" },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+);
+raidedBossSchema.index({ accountId: 1, key: 1 }, { unique: true });
+
 const luckyPairSchema = new Schema<LuckyPairDoc>(
   {
     ownerId: { type: ObjectId, ref: "User", required: true },
@@ -719,6 +765,8 @@ export const AccountGroupModel = model("AccountGroup", accountGroupSchema);
 export const NoteModel = model("Note", noteSchema);
 export const NoteTagModel = model("NoteTag", noteTagSchema);
 export const PokemonCacheModel = model("PokemonCache", pokemonCacheSchema);
+export const RaidBossCacheModel = model("RaidBossCache", raidBossCacheSchema);
+export const RaidedBossModel = model("RaidedBoss", raidedBossSchema);
 export const LuckyPairModel = model("LuckyPair", luckyPairSchema);
 export const BattlePartyModel = model("BattleParty", battlePartySchema);
 export const TradeFodderModel = model("TradeFodder", tradeFodderSchema);

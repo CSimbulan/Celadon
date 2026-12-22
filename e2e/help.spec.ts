@@ -31,6 +31,8 @@ test("every page's Help opens its About dialog", async ({ page }, testInfo) => {
     ["/unown", "Unown", "About Unown"],
     ["/medals", "Medals", "About Medals"],
     ["/gyms", "Gyms", "About Gyms"],
+    ["/tools", "Tools", "About Tools"],
+    ["/tools/risingstar", "Rising Star Tracker", "About Rising Star Tracker"],
     ["/tags", "Tags", "About Tags"],
     ["/settings", "Settings", "About Settings"],
     ["/feedback", "Send Feedback", "About Send Feedback"],

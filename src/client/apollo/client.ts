@@ -28,8 +28,11 @@ function makeCache() {
           battleParties: { merge: false },
           medalProgress: { merge: false },
           wishlist: { merge: false },
+          raidedBosses: { merge: false },
         },
       },
+      // One per boss, whoever has beaten it.
+      RaidBoss: { keyFields: ["key"] },
       AccountGroup: { fields: { tags: { merge: false } } },
       Note: { fields: { tags: { merge: false } } },
       BattleParty: { fields: { members: { merge: false } } },

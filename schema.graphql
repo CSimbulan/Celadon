@@ -88,6 +88,14 @@ type BulkAccountsPayload {
   skipped: [String!]!
 }
 
+"""A boss in raids now."""
+type CurrentRaidBoss {
+  boss: RaidBoss!
+
+  """Its raid level: "5-Star", "Mega"."""
+  tier: String!
+}
+
 """A Pokémon GO account."""
 type GoAccount {
   """Its battle parties, in type order (types with none are left out)."""
@@ -145,6 +153,9 @@ type GoAccount {
 
   """When raidPasses last changed, or null if it never has."""
   raidPassesUpdatedAt: String
+
+  """Every raid boss it has beaten (Rising Star Tracker), in Pokédex order."""
+  raidedBosses: [RaidBoss!]!
   rareCandy: Int!
 
   """When rareCandy last changed, or null if it never has."""
@@ -537,6 +548,17 @@ type Mutation {
   setMedalProgress(accountId: ID!, medalKey: ID!, progress: Int, tier: MedalTier): GoAccount!
 
   """
+  Check or uncheck a raid boss for an account. A boss that isn't in raids now can be checked too, if it's a Pokémon Celadon knows and a kind it can be.
+  """
+  setRaided(
+    accountId: ID!
+
+    """The boss's key (RaidBoss.key)."""
+    key: ID!
+    raided: Boolean!
+  ): SetRaidedPayload!
+
+  """
   Mark whether an account has one Unown letter of one kind. Returns the account.
   """
   setUnown(
@@ -824,6 +846,9 @@ type Pokemon {
   """
   name: String!
 
+  """The kinds of raid boss it can be."""
+  raidKinds: [RaidKind!]!
+
   """The shiny game icon, or null when it isn't uploaded."""
   shinyImageUrl: String
   species: String!
@@ -883,6 +908,50 @@ type Query {
   Pokémon whose name, form or dex number matches `query`, best first; costumes are left out (see pokemonCostumes). POKEMON_DATA_UNAVAILABLE when the list can't be loaded.
   """
   pokemonSearch(limit: Int = 20, query: String!, type: PokemonType): [Pokemon!]!
+
+  """
+  The bosses in raids now, as last fetched (about once an hour). RAID_DATA_UNAVAILABLE when there are none saved and the feed can't be reached.
+  """
+  raidBosses: RaidBossList!
+}
+
+"""A raid boss: a Pokémon as itself, Shadow, Mega or Primal."""
+type RaidBoss {
+  dex: Int!
+
+  """Its picture (a Mega's plain one if its own isn't uploaded), or null."""
+  imageUrl: String
+
+  """"GOLEM_ALOLA", "ONIX|SHADOW", "CHARIZARD|MEGA_X"."""
+  key: ID!
+  kind: RaidKind!
+
+  """"Golem (Alola)", "Shadow Onix"."""
+  name: String!
+}
+
+"""The bosses in raids now, from LeekDuck.com via ScrapedDuck."""
+type RaidBossList {
+  bosses: [CurrentRaidBoss!]!
+  fetchedAt: String!
+}
+
+"""
+Which version of a Pokémon a raid boss is: each one is a boss of its own.
+"""
+enum RaidKind {
+  MEGA
+  MEGA_X
+  MEGA_Y
+  NORMAL
+  PRIMAL
+  SHADOW
+}
+
+"""After a raid boss is checked or unchecked: the account, and the boss."""
+type SetRaidedPayload {
+  account: GoAccount!
+  boss: RaidBoss!
 }
 
 """A Pokémon GO team, or NONE before one is picked."""

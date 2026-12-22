@@ -22,6 +22,7 @@ import {
   MedalProgressModel,
   NoteModel,
   NoteTagModel,
+  RaidedBossModel,
   TradeFodderModel,
   UnownModel,
   UserModel,
@@ -2838,6 +2839,7 @@ describe("deleteUser", () => {
     await run(ann, `mutation { createGroup(input: { name: "Team" }) { groups { id } } }`);
     await tagId(ann, "Trade"); // the default tags
     const owner = new mongoose.Types.ObjectId(ann);
+    await RaidedBossModel.create({ ownerId: owner, accountId: ash.id, key: "LAPRAS|SHADOW" });
     await EmailTokenModel.create({
       userId: owner,
       kind: "verify",

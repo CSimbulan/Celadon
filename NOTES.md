@@ -739,6 +739,39 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 - The chip search offers each gym (by coordinates) as a Gym chip; text matches gym names and
   coordinates as well as accounts.
 
+## Tools
+
+Smaller pages that aren't used as often, in the **Tools** dropdown after the tabs (`TabNav.tsx`; on
+phones, a section at the bottom of the tab dropdown).
+
+- `src/lib/tools.ts` lists them. Adding one there puts it in the menu and on `/tools` (a
+  placeholder list for now), and lets the side nav filter it at `<href>/<id>`
+  (`splitScopedPath`). They aren't `NOTE_TABS`, so a tool has no notes and no drag order of its own.
+- **Rising Star Tracker** (`/tools/risingstar`): which raid bosses each account has beaten.
+  `RisingStarTracker.tsx` is the table (accounts against the bosses in raids now); filtered to one
+  account it shows `RisingStarAccount.tsx` instead (current bosses as cards, everything ever
+  raided, and Add Pokémon for older raids).
+- **A boss** (`src/lib/raids.ts`) is a Pokémon id plus a kind (Normal, Shadow, Mega, Mega X, Mega Y,
+  Primal), each its own checkbox: `GOLEM_ALOLA`, `ONIX|SHADOW`. `RaidedBoss` has one document per
+  account and boss. The Medals tab's Rising Star number is shown beside the count and never
+  changed: Bulbapedia words the medal as different species, so the two can differ.
+- **Where the bosses come from** (`src/server/raids/`): ScrapedDuck's `raids.min.json` on GitHub,
+  which is LeekDuck.com's list. Its rules: at most 5,000 requests an hour per address, no more
+  often than every 5 minutes, credit both sites (`RaidCredit`), no paywall and no ads on what uses
+  it. Celadon asks about once an hour in all: memory (10 minutes) → `RaidBossCache` in MongoDB (an
+  hour, refreshed by the one instance that claims it) → the feed (5 seconds at most). A failed or
+  empty answer keeps the saved copy and waits 10 minutes.
+- **Matching** (`bosses.ts`): by the picture's name (`pm76.fALOLA` → `GOLEM_ALOLA`) and the
+  "Shadow" in the feed's name. A Pokémon the list doesn't have yet gets a key from the picture
+  (`pm1025.fNEW`), never its plain form's; once the list has it, `currentKey` reads the old key as
+  the new one. Pictures are Celadon's own. `MEGAS_WITHOUT_PICTURES` lists Megas that aren't
+  uploaded yet, so Add Pokémon still offers them.
+- `RAID_FEED=sample` uses a made-up rotation: `dev:memory`, Vitest and Playwright set it, so tests
+  never ask ScrapedDuck. `dev:memory:pokemon` uses the real feed.
+- **Saving**: `setRaided` returns the boss, and the page adds it to (or takes it off) the cached
+  list itself (`useSetRaided`), so checking a row quickly can't lose a check when answers arrive
+  out of order.
+
 ## Help
 
 - Every signed-in page and working dialog has a small "?" at the top right that opens "About

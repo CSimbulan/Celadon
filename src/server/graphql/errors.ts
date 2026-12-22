@@ -16,6 +16,11 @@ export const pokemonUnavailable = () =>
     extensions: { code: "POKEMON_DATA_UNAVAILABLE" },
   });
 
+export const raidsUnavailable = () =>
+  new GraphQLError("LeekDuck's list isn't available right now. Try again in a few minutes.", {
+    extensions: { code: "RAID_DATA_UNAVAILABLE" },
+  });
+
 export const badInput = (message: string) =>
   new GraphQLError(message, { extensions: { code: "BAD_USER_INPUT" } });
 

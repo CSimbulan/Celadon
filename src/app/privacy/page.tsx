@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 export const dynamic = "force-dynamic";
 
 /** Bump when the text changes in substance (shown under the title). */
-const UPDATED = "December 18, 2026";
+const UPDATED = "December 22, 2026";
 
 /**
  * What Celadon stores, why, who else handles it, and people's rights under Canada's PIPEDA.
@@ -44,13 +44,13 @@ export default function PrivacyPage() {
         each one is, such as a tab, a party type or one Pokémon, and the tags you put on them, which
         have the names and colors you choose) and your tracker entries (each Pokémon with its form
         or costume, its tags such as shiny or female, and its details, and when you last saved each
-        account&apos;s medal progress), including the gyms you record (their map coordinates, the
-        names you give them and when your Pokémon went in) and your Wishlist columns (with the
-        names, notes and column tags you give them) and Wishlist pages (their names, filters and
-        column order). We also keep your Home settings: which sections, tabs and tags your Home page
-        shows, and your Currently Working On boards (their names and filters) with which notes you
-        pinned to each, in your order. Celadon never asks for your Pokémon GO passwords; please
-        don&apos;t put them in notes.
+        account&apos;s medal progress), including the raid bosses you check off for each account,
+        the gyms you record (their map coordinates, the names you give them and when your Pokémon
+        went in) and your Wishlist columns (with the names, notes and column tags you give them) and
+        Wishlist pages (their names, filters and column order). We also keep your Home settings:
+        which sections, tabs and tags your Home page shows, and your Currently Working On boards
+        (their names and filters) with which notes you pinned to each, in your order. Celadon never
+        asks for your Pokémon GO passwords; please don&apos;t put them in notes.
       </p>
       <p>
         <strong>Feedback you send.</strong> When you use Send Feedback, what you write is emailed to
@@ -122,10 +122,11 @@ export default function PrivacyPage() {
         <li>Google, only if you choose to sign in with it.</li>
       </ul>
       <p>
-        Pokémon information (names, types and images) comes from our own Pokémon data service; none
-        of your information is sent to it. Your information is stored and processed outside Canada,
-        where it may be accessible to courts and authorities under local law. We may also disclose
-        information when the law requires it.
+        Pokémon information (names, types and images) comes from our own Pokémon data service, and
+        the current raid bosses from LeekDuck.com through ScrapedDuck; none of your information is
+        sent to them. Your information is stored and processed outside Canada, where it may be
+        accessible to courts and authorities under local law. We may also disclose information when
+        the law requires it.
       </p>
 
       <LegalHeading>How long we keep it</LegalHeading>

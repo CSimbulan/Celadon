@@ -17,6 +17,7 @@ export const FEEDBACK_TYPE_LABELS: Record<FeedbackType, string> = {
 export const FEEDBACK_AREAS = [
   "Home",
   ...NOTE_TABS.map((tab) => NOTE_TAB_INFO[tab].label),
+  "Tools",
   "Notes & Tags",
   "Account & Sign-In",
   "Other",
@@ -90,6 +91,7 @@ export type Diagnostics = z.output<typeof diagnosticsSchema>;
 /** Paths outside the dashboard tabs, mapped to their area. */
 const OTHER_AREAS: [prefix: string, area: string][] = [
   ["/home", "Home"],
+  ["/tools", "Tools"],
   ["/tags", "Notes & Tags"],
   ["/settings", "Account & Sign-In"],
   ["/signin", "Account & Sign-In"],

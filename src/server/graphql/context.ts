@@ -7,6 +7,7 @@ import {
   GoAccountModel,
   MedalProgressModel,
   NoteModel,
+  RaidedBossModel,
   UnownModel,
   WishlistMarkModel,
   type BattlePartyDoc,
@@ -14,6 +15,7 @@ import {
   type MedalProgressDoc,
   type NoteDoc,
   type NoteTagDoc,
+  type RaidedBossDoc,
   type UnownDoc,
   type WishlistMarkDoc,
 } from "../db/models";
@@ -65,6 +67,15 @@ export function createLoaders() {
       const docs = await UnownModel.find({ accountId: { $in: ids(keys) } }).lean<UnownDoc[]>();
       const map = new Map(docs.map((d) => [d.accountId.toString(), d]));
       return keys.map((k) => map.get(k) ?? null);
+    }),
+    /** The raid bosses each account has beaten, oldest check first. */
+    raidedByAccount: new DataLoader<string, RaidedBossDoc[]>(async (keys) => {
+      const docs = await RaidedBossModel.find({ accountId: { $in: ids(keys) } })
+        .sort({ _id: 1 })
+        .lean<RaidedBossDoc[]>();
+      const map = new Map<string, RaidedBossDoc[]>(keys.map((k) => [k, []]));
+      for (const d of docs) map.get(d.accountId.toString())?.push(d);
+      return keys.map((k) => map.get(k) ?? []);
     }),
     /** Each account's Wishlist boxes, one document per column it has marked. */
     wishlistByAccount: new DataLoader<string, WishlistMarkDoc[]>(async (keys) => {

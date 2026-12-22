@@ -78,6 +78,13 @@ import {
   targetsSchema,
   type Medal,
 } from "../../lib/medals";
+import {
+  bossKeySchema,
+  compareRaided,
+  parseBossKey,
+  RAID_KINDS,
+  RAIDED_LIMIT,
+} from "../../lib/raids";
 import { sortLetters, unownLetterSchema, UNOWN_VARIANTS } from "../../lib/unown";
 import { gymInputSchema, gymKey, GYMS_MAX } from "../../lib/gyms";
 import {
@@ -118,6 +125,7 @@ import {
   MedalProgressModel,
   NoteModel,
   NoteTagModel,
+  RaidedBossModel,
   TradeFodderModel,
   UnownModel,
   UserModel,
@@ -145,11 +153,29 @@ import {
   type WorkingOnBoardDoc,
 } from "../db/models";
 import { pokemonIndex, PokemonDataUnavailable } from "../pokemon";
+import { RaidDataUnavailable, raidFeed } from "../raids";
+import {
+  bossByKey,
+  currentBosses,
+  currentKey,
+  pokemonLookup,
+  raidKindsOf,
+  type Boss,
+  type PokemonLookup,
+} from "../raids/bosses";
 import type { Context } from "./context";
 import { noteTagsOf, tagsOfNote } from "./note-tags";
 import { buildExport, importAccounts, type ImportSummary } from "./account-transfer";
 import { IMPORT_BYTES_MAX, readAccountExport } from "../../lib/account-transfer";
-import { badInput, notFound, objectId, parse, pokemonUnavailable, unauthenticated } from "./errors";
+import {
+  badInput,
+  notFound,
+  objectId,
+  parse,
+  pokemonUnavailable,
+  raidsUnavailable,
+  unauthenticated,
+} from "./errors";
 
 // The whole GraphQL API. Everything belongs to one user: every resolver starts from the caller's
 // id, and anything that isn't theirs is reported as NOT_FOUND (never FORBIDDEN), so ids don't
@@ -431,6 +457,7 @@ async function deleteAccountsAndData(ctx: Context, ids: Types.ObjectId[]) {
   await TradeFodderModel.deleteMany({ accountId });
   await GymModel.deleteMany({ accountId });
   await UnownModel.deleteMany({ accountId });
+  await RaidedBossModel.deleteMany({ accountId });
   await MedalProgressModel.deleteMany({ accountId });
   await WishlistMarkModel.deleteMany({ accountId });
   await GoAccountModel.deleteMany({ _id: accountId });
@@ -548,6 +575,7 @@ function forget(ctx: Context, accountId: Types.ObjectId) {
   ctx.loaders.notesByAccount.clear(accountId.toString());
   ctx.loaders.battlePartiesByAccount.clear(accountId.toString());
   ctx.loaders.unownByAccount.clear(accountId.toString());
+  ctx.loaders.raidedByAccount.clear(accountId.toString());
   ctx.loaders.medalProgressByAccount.clear(accountId.toString());
   ctx.loaders.wishlistByAccount.clear(accountId.toString());
 }
@@ -851,6 +879,41 @@ async function pokemonById(ctx: Context, id: string): Promise<PokemonEntry | nul
   return map.get(id) ?? null;
 }
 
+/** The Pokémon list to look raid bosses up in; empty when Pokémon data can't be loaded. */
+async function raidLookup(ctx: Context): Promise<PokemonLookup> {
+  return pokemonLookup(await pokemonList(ctx).catch(() => NO_POKEMON));
+}
+const NO_POKEMON: PokemonEntry[] = [];
+
+/** The bosses in raids now. RAID_DATA_UNAVAILABLE when there are none to show. */
+async function currentRaids(ctx: Context) {
+  // Without the Pokémon list, bosses would get other keys than the ones already checked.
+  const lookup = pokemonLookup(await pokemonList(ctx));
+  try {
+    const { bosses, fetchedAt } = await raidFeed();
+    return { fetchedAt, bosses: currentBosses(lookup, bosses) };
+  } catch (err) {
+    if (err instanceof RaidDataUnavailable) throw raidsUnavailable();
+    throw err;
+  }
+}
+
+/**
+ * The raid boss with this key, if an account can have it checked: any Pokémon Celadon knows as a
+ * kind it can be, or whatever is in raids now. BAD_USER_INPUT otherwise.
+ */
+async function raidBossFor(ctx: Context, key: string): Promise<Boss> {
+  const lookup = pokemonLookup(await pokemonList(ctx));
+  const { id, kind } = parseBossKey(currentKey(lookup, parse(bossKeySchema, key)))!;
+  const entry = lookup.byId.get(id);
+  if (entry && raidKindsOf(entry).includes(kind)) return bossByKey(lookup, key, "")!;
+  const current = (await currentRaids(ctx).catch(() => null))?.bosses.find(
+    (b) => b.boss.key === currentKey(lookup, key),
+  );
+  if (!current) throw badInput("Celadon doesn't know that raid boss");
+  return current.boss;
+}
+
 function buildSchema() {
   const builder = new SchemaBuilder<{
     Context: Context;
@@ -948,7 +1011,52 @@ function buildSchema() {
     "WishlistPagePayload",
   );
 
+  const RaidKindEnum = builder.enumType("RaidKind", {
+    description: "Which version of a Pokémon a raid boss is: each one is a boss of its own.",
+    values: RAID_KINDS,
+  });
+  const RaidBossRef = builder.objectRef<Boss>("RaidBoss");
+  const CurrentRaidBossRef = builder.objectRef<{ tier: string; boss: Boss }>("CurrentRaidBoss");
+  const RaidBossListRef = builder.objectRef<{
+    fetchedAt: Date;
+    bosses: { tier: string; boss: Boss }[];
+  }>("RaidBossList");
+  const SetRaidedPayloadRef = builder.objectRef<{ account: GoAccountDoc; boss: Boss }>(
+    "SetRaidedPayload",
+  );
+
   const iso = (d: Date) => d.toISOString();
+
+  RaidBossRef.implement({
+    description: "A raid boss: a Pokémon as itself, Shadow, Mega or Primal.",
+    fields: (t) => ({
+      key: t.exposeID("key", { description: '"GOLEM_ALOLA", "ONIX|SHADOW", "CHARIZARD|MEGA_X".' }),
+      name: t.exposeString("name", { description: '"Golem (Alola)", "Shadow Onix".' }),
+      kind: t.field({ type: RaidKindEnum, resolve: (b) => b.kind }),
+      dex: t.exposeInt("dex"),
+      imageUrl: t.string({
+        nullable: true,
+        description: "Its picture (a Mega's plain one if its own isn't uploaded), or null.",
+        resolve: (b) => b.imageUrl,
+      }),
+    }),
+  });
+
+  CurrentRaidBossRef.implement({
+    description: "A boss in raids now.",
+    fields: (t) => ({
+      tier: t.exposeString("tier", { description: 'Its raid level: "5-Star", "Mega".' }),
+      boss: t.field({ type: RaidBossRef, resolve: (b) => b.boss }),
+    }),
+  });
+
+  RaidBossListRef.implement({
+    description: "The bosses in raids now, from LeekDuck.com via ScrapedDuck.",
+    fields: (t) => ({
+      fetchedAt: t.string({ resolve: (l) => iso(l.fetchedAt) }),
+      bosses: t.field({ type: [CurrentRaidBossRef], resolve: (l) => l.bosses }),
+    }),
+  });
 
   PokemonRef.implement({
     description: "A Pokémon species or one of its forms, from pokemon-go-api.",
@@ -967,6 +1075,11 @@ function buildSchema() {
       mythical: t.boolean({ resolve: (p) => p.pokemonClass === "MYTHIC" }),
       ultraBeast: t.boolean({ resolve: (p) => p.pokemonClass === "ULTRA_BEAST" }),
       costume: t.exposeBoolean("costume"),
+      raidKinds: t.field({
+        type: [RaidKindEnum],
+        description: "The kinds of raid boss it can be.",
+        resolve: (p) => raidKindsOf(p),
+      }),
       imageUrl: t.string({
         nullable: true,
         description:
@@ -1494,6 +1607,21 @@ function buildSchema() {
           doc: await ctx.loaders.unownByAccount.load(a._id.toString()),
         }),
       }),
+      raidedBosses: t.field({
+        type: [RaidBossRef],
+        description: "Every raid boss it has beaten (Rising Star Tracker), in Pokédex order.",
+        resolve: async (a, _args, ctx) => {
+          const docs = await ctx.loaders.raidedByAccount.load(a._id.toString());
+          if (docs.length === 0) return [];
+          const lookup = await raidLookup(ctx);
+          const bosses = new Map<string, Boss>();
+          for (const d of docs) {
+            const boss = bossByKey(lookup, d.key, d.name);
+            if (boss) bosses.set(boss.key, boss);
+          }
+          return [...bosses.values()].sort(compareRaided);
+        },
+      }),
       battleParties: t.field({
         type: [BattlePartyRef],
         description: "Its battle parties, in type order (types with none are left out).",
@@ -1504,6 +1632,14 @@ function buildSchema() {
         description: "Its Wishlist boxes, for each column it has marked (the rest are all NEED).",
         resolve: (a, _args, ctx) => ctx.loaders.wishlistByAccount.load(a._id.toString()),
       }),
+    }),
+  });
+
+  SetRaidedPayloadRef.implement({
+    description: "After a raid boss is checked or unchecked: the account, and the boss.",
+    fields: (t) => ({
+      account: t.field({ type: AccountRef, resolve: (p) => p.account }),
+      boss: t.field({ type: RaidBossRef, resolve: (p) => p.boss }),
     }),
   });
 
@@ -1808,6 +1944,13 @@ function buildSchema() {
         args: { species: t.arg.string({ required: true }) },
         resolve: async (_root, { species }, ctx) =>
           (await pokemonList(ctx)).filter((p) => p.species === species.toUpperCase()),
+      }),
+      raidBosses: t.field({
+        type: RaidBossListRef,
+        description:
+          "The bosses in raids now, as last fetched (about once an hour). RAID_DATA_UNAVAILABLE " +
+          "when there are none saved and the feed can't be reached.",
+        resolve: (_root, _args, ctx) => currentRaids(ctx),
       }),
       pokemonCostumes: t.field({
         type: [PokemonRef],
@@ -2411,6 +2554,53 @@ function buildSchema() {
           });
           forget(ctx, account._id);
           return account;
+        },
+      }),
+
+      setRaided: t.field({
+        type: SetRaidedPayloadRef,
+        description:
+          "Check or uncheck a raid boss for an account. A boss that isn't in raids now can be " +
+          "checked too, if it's a Pokémon Celadon knows and a kind it can be.",
+        args: {
+          accountId: t.arg.id({ required: true }),
+          key: t.arg.id({ required: true, description: "The boss's key (RaidBoss.key)." }),
+          raided: t.arg.boolean({ required: true }),
+        },
+        resolve: async (_root, { accountId, key, raided }, ctx) => {
+          const account = await ownedAccount(ctx, accountId);
+          const lookup = await raidLookup(ctx);
+          const wanted = currentKey(lookup, parse(bossKeySchema, key));
+          const saved = await ctx.loaders.raidedByAccount.load(account._id.toString());
+          // One can be saved under its picture's name, from before its Pokémon was in the list.
+          const same = saved.filter((d) => currentKey(lookup, d.key) === wanted);
+          let boss = same[0] ? bossByKey(lookup, same[0].key, same[0].name) : null;
+          if (raided) {
+            boss ??= await raidBossFor(ctx, key);
+            if (same.length === 0) {
+              if (saved.length >= RAIDED_LIMIT) {
+                throw badInput(
+                  `You can check at most ${RAIDED_LIMIT.toLocaleString("en")} raid bosses per account`,
+                );
+              }
+              // Checking it twice at once saves it once.
+              await RaidedBossModel.updateOne(
+                { accountId: account._id, key: boss.key },
+                { $setOnInsert: { ownerId: account.ownerId, name: boss.name } },
+                { upsert: true },
+              ).catch((err: { code?: number }) => {
+                if (err.code !== 11000) throw err;
+              });
+            }
+          } else {
+            boss ??= bossByKey(lookup, wanted, "")!;
+            await RaidedBossModel.deleteMany({
+              accountId: account._id,
+              key: { $in: [wanted, ...same.map((d) => d.key)] },
+            });
+          }
+          forget(ctx, account._id);
+          return { account, boss };
         },
       }),
 
