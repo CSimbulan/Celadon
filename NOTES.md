@@ -482,10 +482,12 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   last (the owner's choice), then `GENERIC` (GraphQL enum `BattlePartyType`, page
   `/battle/generic`, Poké Ball badge `PartyTypeBadge`). Party pickers search every Pokémon; the
   "Only <type> type" checkbox narrows to the party's type (`pickerType`; none for Generic). Use `PokemonType` only for Pokémon themselves (search filters, types).
-- Edit Party (`BattlePartyDialog.tsx`, main grid and type pages): each saved Pokémon's notes button
+- Edit Party (`BattlePartyDialog.tsx`, main grid and type pages): each Pokémon's notes button
   (`PokemonNotesButton`, open count beside it) opens `PokemonNotesDialog`, that Pokémon's notes
-  and Add Note (save-as-you-go, Exit only). Pokémon added in the same edit have it disabled until
-  the party is saved (`savedIds`). Members kept before notes existed get an id when the editor
+  and Add Note (save-as-you-go, Exit only). Notes on a Pokémon added in the same edit (not in
+  `savedIds`) are `PendingNotes` instead: kept in the editor by the Pokémon's id (given when it's
+  picked) and created one by one right after the party saves; if one fails the dialog stays open
+  and Save retries the rest. Members kept before notes existed get an id when the editor
   opens, saved quietly, as `PokemonDetailsDialog` does.
 - Import Pokémon (Edit Party, `ImportFromParty` in `BattlePartyDialog.tsx`): copies Pokémon from
   another of the same account's parties (`importSources`: the other types with Pokémon). The
@@ -541,7 +543,9 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   pages' card grid (`AccountCardShell`, `SLOT_GRID_FIXED` so every card is the same width).
 - Both use `OutboxTile.tsx`: battle-slot width (116px) but only 80px tall, picture (background
   scene behind it) and name; shiny/purified icons top-left, X top-right, ×quantity bottom-right,
-  a note icon bottom-left. Other tags show in the tooltip and Edit. Clicking it opens Edit
+  a note icon bottom-left, and an XXS or XXL pill in the picture's bottom-left (above Bulk's
+  "Lv N"). Other tags show in the tooltip and Edit. XXS and XXL (the game's sizes, `xxs`/`xxl`
+  flags, never both) are Outbox-only tags (`TRADE_FLAGS`); the Wishlist refuses them. Clicking it opens Edit
   (quantity is changed there).
 - Pokémon order inside an account: Sort Pokémon By (`PokemonSortBy`, `outboxComparator` and
   `OUTBOX_POKEMON_SORTS` in `src/lib/trade.ts`, saved per device as `celadon.outboxPokemonSort`,
@@ -821,9 +825,11 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   `parse.ts`): the game leaves Clone (`CHARIZARD_COPY_2019`, also Venusaur, Blastoise, Pikachu)
   and Psyduck's `SWIM_2025` unflagged.
   `searchPokemon` leaves costumes out; the details editor's and the Wishlist column form's
-  **Costume** box (`CostumePicker` in `OwnedPokemonDetails.tsx`, query `pokemonCostumes(species)`,
-  `costumeChoices` in `src/lib/pokemon.ts`) offers them for a plain form or another costume, and
-  picking one switches the owned Pokémon's `pokemonId` to the costume form (nothing else is
+  **Costume** button (`CostumePicker` in `OwnedPokemonDetails.tsx`, query `pokemonCostumes(species)`,
+  `costumeChoices` in `src/lib/pokemon.ts`) offers them for a plain form or another costume: it
+  shows the costume's picture and name, and opens Choose Costume (`CostumeChart`), a chart of
+  every costume's picture (shiny when tagged Shiny) with a search box, scrolled to the one picked.
+  Picking one closes it and switches the owned Pokémon's `pokemonId` to the costume form (nothing else is
   stored). `updateTradeFodder` allows that one change of Pokémon (`isCostumeSwap`).
 - **Uploaded pictures.** `src/server/pokemon/uploaded-icons.ts` lists every file in the Cloudinary
   "Pokemon" folder; regenerate it with `npm run data:pokemon-icons` after uploading pictures

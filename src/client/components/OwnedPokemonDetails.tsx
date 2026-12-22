@@ -19,7 +19,7 @@ import {
 } from "@headlessui/react";
 import { useQuery } from "@apollo/client/react";
 import { ChevronDown, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { combatPower, isLevel, levelsForCp, type IVs } from "@/lib/cp";
 import {
   isSpecialBackground,
@@ -34,7 +34,10 @@ import { PokemonCostumesQuery } from "../operations";
 import type { OwnedPokemonView } from "./OwnedPokemon";
 import { moveLabel } from "./OwnedPokemon";
 import type { PickedPokemon } from "./PokemonPicker";
-import { TypeBadge } from "./PokemonBadges";
+import { costumeHelp } from "../help/battle";
+import { Dialog } from "./Dialog";
+import { PokemonAvatar, TypeBadge } from "./PokemonBadges";
+import { button } from "./ui";
 
 type NumberField = "level" | "cp" | "ivAttack" | "ivDefense" | "ivStamina";
 type MoveField = "fastMove" | "chargedMove" | "chargedMove2";
@@ -222,21 +225,26 @@ const fold = (s: string) =>
     .trim();
 
 /**
- * The Costume field: a search box over the species' costumes from the game data (Pikachu has
- * dozens), with "No costume" (its plain form) first. Picking one switches the Pokémon to that
- * costume form, so its name and picture follow. Shows nothing for a species without costumes, or
- * for another form (an Alolan Raichu can't wear one); the Pokémon search leaves costumes out.
+ * The Costume field: a button showing the costume (its picture and name, or "No costume") that
+ * opens a chart of the species' costumes from the game data (Pikachu has dozens), each with its
+ * picture, plain form first. Picking one switches the Pokémon to that costume form, so its name
+ * and picture follow; the ✕ turns it back. Shows nothing for a species without costumes, or for
+ * another form (an Alolan Raichu can't wear one); the Pokémon search leaves costumes out.
  */
 export function CostumePicker({
   pokemon,
   onChange,
+  shiny = false,
   labelClassName = "text-xs font-medium",
 }: {
   pokemon: PickedPokemon | null;
   onChange: (pokemon: PickedPokemon) => void;
+  /** Show the shiny pictures (the Pokémon is tagged Shiny). */
+  shiny?: boolean;
   labelClassName?: string;
 }) {
-  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const labelId = useId();
   const wearable = !!pokemon && canWearCostume(pokemon);
   const { data } = useQuery(PokemonCostumesQuery, {
     variables: { species: pokemon?.species ?? "" },
@@ -245,74 +253,148 @@ export function CostumePicker({
   const choices = data?.pokemonCostumes ?? [];
   if (!pokemon || !wearable || !choices.some((c) => c.id === pokemon.id)) return null;
 
-  const [plain, ...costumes] = choices;
-  const shown = query ? costumes.filter((c) => fold(c.form ?? "").includes(fold(query))) : costumes;
-
+  const plain = choices[0]!;
+  const name = pokemon.costume ? (pokemon.form ?? "Costume") : "No costume";
   return (
-    <Field className="flex min-w-0 flex-1 flex-col gap-1">
-      <Label className={labelClassName}>Costume</Label>
-      <Combobox
-        value={pokemon.id}
-        onChange={(id: string | null) => {
-          const next = choices.find((c) => c.id === (id ?? plain!.id));
-          if (next && next.id !== pokemon.id) onChange(next);
-          setQuery("");
-        }}
-        onClose={() => setQuery("")}
-        immediate
-      >
-        <div className="relative">
-          <ComboboxInput
-            displayValue={(id: string) => choices.find((c) => c.id === id && c.costume)?.form ?? ""}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="No costume"
-            autoComplete="off"
-            className={`${INPUT} pr-9`}
-          />
-          {pokemon.costume ? (
-            <button
-              type="button"
-              aria-label="Clear Costume"
-              onClick={() => onChange(plain!)}
-              className="text-muted hover:text-foreground absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded"
-            >
-              <X size={14} aria-hidden />
-            </button>
-          ) : (
-            <ChevronDown
-              size={16}
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 opacity-70"
-            />
-          )}
-        </div>
-        <ComboboxOptions
-          anchor="bottom start"
-          className="border-border bg-field z-50 mt-1 max-h-72 w-(--input-width) min-w-56 overflow-y-auto rounded-xl border p-1 text-sm shadow-lg outline-none empty:invisible"
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <span id={labelId} className={labelClassName}>
+        Costume
+      </span>
+      <div className="relative">
+        <button
+          type="button"
+          aria-labelledby={labelId}
+          aria-describedby={`${labelId}-value`}
+          onClick={() => setOpen(true)}
+          // The same height as the boxes beside it: a smaller picture in less padding.
+          className={`${INPUT.replace("px-2.5 py-2", "py-1.5 pr-9 pl-1.5")} hover:bg-highlight flex items-center gap-2 text-left`}
         >
-          {!query && (
-            <ComboboxOption
-              value={plain!.id}
-              className="data-focus:bg-highlight text-muted cursor-pointer rounded-md px-2 py-1.5"
-            >
-              No costume
-            </ComboboxOption>
-          )}
-          {shown.map((c) => (
-            <ComboboxOption
-              key={c.id}
-              value={c.id}
-              className="data-focus:bg-highlight data-selected:font-semibold cursor-pointer rounded-md px-2 py-1.5"
-            >
-              {c.form}
-            </ComboboxOption>
-          ))}
-          {query && shown.length === 0 && (
-            <p className="text-muted px-2 py-1.5">No costumes match.</p>
-          )}
-        </ComboboxOptions>
-      </Combobox>
-    </Field>
+          <span className="-my-1 flex shrink-0">
+            <PokemonAvatar pokemon={pokemon} size={28} owned={{ shiny }} />
+          </span>
+          <span
+            id={`${labelId}-value`}
+            className={`min-w-0 flex-1 truncate ${pokemon.costume ? "" : "text-muted"}`}
+          >
+            {name}
+          </span>
+        </button>
+        {pokemon.costume ? (
+          <button
+            type="button"
+            aria-label="Clear Costume"
+            title="No costume"
+            onClick={() => onChange(plain)}
+            className="text-muted hover:text-foreground absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded"
+          >
+            <X size={14} aria-hidden />
+          </button>
+        ) : (
+          <ChevronDown
+            size={16}
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 opacity-70"
+          />
+        )}
+      </div>
+      {open && (
+        <CostumeChart
+          choices={choices}
+          current={pokemon.id}
+          shiny={shiny}
+          onPick={(next) => {
+            if (next.id !== pokemon.id) onChange(next);
+            setOpen(false);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The Choose Costume dialog: every costume of the species as a picture with its name, "No
+ * Costume" (the plain form) first, filtered by the search box. Clicking one picks it and closes.
+ */
+function CostumeChart({
+  choices,
+  current,
+  shiny,
+  onPick,
+  onClose,
+}: {
+  choices: PickedPokemon[];
+  current: string;
+  shiny: boolean;
+  onPick: (pokemon: PickedPokemon) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const pickedRef = useRef<HTMLLIElement>(null);
+  // Opened on a costume far down the chart (Pikachu has dozens), show it.
+  // Braces: scrollIntoView returns a promise in newer browsers, which React would take for cleanup.
+  useEffect(() => {
+    pickedRef.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  const [plain, ...costumes] = choices;
+  const shown = [
+    ...(query ? [] : [plain!]),
+    ...(query ? costumes.filter((c) => fold(c.form ?? "").includes(fold(query))) : costumes),
+  ];
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      wide
+      title={`Choose ${plain!.name} Costume`}
+      help={costumeHelp}
+      actions={
+        <button type="button" className={button.cancel} onClick={onClose}>
+          Exit
+        </button>
+      }
+    >
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Search Costumes"
+        placeholder="Search costumes"
+        autoComplete="off"
+        className={INPUT}
+      />
+      {/* A steady height, so the dialog doesn't jump as the search narrows the chart. */}
+      <ul
+        className="mt-3 grid min-h-[50dvh] grid-cols-3 content-start gap-2 sm:grid-cols-5"
+        aria-label="Costumes"
+      >
+        {shown.map((c) => {
+          const label = c.costume ? (c.form ?? c.id) : "No Costume";
+          const picked = c.id === current;
+          return (
+            <li key={c.id} ref={picked ? pickedRef : undefined}>
+              <button
+                type="button"
+                aria-pressed={picked}
+                onClick={() => onPick(c)}
+                title={label}
+                className={
+                  "flex h-full w-full flex-col items-center gap-1 rounded-lg border p-1.5 text-center text-xs leading-tight transition-colors " +
+                  (picked
+                    ? "border-brand-text bg-highlight ring-brand-text font-semibold ring-1"
+                    : "border-border hover:bg-highlight")
+                }
+              >
+                <PokemonAvatar pokemon={c} size={56} owned={{ shiny }} />
+                <span className={`line-clamp-2 ${c.costume ? "" : "text-muted"}`}>{label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {query && shown.length === 0 && <p className="text-muted mt-3 text-sm">No costumes match.</p>}
+    </Dialog>
   );
 }
 
@@ -580,6 +662,7 @@ export function OwnedPokemonDetails({
         />
         <CostumePicker
           pokemon={pokemon.pokemon}
+          shiny={pokemon.shiny}
           onChange={(costume) => onChange({ ...pokemon, pokemonId: costume.id, pokemon: costume })}
         />
       </div>

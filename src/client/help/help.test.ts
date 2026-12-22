@@ -12,6 +12,7 @@ import {
 import {
   battlePartiesHelp,
   battleTypeHelp,
+  costumeHelp,
   editPartyHelp,
   pokemonDetailsHelp,
   pokemonNotesHelp,
@@ -48,6 +49,7 @@ const TOPICS: HelpTopic[] = [
   editPartyHelp,
   pokemonNotesHelp,
   pokemonDetailsHelp(true),
+  costumeHelp,
   pokemonDetailsHelp(false),
   outboxHelp(false),
   outboxHelp(true),

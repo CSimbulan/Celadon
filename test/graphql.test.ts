@@ -1556,6 +1556,27 @@ describe("trade fodder", () => {
     expect(await TradeFodderModel.countDocuments()).toBe(0);
   });
 
+  it("keeps XXS and XXL as separate entries, and never both on one", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const SIZED = `mutation ($a: ID!, $p: OwnedPokemonInput!) {
+      addTradeFodder(accountId: $a, pokemon: $p) { tradeFodder { quantity pokemon { pokemonId xxs xxl } } }
+    }`;
+    await run(ann, SIZED, { a: ash.id, p: { pokemonId: "WAILORD", xxl: true } });
+    await run(ann, SIZED, { a: ash.id, p: { pokemonId: "WAILORD", xxl: true } });
+    await run(ann, SIZED, { a: ash.id, p: { pokemonId: "WAILORD", xxs: true } });
+    const data = await run(ann, SIZED, { a: ash.id, p: { pokemonId: "WAILORD" } });
+    expect(
+      data.addTradeFodder.tradeFodder.map((e: Data) => [e.pokemon.xxs, e.pokemon.xxl, e.quantity]),
+    ).toEqual([
+      [false, true, 2],
+      [true, false, 1],
+      [false, false, 1],
+    ]);
+    expect(
+      await errorCode(ann, SIZED, { a: ash.id, p: { pokemonId: "WAILORD", xxs: true, xxl: true } }),
+    ).toBe("BAD_USER_INPUT");
+  });
+
   it("edits quantity, note and tags, merging into a matching entry", async () => {
     const ash = await addAccount(ann, { name: "Ash" });
     await run(ann, ADD, { a: ash.id, p: { pokemonId: "EEVEE", shiny: true }, q: 2 });
@@ -1888,6 +1909,10 @@ describe("wishlist", () => {
     ]);
     expect(await errorCode(ann, ADD, { p: { pokemonId: "MEWTWO" } })).toBe("BAD_USER_INPUT");
     expect(await errorCode(ann, ADD, { p: { pokemonId: "EEVEE", mega: true } })).toBe(
+      "BAD_USER_INPUT",
+    );
+    // XXS and XXL are Outbox-only tags.
+    expect(await errorCode(ann, ADD, { p: { pokemonId: "EEVEE", xxl: true } })).toBe(
       "BAD_USER_INPUT",
     );
     expect(await errorCode(ann, ADD, { p: { pokemonId: "EEVEE" }, n: 11 })).toBe("BAD_USER_INPUT");

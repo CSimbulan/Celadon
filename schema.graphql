@@ -731,6 +731,8 @@ type OwnedPokemon {
   purified: Boolean!
   shadow: Boolean!
   shiny: Boolean!
+  xxl: Boolean!
+  xxs: Boolean!
 }
 
 input OwnedPokemonInput {
@@ -766,6 +768,8 @@ input OwnedPokemonInput {
   purified: Boolean
   shadow: Boolean
   shiny: Boolean
+  xxl: Boolean
+  xxs: Boolean
 }
 
 """A Pokémon species or one of its forms, from pokemon-go-api."""

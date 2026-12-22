@@ -39,6 +39,7 @@ import {
 import { HOME_SECTIONS, homeSettingsSchema } from "../../lib/home";
 import { boardInputSchema, DEFAULT_BOARD_NAME, WORKING_ON_BOARD_LIMIT } from "../../lib/working-on";
 import {
+  FLAG_LABELS,
   NO_DETAILS,
   OWNED_POKEMON_FLAGS,
   ownedKey,
@@ -653,12 +654,13 @@ const fodderKey = (pokemon: OwnedPokemon, bulk: boolean) =>
 /** A Wishlist column's Pokémon: valid, tags a wanted Pokémon can have, and no details. */
 function wishPokemon(input: Record<string, unknown>): OwnedPokemon {
   const pokemon = parse(ownedPokemonSchema, given(input));
-  if (
-    OWNED_POKEMON_FLAGS.some(
-      (f) => pokemon[f] && !(WISHLIST_FLAGS as readonly string[]).includes(f),
-    )
-  )
-    throw badInput("Mega and Background aren't Wishlist tags");
+  const wrong = OWNED_POKEMON_FLAGS.filter(
+    (f) => pokemon[f] && !(WISHLIST_FLAGS as readonly string[]).includes(f),
+  );
+  if (wrong.length)
+    throw badInput(
+      `${wrong.map((f) => FLAG_LABELS[f]).join(" and ")} ${wrong.length > 1 ? "aren't Wishlist tags" : "isn't a Wishlist tag"}`,
+    );
   return { ...pokemon, ...NO_DETAILS, id: null };
 }
 

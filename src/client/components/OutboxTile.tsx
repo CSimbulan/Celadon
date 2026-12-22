@@ -22,7 +22,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Plus, StickyNote, X } from "lucide-react";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { locationCardLabel, locationCardUrl } from "@/lib/location-cards";
-import { TRADE_FLAGS } from "@/lib/owned-pokemon";
+import { FLAG_LABELS, TRADE_FLAGS } from "@/lib/owned-pokemon";
 import type { OutboxEntry } from "./OutboxDialog";
 import { baseName, ownedName } from "./OwnedPokemon";
 import { PokemonAvatar } from "./PokemonBadges";
@@ -34,6 +34,9 @@ import { MaxSymbol } from "./PokemonTile";
  */
 export const OUTBOX_TILE_SIZE = "h-[5rem] w-[7.25rem]";
 const PICTURE = 56;
+/** The small pills on the picture: the size and the level. */
+const PILL =
+  "border-border bg-surface/90 rounded-full border px-1 text-[10px] leading-3.5 font-semibold";
 
 function StatusIcon({ icon, label }: { icon: "shiny" | "purified"; label: string }) {
   return (
@@ -75,6 +78,7 @@ export function OutboxTile({
   const p = entry.pokemon;
   const name = ownedName(p, TRADE_FLAGS);
   const level = showLevel && p.level != null ? p.level : null;
+  const size = p.xxs ? "xxs" : p.xxl ? "xxl" : null;
   // Dragged by the picture button. No touch-none: on a phone a swipe over the tiles still scrolls
   // (dragging waits for a press and hold), and a long press doesn't select or open the image menu.
   const {
@@ -137,12 +141,14 @@ export function OutboxTile({
               {p.purified && <StatusIcon icon="purified" label="Purified" />}
             </span>
           )}
-          {level != null && (
+          {(size || level != null) && (
+            // The size (XXS / XXL) above the level (Bulk only), in the picture's bottom-left.
             <span
               aria-hidden
-              className="border-border bg-surface/90 absolute bottom-0 left-0.5 z-[3] rounded-full border px-1 text-[10px] leading-3.5 font-semibold tabular-nums"
+              className="absolute bottom-0 left-0.5 z-[3] flex flex-col items-start gap-0.5"
             >
-              Lv {level}
+              {size && <span className={PILL}>{FLAG_LABELS[size]}</span>}
+              {level != null && <span className={`${PILL} tabular-nums`}>Lv {level}</span>}
             </span>
           )}
         </span>

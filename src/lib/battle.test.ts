@@ -61,6 +61,12 @@ describe("owned Pokémon", () => {
     expect(flagsOf(p)).toEqual(["purified", "dynamax"]);
     p = setFlag(p, "dynamax", false);
     expect(flagsOf(p)).toEqual(["purified"]);
+    // A Pokémon is XXS or XXL, never both.
+    p = setFlag(setFlag(p, "xxs", true), "xxl", true);
+    expect(flagsOf(p)).toEqual(["purified", "xxl"]);
+    expect(
+      ownedPokemonSchema.safeParse({ pokemonId: "WAILORD", xxs: true, xxl: true }).success,
+    ).toBe(false);
   });
 
   it("keeps shadow Pokémon from being lucky, and gives matching Pokémon the same key", () => {

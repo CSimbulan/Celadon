@@ -567,7 +567,12 @@ function ColumnForm({
       />
       {missing && <p className="text-danger-text text-xs">Pick a Pokémon</p>}
       {/* The Pokémon search leaves costumes out: they're picked here. */}
-      <CostumePicker pokemon={picked} onChange={setPicked} labelClassName="text-sm font-medium" />
+      <CostumePicker
+        pokemon={picked}
+        onChange={setPicked}
+        shiny={flags.shiny}
+        labelClassName="text-sm font-medium"
+      />
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium">Pokémon Tags</span>
         <FlagToggles pokemon={flags} onChange={setFlags} flags={WISHLIST_FLAGS} picked={picked} />

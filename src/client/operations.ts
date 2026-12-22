@@ -729,6 +729,8 @@ export const OwnedPokemonFields = graphql(`
     lucky
     shadow
     purified
+    xxs
+    xxl
     mega
     dynamax
     gigantamax

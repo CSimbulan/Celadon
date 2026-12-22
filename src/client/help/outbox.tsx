@@ -39,8 +39,9 @@ export function outboxHelp(bulk: boolean): HelpTopic {
             </li>
             <li>
               Click a Pokémon to edit its tags, details, quantity and note. Shiny and purified icons
-              show on it, <InlineIcon icon={StickyNote} /> means it has a note, and the other tags
-              show when you hover it.
+              show on it, XXS or XXL in its picture&apos;s bottom-left corner,{" "}
+              <InlineIcon icon={StickyNote} /> means it has a note, and the other tags show when you
+              hover it.
             </li>
             <li>
               The <InlineIcon icon={X} /> removes it at once. <Ui>Undo</Ui> at the bottom of the
@@ -118,7 +119,7 @@ export function outboxHelp(bulk: boolean): HelpTopic {
 
         <SearchHelp
           example="(ash, misty) & lucky"
-          tags="Shiny, Female, Lucky, Purified, Dynamax, Gigantamax, Background, Legendary, Mythical, Ultra Beast, Costume"
+          tags="Shiny, Female, Lucky, Purified, XXS, XXL, Dynamax, Gigantamax, Background, Legendary, Mythical, Ultra Beast, Costume"
           finds="Text matches a Pokémon's name with its tags, its note, its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group, group tags and team."
           picks="Every chip widens the search here: Ash + Lucky shows all of Ash's Pokémon and every lucky one."
         />
@@ -162,9 +163,9 @@ export function outboxPokemonHelp(bulk: boolean): HelpTopic {
             </li>
             <li>
               <Ui>Tags</Ui>: <Ui>Shiny</Ui>, <Ui>Female</Ui> (only for Pokémon that look different),{" "}
-              <Ui>Lucky</Ui>, <Ui>Purified</Ui>, <Ui>Dynamax</Ui>, <Ui>Gigantamax</Ui> and{" "}
-              <Ui>Background</Ui>. Shadow and Mega Pokémon can&apos;t be traded, so they aren&apos;t
-              offered.
+              <Ui>Lucky</Ui>, <Ui>Purified</Ui>, <Ui>XXS</Ui> or <Ui>XXL</Ui> (its size),{" "}
+              <Ui>Dynamax</Ui>, <Ui>Gigantamax</Ui> and <Ui>Background</Ui>. Shadow and Mega Pokémon
+              can&apos;t be traded, so they aren&apos;t offered.
             </li>
             <li>
               <Ui>Details</Ui>: level, IVs, CP, moves, background and <Ui>Costume</Ui> (for Pokémon

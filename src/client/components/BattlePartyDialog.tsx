@@ -18,10 +18,18 @@ import {
 } from "@/lib/battle";
 import { BATTLE_FLAGS, ownedPokemon, PARTY_FLAGS } from "@/lib/owned-pokemon";
 import { noteOnPage } from "@/lib/notes";
-import { BattlePartiesQuery, SetBattlePartyMutation } from "../operations";
+import { BattlePartiesQuery, CreateNoteMutation, SetBattlePartyMutation } from "../operations";
 import { editPartyHelp, pokemonNotesHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
-import { AddNoteButton, NoteItem, useReportUnsaved, useUnsavedNotesGuard } from "./Notes";
+import {
+  AddNoteButton,
+  draftExtras,
+  NoteItem,
+  PendingNotes,
+  useReportUnsaved,
+  useUnsavedNotesGuard,
+  type NoteDraft,
+} from "./Notes";
 import {
   baseName,
   FlagBadges,
@@ -49,8 +57,9 @@ export type PartyTarget = {
 /**
  * Edit one account's party for one type: add attackers (the picker offers that type unless "Show
  * all types" is ticked), tag them, reorder or remove them, and rate the party. Saves on Save;
- * leaving with changes (or an unsaved note) asks "Discard Changes?" first. Each saved Pokémon's
- * notes button opens its own notes (PokemonNotesDialog).
+ * leaving with changes (or an unsaved note) asks "Discard Changes?" first. Each Pokémon's notes
+ * button opens its own notes (PokemonNotesDialog); those of a Pokémon added in this edit are kept
+ * here and saved with the party.
  */
 export function BattlePartyDialog({
   target,
@@ -125,8 +134,14 @@ function PartyEditor({
   );
   // Each member gets a key that stays put when it's moved, so its details boxes move with it.
   const [members, setMembers] = useState<Member[]>(() => initial.map(withKey));
-  // The saved Pokémon (by id), which can have notes; ones added here can once the party is saved.
+  // The Pokémon (by id) the party had when it opened: their notes save right away. Notes on ones
+  // added here wait in `pendingNotes` (by Pokémon id) and are created once the party is saved.
+  // Each leaves the list as it's created, so a failure leaves only the rest to retry.
   const [savedIds] = useState(() => new Set(initial.map((m) => m.id)));
+  const [pendingNotes, setPendingNotes] = useState<Map<string, NoteDraft[]>>(new Map());
+  const pendingOf = (id: string | null) => (id && pendingNotes.get(id)) || [];
+  const setPendingOf = (id: string, notes: NoteDraft[]) =>
+    setPendingNotes((all) => new Map(all).set(id, notes));
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleDetails = (key: string, open?: boolean) =>
@@ -140,7 +155,10 @@ function PartyEditor({
   // Every Pokémon can be added; the checkbox narrows the search to the party's type.
   const [onlyType, setOnlyType] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [save, { loading }] = useMutation(SetBattlePartyMutation);
+  const [save] = useMutation(SetBattlePartyMutation);
+  const [createNote] = useMutation(CreateNoteMutation);
+  // Saving the party and then its new notes, so a second click on Save can't send them twice.
+  const saving = useRef(false);
   // This account's other parties, to import from: the page that opened this has them loaded.
   const { data: partiesData } = useQuery(BattlePartiesQuery);
   const sources = importSources(
@@ -152,7 +170,8 @@ function PartyEditor({
   const changed =
     rating !== target.rating ||
     JSON.stringify(members.map(toInput)) !== JSON.stringify(target.members.map(toInput));
-  useReportUnsaved(changed && !saved);
+  const notesWaiting = members.some((m) => pendingOf(m.id).length > 0);
+  useReportUnsaved((changed || notesWaiting) && !saved);
   const full = members.length >= PARTY_MAX;
   const typeLabel = partyTypeLabel(target.type);
   const searchType = onlyType ? pickerType(target.type) : undefined;
@@ -172,7 +191,16 @@ function PartyEditor({
     });
 
   async function onSave() {
-    if (loading) return;
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await saveAll();
+    } finally {
+      saving.current = false;
+    }
+  }
+
+  async function saveAll() {
     setProblem(null);
     for (const m of members) {
       const issue = detailsProblem(m);
@@ -191,12 +219,39 @@ function PartyEditor({
           rating,
         },
       });
-      // Saved: report it before closing, so only an unsaved note still asks.
-      flushSync(() => setSaved(true));
-      onClose();
     } catch (err) {
       setProblem(`Couldn't save the party: ${(err as Error).message}`);
+      return;
     }
+    // The new Pokémon are in the party now, so their notes can be created (each was checked when
+    // Add Note kept it). Retrying after a failure saves the same party again, which is harmless.
+    for (const m of members) {
+      const notes = pendingOf(m.id);
+      for (const [i, note] of notes.entries()) {
+        try {
+          await createNote({
+            variables: {
+              accountId: target.account.id,
+              tab: "BATTLE",
+              subTab: target.type,
+              text: note.text,
+              priority: note.high ? "HIGH" : "NORMAL",
+              ...draftExtras(note),
+              ownedPokemonId: m.id,
+            },
+          });
+          setPendingOf(m.id!, notes.slice(i + 1));
+        } catch (err) {
+          setProblem(
+            `Saved the party, but couldn't save a note on ${baseName(m)}: ${(err as Error).message}`,
+          );
+          return;
+        }
+      }
+    }
+    // Saved: report it before closing, so only an unsaved note still asks.
+    flushSync(() => setSaved(true));
+    onClose();
   }
 
   useEffect(() => {
@@ -219,7 +274,9 @@ function PartyEditor({
   }, []);
 
   const openNotesOf = (id: string | null) =>
-    target.notes.filter((n) => !!id && n.ownedPokemonId === id && !n.done).length;
+    target.notes.filter((n) => !!id && n.ownedPokemonId === id && !n.done).length +
+    pendingOf(id).length;
+  const noted = members.find((m) => !!notesFor && m.id === notesFor) ?? null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -278,7 +335,6 @@ function PartyEditor({
                       <PokemonNotesButton
                         name={baseName(m)}
                         open={openNotesOf(m.id)}
-                        saved={!!m.id && savedIds.has(m.id)}
                         onClick={() => setNotesFor(m.id)}
                       />
                       <IconButton
@@ -358,7 +414,12 @@ function PartyEditor({
               if (picked)
                 setMembers((ms) => [
                   ...ms,
-                  withKey({ ...ownedPokemon(picked.id), pokemon: picked }),
+                  // An id straight away, so it can have notes before the party is saved.
+                  withKey({
+                    ...ownedPokemon(picked.id),
+                    id: crypto.randomUUID(),
+                    pokemon: picked,
+                  }),
                 ]);
             }}
           />
@@ -415,40 +476,35 @@ function PartyEditor({
       </section>
       <PokemonNotesDialog
         target={target}
-        pokemon={members.find((m) => !!notesFor && m.id === notesFor) ?? null}
+        pokemon={noted}
+        pending={
+          noted?.id && !savedIds.has(noted.id)
+            ? { notes: pendingOf(noted.id), onChange: (notes) => setPendingOf(noted.id!, notes) }
+            : null
+        }
         onClose={() => setNotesFor(null)}
       />
     </div>
   );
 }
 
-/**
- * A party Pokémon's notes button, with its open count. Only for Pokémon already saved in the
- * party: one added in this edit can have notes once the party is saved.
- */
+/** A party Pokémon's notes button, with its open count (notes waiting for Save included). */
 function PokemonNotesButton({
   name,
   open,
-  saved,
   onClick,
 }: {
   name: string;
   open: number;
-  saved: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      disabled={!saved}
-      aria-label={
-        saved
-          ? `Notes for ${name}${open ? ` (${open} open)` : ""}`
-          : `Notes for ${name} (save the party first)`
-      }
-      title={saved ? `Notes for ${name}` : "Save the party to add notes to this Pokémon"}
-      className="text-muted hover:text-foreground inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 disabled:opacity-30"
+      aria-label={`Notes for ${name}${open ? ` (${open} open)` : ""}`}
+      title={`Notes for ${name}`}
+      className="text-muted hover:text-foreground inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5"
     >
       <StickyNote size={15} aria-hidden />
       {open > 0 && <span className="text-foreground text-xs font-semibold">{open}</span>}
@@ -458,15 +514,18 @@ function PokemonNotesButton({
 
 /**
  * One party Pokémon's notes, opened from its notes button in the party editor: the list and Add
- * Note. Notes save as they're added or changed, so there's only Exit.
+ * Note. Notes save as they're added or changed, so there's only Exit. For a Pokémon added in this
+ * edit (`pending`), they're kept by the party editor instead, until the party is saved.
  */
 function PokemonNotesDialog({
   target,
   pokemon,
+  pending,
   onClose,
 }: {
   target: PartyTarget;
   pokemon: OwnedPokemonView | null;
+  pending: { notes: NoteDraft[]; onChange: (notes: NoteDraft[]) => void } | null;
   onClose: () => void;
 }) {
   const { guard, requestClose, confirm } = useUnsavedNotesGuard(onClose);
@@ -485,6 +544,19 @@ function PokemonNotesDialog({
       }
     >
       {pokemon?.id &&
+        pending &&
+        guard(
+          <div className="flex flex-col gap-3">
+            <OwnedPokemonLabel pokemon={pokemon} />
+            <PendingNotes
+              notes={pending.notes}
+              onChange={pending.onChange}
+              hint={`${name} is new here, so its notes are saved with the party's Save.`}
+            />
+          </div>,
+        )}
+      {pokemon?.id &&
+        !pending &&
         guard(
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

@@ -46,10 +46,16 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await expect(dialog.getByText("Pokémon (2 of 6)")).toBeVisible();
   await dialog.getByRole("button", { name: "Remove Lapras" }).click();
   await expect(dialog.getByText("Pokémon (1 of 6)")).toBeVisible();
-  // A Pokémon can have notes once the party is saved.
-  await expect(
-    dialog.getByRole("button", { name: "Notes for Charizard (save the party first)" }),
-  ).toBeDisabled();
+  // A Pokémon just added can have notes straight away: they're saved with the party.
+  const pokemonNotes = page.getByRole("dialog", { name: "Ash · Charizard Notes" });
+  await dialog.getByRole("button", { name: "Notes for Charizard", exact: true }).click();
+  await addNote(page, pokemonNotes, "Use in raids");
+  await expect(pokemonNotes.getByRole("list", { name: "Notes to Add" })).toContainText(
+    "Use in raids",
+  );
+  await pokemonNotes.getByRole("button", { name: "Exit" }).click();
+  await expect(pokemonNotes).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Notes for Charizard (1 open)" })).toBeVisible();
 
   // Tags that can't go together turn each other off.
   const charizard = dialog.getByRole("listitem").filter({ hasText: "Charizard" });
@@ -115,14 +121,15 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
       .filter({ hasText: "Charizard" })
       .getByRole("button", { name: "Mega" }),
   ).toHaveAttribute("aria-pressed", "true");
-  // Saved now, so its notes open in their own dialog; a note saves straight away.
-  await dialog.getByRole("button", { name: "Notes for Charizard", exact: true }).click();
-  const pokemonNotes = page.getByRole("dialog", { name: "Ash · Charizard Notes" });
-  await expect(pokemonNotes.getByText("No notes on this Pokémon yet.")).toBeVisible();
-  await addNote(page, pokemonNotes, "Use in raids");
+  // Its note was saved with the party; on a saved Pokémon, a note saves straight away.
+  await dialog.getByRole("button", { name: "Notes for Charizard (1 open)" }).click();
+  await expect(
+    pokemonNotes.getByRole("listitem").filter({ hasText: "Use in raids" }),
+  ).toBeVisible();
+  await addNote(page, pokemonNotes, "Power up first");
   await pokemonNotes.getByRole("button", { name: "Exit" }).click();
   await expect(pokemonNotes).toBeHidden();
-  await expect(dialog.getByRole("button", { name: "Notes for Charizard (1 open)" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Notes for Charizard (2 open)" })).toBeVisible();
   // The party's notes list it too, naming the Pokémon.
   await expect(
     dialog
@@ -130,17 +137,17 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
       .getByRole("listitem")
       .filter({ hasText: "Use in raids" }),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "Notes for Charizard (1 open)" }).click();
-  await pokemonNotes
-    .getByRole("listitem")
-    .filter({ hasText: "Use in raids" })
-    .getByRole("button", { name: "Note actions" })
-    .click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page
-    .getByRole("dialog", { name: "Delete Note?" })
-    .getByRole("button", { name: "Delete" })
-    .click();
+  await dialog.getByRole("button", { name: "Notes for Charizard (2 open)" }).click();
+  for (const text of ["Use in raids", "Power up first"]) {
+    const note = pokemonNotes.getByRole("listitem").filter({ hasText: text });
+    await note.getByRole("button", { name: "Note actions" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page
+      .getByRole("dialog", { name: "Delete Note?" })
+      .getByRole("button", { name: "Delete" })
+      .click();
+    await expect(note).toHaveCount(0);
+  }
   await expect(pokemonNotes.getByText("No notes on this Pokémon yet.")).toBeVisible();
   await pokemonNotes.getByRole("button", { name: "Exit" }).click();
   await dialog.getByRole("button", { name: "Cancel" }).click();

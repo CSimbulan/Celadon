@@ -14,6 +14,8 @@ export const OWNED_POKEMON_FLAGS = [
   "lucky",
   "shadow",
   "purified",
+  "xxs",
+  "xxl",
   "mega",
   "dynamax",
   "gigantamax",
@@ -27,6 +29,8 @@ export const FLAG_LABELS: Record<OwnedPokemonFlag, string> = {
   lucky: "Lucky",
   shadow: "Shadow",
   purified: "Purified",
+  xxs: "XXS",
+  xxl: "XXL",
   mega: "Mega",
   dynamax: "Dynamax",
   gigantamax: "Gigantamax",
@@ -45,12 +49,17 @@ export const BATTLE_FLAGS = [
 /** Battle's tags plus Shiny and Female (which only change the picture): the party editors' toggles. */
 export const PARTY_FLAGS = ["shiny", "female", ...BATTLE_FLAGS] as const;
 
-/** The tags Trade Fodder offers: shadow Pokémon can't be traded, and Mega is only in battle. */
+/**
+ * The tags Trade Fodder offers: shadow Pokémon can't be traded, and Mega is only in battle. XXS
+ * and XXL (the game's smallest and largest sizes) are only offered here.
+ */
 export const TRADE_FLAGS = [
   "shiny",
   "female",
   "lucky",
   "purified",
+  "xxs",
+  "xxl",
   "dynamax",
   "gigantamax",
   "background",
@@ -115,7 +124,7 @@ export const hasDetails = (p: Partial<PokemonDetails>) => DETAIL_FIELDS.some((f)
 /**
  * Tags that can't go together: a Pokémon is shadow or purified, never both; Dynamax and
  * Gigantamax are two kinds of Max; shadow Pokémon can't Mega Evolve or be traded (so never
- * lucky); and a Mega isn't also a Max.
+ * lucky); a Mega isn't also a Max; and a Pokémon is XXS or XXL, never both.
  */
 const CONFLICTS: Record<OwnedPokemonFlag, OwnedPokemonFlag[]> = {
   shiny: [],
@@ -124,6 +133,8 @@ const CONFLICTS: Record<OwnedPokemonFlag, OwnedPokemonFlag[]> = {
   background: [],
   shadow: ["purified", "mega", "lucky"],
   purified: ["shadow"],
+  xxs: ["xxl"],
+  xxl: ["xxs"],
   mega: ["shadow", "dynamax", "gigantamax"],
   dynamax: ["gigantamax", "mega"],
   gigantamax: ["dynamax", "mega"],

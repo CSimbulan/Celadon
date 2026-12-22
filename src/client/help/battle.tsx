@@ -263,8 +263,8 @@ export const editPartyHelp: HelpTopic = {
           </li>
           <li>
             <InlineIcon icon={StickyNote} /> opens that Pokémon&apos;s own notes, with the count of
-            open ones beside it. It&apos;s greyed out for a Pokémon added since the party was last
-            saved: save the party first.
+            open ones beside it. For a Pokémon you&apos;ve just added, its notes are kept until you
+            save the party, and saved with it.
           </li>
           <li>
             <InlineIcon icon={ChevronUp} />
@@ -303,8 +303,32 @@ export const pokemonNotesHelp: HelpTopic = {
         <Ui>Exit</Ui>.
       </p>
       <p>
+        A Pokémon you&apos;ve just added isn&apos;t in the saved party yet, so its notes are listed
+        here and saved when you <Ui>Save</Ui> the party. Until then, <InlineIcon icon={X} /> takes
+        one off the list, and leaving the party without saving loses them (it asks first).
+      </p>
+      <p>
         They&apos;re also listed in the party&apos;s notes and counted on the Pokémon&apos;s card on
         the type page.
+      </p>
+    </>
+  ),
+};
+
+/** Help for the Choose Costume chart, opened from a Pokémon's Costume button. */
+export const costumeHelp: HelpTopic = {
+  title: "Choose Costume",
+  body: (
+    <>
+      <p>
+        Every costume the game has for this Pokémon, each with its picture (shiny when the Pokémon
+        is tagged Shiny). Click one to pick it: the Pokémon becomes that costume form, with its own
+        name, picture and the Costume tag. <Ui>No Costume</Ui> (first) turns it back to its plain
+        form. The one picked now is outlined.
+      </p>
+      <p>
+        Type in the search box to find a costume by name (&ldquo;hat&rdquo;, &ldquo;2019&rdquo;).{" "}
+        <Ui>Exit</Ui> closes it without changing anything.
       </p>
     </>
   ),
@@ -375,9 +399,10 @@ export function pokemonDetailsHelp(adding: boolean): HelpTopic {
 
         <HelpSection title="Costume">
           <p>
-            Only for Pokémon the game dresses up (Pikachu&apos;s hats, for one). Search its costumes
-            by name; picking one turns the Pokémon into that costume form, with its own name and
-            picture and the Costume tag. <Ui>No costume</Ui> or the ✕ turns it back.
+            Only for Pokémon the game dresses up (Pikachu&apos;s hats, for one). Click it to see
+            every costume with its picture; picking one turns the Pokémon into that costume form,
+            with its own name and picture and the Costume tag. <Ui>No Costume</Ui> there, or the{" "}
+            <InlineIcon icon={X} /> beside it, turns it back.
           </p>
         </HelpSection>
 

@@ -146,17 +146,28 @@ test("add, combine, change, filter and delete Outbox Pokémon, and add an Outbox
   await page.reload();
   await expect(misty.getByRole("button", { name: "Edit Lucky Eevee (2)" })).toBeVisible();
 
-  // Edit the Eevee's tags; Delete in its editor removes it too.
+  // Edit the Eevee's tags (XXL turns XXS off, and shows on the tile); Delete in its editor
+  // removes it too.
   await misty.getByRole("button", { name: "Edit Lucky Eevee (2)" }).click();
   await editEevee.getByRole("button", { name: "Background" }).click();
+  await editEevee.getByRole("button", { name: "XXS" }).click();
+  await editEevee.getByRole("button", { name: "XXL" }).click();
+  await expect(editEevee.getByRole("button", { name: "XXS" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await editEevee.getByRole("button", { name: "Save" }).click();
   await expect(editEevee).toBeHidden();
-  await misty.getByRole("button", { name: "Edit Lucky Eevee (Background) (2)" }).click();
+  const xxlEevee = misty.getByRole("listitem").filter({
+    has: page.getByRole("button", { name: "Edit Lucky XXL Eevee (Background) (2)" }),
+  });
+  await expect(xxlEevee).toContainText("XXL");
+  await xxlEevee.getByRole("button", { name: /^Edit/ }).click();
   await page
-    .getByRole("dialog", { name: "Edit Lucky Eevee (Background)" })
+    .getByRole("dialog", { name: "Edit Lucky XXL Eevee (Background)" })
     .getByRole("button", { name: "Delete" })
     .click();
-  await expect(page.getByText("Removed Lucky Eevee (Background) ×2 from Misty.")).toBeVisible();
+  await expect(page.getByText("Removed Lucky XXL Eevee (Background) ×2 from Misty.")).toBeVisible();
   await expect(misty).toContainText("0 Pokémon");
   await expect(page.getByText("3 Pokémon to send")).toBeVisible();
 
