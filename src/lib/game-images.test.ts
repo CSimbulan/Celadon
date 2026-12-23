@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { TRACKED_COUNTS } from "./accounts";
 import {
   gameImage,
+  ITEM_ICONS,
   pokemonImage,
   TEAM_BACKGROUNDS,
   TEAM_EMBLEMS,
@@ -38,6 +40,16 @@ describe("game images", () => {
     // A width and a height crop to exactly that box (doubled), from the middle.
     expect(gameImage(TEAM_BACKGROUNDS.VALOR, { width: 640, height: 56 })).toContain(
       "/c_fill,g_center,f_auto,q_auto,w_1280,h_112/",
+    );
+  });
+
+  it("has an item picture for every count, trimmed so they look the same size", () => {
+    expect(Object.keys(ITEM_ICONS).sort()).toEqual([...TRACKED_COUNTS].sort());
+    const all = Object.values(ITEM_ICONS);
+    expect(new Set(all).size).toBe(all.length);
+    for (const path of all) expect(path).toMatch(/Pokemon-Go-Assets\/items\/[a-z-]+\.png$/);
+    expect(gameImage(ITEM_ICONS.coins, { width: 36, trim: true })).toMatch(
+      /\/image\/upload\/e_trim\/f_auto,q_auto,w_72\/Pokemon-Go-Assets\/items\/coins\.png$/,
     );
   });
 

@@ -174,12 +174,16 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
   Max Particles, coins, Rare Candy, Rare Candy XL): the server sets `<count>UpdatedAt` when `updateAccount` changes the number
   (the same number doesn't count) and when `createAccount` gets one above 0. General shows it as
   the cell's tooltip (`describeUpdated` in `src/lib/updated.ts`, worked out on hover so it's
-  current and SSR-safe). Accounts saved before coins (or Rare Candy) existed read them as 0. Rare
-  Candy and Rare Candy XL headings are the items' pictures (`ITEM_ICONS` in `game-images.ts`,
-  Cloudinary `Pokemon-Go-Assets/items`, from the Fandom wiki), with the name as alt text and tooltip.
+  current and SSR-safe). Accounts saved before coins (or Rare Candy) existed read them as 0.
+- The six counts' headings are the items' pictures (`ITEM_ICONS` in `game-images.ts`, Cloudinary
+  `Pokemon-Go-Assets/items`, uploaded with "Unique filename" off; the Rare Candies from the Fandom
+  wiki, the rest from `pogo_assets`: `Item_1402`, `Item_1408`, `mp_pack_mulit`, `Item_COIN_01`), with
+  the name as alt text and tooltip. The files have different amounts of empty space, so Cloudinary
+  trims them (`trim`) and each is fitted into the same 36×28 box (`HEADING_IMAGE`): that's what makes
+  them look the same size.
 - General's table fits 1440px with the side nav open (checked in `e2e/accounts.spec.ts`, with
-  four-digit counts and five-digit coins; a bigger number widens its column): count headings wrap
-  (Remote Raid Passes to three lines) in narrow columns, number columns use `px-1.5`, the name column has room for a typical
+  four-digit counts and five-digit coins; a bigger number widens its column): the counts have picture
+  headings in narrow columns, number columns use `px-1.5`, the name column has room for a typical
   15-character name (`NAME_MAX`, Pokémon GO's trainer name limit) and its marks (only all-W/M names
   are cut short), cells use `px-2`. Check the width again when adding a column.
 - Tables (General, Battle Parties, Lucky Chart, Unown, Wishlist, Medals) box groups and drag like the card pages:

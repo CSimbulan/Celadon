@@ -6,7 +6,8 @@
 // here exactly as uploaded. Species art in the Pokemon folder is uploaded (and kept, after
 // scripts/cloudinary-strip-suffixes.mts) with "Unique filename" off, so its file names match the
 // game data's own ("pm890.icon.png") and pokemonImage can build a URL straight from them.
-// Medal art in Pokemon-Go-Assets/medals is uploaded the same way, as "<name>-<rank>.png".
+// Medal art in Pokemon-Go-Assets/medals is uploaded the same way, as "<name>-<rank>.png", and so
+// are the item pictures in Pokemon-Go-Assets/items.
 
 import type { PokemonType } from "./pokemon-types";
 import type { Team } from "./teams";
@@ -130,8 +131,17 @@ export const MAX_ICONS = {
   gigantamax: "v1796614899/Pokemon-Go-Assets/status-icons/ic_gigantamax.png",
 } as const;
 
-/** Item pictures (256×256, from the Pokémon GO wiki), used as column headings. */
+/**
+ * Item pictures, used as column headings: the Rare Candies (256×256) are from the Pokémon GO wiki,
+ * the others from pogo_assets (the green Premium Battle Pass stands for Raid Passes). The files
+ * have different amounts of empty space around the item (Rare Candy fills little more than half of
+ * its file), so show them with `trim`.
+ */
 export const ITEM_ICONS = {
+  raidPasses: "Pokemon-Go-Assets/items/raid-pass.png",
+  remoteRaidPasses: "Pokemon-Go-Assets/items/remote-raid-pass.png",
+  maxParticles: "Pokemon-Go-Assets/items/max-particles.png",
+  coins: "Pokemon-Go-Assets/items/coins.png",
   rareCandy: "v1797510751/Pokemon-Go-Assets/items/rare-candy.png",
   rareCandyXl: "v1797510751/Pokemon-Go-Assets/items/rare-candy-xl.png",
 } as const;
