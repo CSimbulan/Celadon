@@ -259,6 +259,43 @@ describe("parsePokemonList", () => {
     expect(names("unown s")[0]).toBe("UNOWN_S");
   });
 
+  it("leaves the number out of a costume's name when there's only one", () => {
+    const names = (pokemonId: string, forms: string[]) =>
+      parsePokemonList([
+        {
+          pokemonId,
+          dexNumber: 1,
+          data: { pokemonSettings: { type: "POKEMON_TYPE_NORMAL" } },
+          forms: forms.map((form) => ({ form })),
+        },
+      ]).map((e) => [e.id, e.form]);
+    expect(names("TANGROWTH", ["TANGROWTH_WINTER_2026_01"])).toEqual([
+      ["TANGROWTH", null],
+      ["TANGROWTH_WINTER_2026_01", "Winter 2026"],
+    ]);
+    // It stays where it tells two apart, numbered or not.
+    expect(
+      names("PIKACHU", [
+        "PIKACHU_FLYING_01",
+        "PIKACHU_FLYING_02",
+        "PIKACHU_FALL_2026",
+        "PIKACHU_FALL_2026_01",
+        "PIKACHU_GOTOUR_2026_A",
+        "PIKACHU_GOTOUR_2026_A_02",
+      ]).map(([, name]) => name),
+    ).toEqual([
+      null,
+      "Flying 1",
+      "Flying 2",
+      "Fall 2026",
+      "Fall 2026 1",
+      "GO Tour 2026 A",
+      "GO Tour 2026 A 2",
+    ]);
+    // Spinda's patterns are numbered from 00, and stay "Pattern 2" even alone.
+    expect(names("SPINDA", ["SPINDA_01"])[1]).toEqual(["SPINDA_01", "Pattern 2"]);
+  });
+
   it("marks plain entries the game only has in their forms", () => {
     const species = (pokemonId: string, dexNumber: number, forms: object[]) => ({
       pokemonId,

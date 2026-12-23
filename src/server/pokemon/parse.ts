@@ -189,6 +189,20 @@ const isCostumeForm = (f: { form?: string | number; isCostume?: boolean }) =>
 const isUnlistedForm = (species: string, form: string) =>
   form === `${species}_S` && species !== "UNOWN";
 
+/**
+ * The form id to name a form by. The game numbers some costumes from "_01" even when there's only
+ * one ("TANGROWTH_WINTER_2026_01"), so that number is left out: "Winter 2026". It stays when
+ * another form differs only by it (Pikachu's "FLYING_01" to "FLYING_04").
+ */
+function idToName(species: string, form: string, all: ReadonlySet<string>): string {
+  const stem = form.replace(/_01$/, "");
+  if (stem === form || !stem.startsWith(`${species}_`) || all.has(stem)) return form;
+  const another = [...all].some(
+    (f) => f !== form && f.startsWith(stem) && /^_\d+$/.test(f.slice(stem.length)),
+  );
+  return another ? form : stem;
+}
+
 /** Every species and form in the API's full list, base form first within each species. */
 export function parsePokemonList(list: unknown): PokemonEntry[] {
   if (!Array.isArray(list)) throw new Error("Expected a list of Pokémon");
@@ -225,10 +239,12 @@ export function parsePokemonList(list: unknown): PokemonEntry[] {
       ...baseDetails,
     });
 
+    const formId = (v: ApiVariant) => v.form ?? v.data?.pokemonSettings?.form;
+    const formIds = new Set((raw.forms ?? []).map(formId).filter((f) => typeof f === "string"));
     const seen = new Set([species]);
     for (const variant of raw.forms ?? []) {
-      const form = variant.form ?? variant.data?.pokemonSettings?.form;
-      const label = formLabel(species, form);
+      const form = formId(variant);
+      const label = form ? formLabel(species, idToName(species, form, formIds)) : null;
       // "_NORMAL" forms are the base Pokémon again.
       if (!form || !label || seen.has(form)) continue;
       seen.add(form);
@@ -251,7 +267,7 @@ export function parsePokemonList(list: unknown): PokemonEntry[] {
     const extra = formChangeMoves([
       { id: species, variant: raw },
       ...(raw.forms ?? []).map((variant) => ({
-        id: variant.form ?? variant.data?.pokemonSettings?.form ?? "",
+        id: formId(variant) ?? "",
         variant,
       })),
     ]);

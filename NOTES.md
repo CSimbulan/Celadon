@@ -816,7 +816,8 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
 - Without `POKEMON_API_KEY` outside production, a built-in sample list is used
   (`src/server/pokemon/sample.ts`): dev:memory, tests and CI never call the API.
 - `parse.ts` turns the API's objects into `PokemonEntry` (`src/lib/pokemon.ts`: names like
-  "Mr. Mime", form labels like "Alola" or Unown "?", search). Type colors are in
+  "Mr. Mime", form labels like "Alola" or Unown "?", search). The game numbers some costumes from
+  `_01` even when there's only one (`WINTER_2026_01`); `idToName` leaves that number out. Type colors are in
   `src/lib/pokemon-types.ts` (contrast tested). Moves a form only gets by changing form
   (Behemoth Blade, Freeze Shock, Sunsteel Strike…) are only in the game data's `formChange`
   rules, so `formChangeMoves` adds them. Bump `CACHE_ID` (`index.ts`) when parsing changes.

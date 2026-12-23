@@ -61,9 +61,9 @@ async function fetchList(): Promise<PokemonEntry[]> {
 
 /**
  * The saved list's id. Bump it when PokemonEntry gains fields or parsing changes, so copies saved
- * before aren't used: v2 added base stats and moves, v3 form-change moves (Behemoth Blade…), v5 moves listed by number (Plasma Fists…) and Secret Sword, v6 non-TM moves (Dragon Ascent), v7 Roar of Time and Spacial Rend, v8 Kowtow Cleave, v9 Darkrai's Foul Play, v10 formOnly, v11 event-year costumes and unlisted "S" forms.
+ * before aren't used: v2 added base stats and moves, v3 form-change moves (Behemoth Blade…), v5 moves listed by number (Plasma Fists…) and Secret Sword, v6 non-TM moves (Dragon Ascent), v7 Roar of Time and Spacial Rend, v8 Kowtow Cleave, v9 Darkrai's Foul Play, v10 formOnly, v11 event-year costumes and unlisted "S" forms, v12 costume names without a lone "1".
  */
-export const CACHE_ID = "index-v11";
+export const CACHE_ID = "index-v12";
 
 /**
  * The list as it's served: pictures checked against the uploaded ones, and older costumes added
