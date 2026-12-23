@@ -8,7 +8,7 @@ import { locationCardLabel, locationCardUrl } from "@/lib/location-cards";
 import { MOVE_TYPES } from "@/lib/move-types";
 import { baseName, moveLabel, type OwnedPokemonView } from "./OwnedPokemon";
 import { workedOutCp } from "./OwnedPokemonDetails";
-import { PokemonAvatar, TypeBadge } from "./PokemonBadges";
+import { PokemonAvatar, SizePill, TypeBadge } from "./PokemonBadges";
 
 /**
  * Every Pokémon card, filled or empty, is this size on every screen: 116px wide and 180px tall
@@ -195,7 +195,7 @@ export function PokemonTileBody({
       {/* The picture's band: edge to edge across the top (negative margins undo the card's
           padding), so a background fills everything behind the picture up to the name. The
           Pokémon's types sit in its bottom-right corner, leaving the name the card's whole
-          width. */}
+          width, and its size (XXS / XXL) in the bottom-left, below the badges. */}
       <span
         className="relative -mx-0.5 -mt-1 flex shrink-0 justify-center self-stretch rounded-t-[5px] bg-cover bg-center bg-no-repeat pt-1 pb-0.5"
         style={
@@ -223,6 +223,7 @@ export function PokemonTileBody({
             />
           )}
         </span>
+        <SizePill pokemon={member} className="absolute bottom-0.5 left-0.5 z-[3]" />
         {types.length > 0 && (
           <span className="absolute right-0.5 bottom-0.5 z-[3] flex flex-col gap-1">
             {types.map((t) => (

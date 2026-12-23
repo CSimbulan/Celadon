@@ -13,7 +13,7 @@ import {
 } from "./shared";
 
 const POKEMON_TAGS =
-  "Shiny, Shadow, Purified, Mega, Dynamax, Gigantamax, Legendary, Mythical, Ultra Beast, Costume";
+  "Shiny, Shadow, Purified, XXS, XXL, Mega, Dynamax, Gigantamax, Legendary, Mythical, Ultra Beast, Costume";
 const POKEMON_FINDS =
   "Text matches a Pokémon's name with its tags (“shadow mewtwo”), its dex number (“25” or “#25”), Legendary, Mythical, Ultra Beast or Costume, and the account's name, group, group tags and team.";
 
@@ -169,8 +169,9 @@ export function battleTypeHelp(typeLabel: string): HelpTopic {
           <HelpList>
             <li>
               The picture, with its background if it has one and its types in the corner; shiny,
-              shadow or purified badges top left, and its open notes top right. A Max Pokémon has
-              the Dynamax or Gigantamax symbol in the top right, behind everything else.
+              shadow or purified badges top left, its size (XXS or XXL) at the picture&apos;s bottom
+              left, and its open notes top right. A Max Pokémon has the Dynamax or Gigantamax symbol
+              in the top right, behind everything else.
             </li>
             <li>
               Level and CP. If you didn&apos;t enter the CP, it&apos;s worked out from the level,
@@ -256,10 +257,11 @@ export const editPartyHelp: HelpTopic = {
           <li>
             Tags: <Ui>Shiny</Ui> and <Ui>Female</Ui> (which change only the picture; Female is only
             offered for Pokémon that look different), <Ui>Shadow</Ui>, <Ui>Purified</Ui>,{" "}
-            <Ui>Mega</Ui>, <Ui>Dynamax</Ui> and <Ui>Gigantamax</Ui>. Mega and Gigantamax show their
-            own picture when there is one. Picking one switches off any it can&apos;t go with:
-            Shadow can&apos;t be Purified or Mega, Mega can&apos;t be Dynamax or Gigantamax, and
-            Dynamax and Gigantamax rule each other out.
+            <Ui>XXS</Ui> or <Ui>XXL</Ui> (its size), <Ui>Mega</Ui>, <Ui>Dynamax</Ui> and{" "}
+            <Ui>Gigantamax</Ui>. Mega and Gigantamax show their own picture when there is one.
+            Picking one switches off any it can&apos;t go with: Shadow can&apos;t be Purified or
+            Mega, Mega can&apos;t be Dynamax or Gigantamax, and Dynamax and Gigantamax rule each
+            other out, as do XXS and XXL.
           </li>
           <li>
             <InlineIcon icon={StickyNote} /> opens that Pokémon&apos;s own notes, with the count of
@@ -362,9 +364,10 @@ export function pokemonDetailsHelp(adding: boolean): HelpTopic {
         <HelpSection title="Tags">
           <p>
             <Ui>Shiny</Ui>, <Ui>Female</Ui> (only for Pokémon that look different), <Ui>Shadow</Ui>,{" "}
-            <Ui>Purified</Ui>, <Ui>Mega</Ui>, <Ui>Dynamax</Ui> and <Ui>Gigantamax</Ui>. Shiny,
-            Female, Mega and Gigantamax change the picture when there&apos;s one for it. Tags that
-            can&apos;t go together switch each other off.
+            <Ui>Purified</Ui>, <Ui>XXS</Ui> or <Ui>XXL</Ui> (its size), <Ui>Mega</Ui>,{" "}
+            <Ui>Dynamax</Ui> and <Ui>Gigantamax</Ui>. Shiny, Female, Mega and Gigantamax change the
+            picture when there&apos;s one for it. Tags that can&apos;t go together switch each other
+            off.
           </p>
         </HelpSection>
 

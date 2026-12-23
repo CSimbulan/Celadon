@@ -16,7 +16,7 @@ import {
   type BattleRating,
   type PartyType,
 } from "@/lib/battle";
-import { BATTLE_FLAGS, ownedPokemon, PARTY_FLAGS } from "@/lib/owned-pokemon";
+import { BATTLE_FLAGS, ownedPokemon, PARTY_FLAGS, SIZE_FLAGS } from "@/lib/owned-pokemon";
 import { noteOnPage } from "@/lib/notes";
 import { BattlePartiesQuery, CreateNoteMutation, SetBattlePartyMutation } from "../operations";
 import { editPartyHelp, pokemonNotesHelp } from "../help/battle";
@@ -661,7 +661,7 @@ function ImportFromParty({
                     type="checkbox"
                     checked={ticked(i)}
                     onChange={(e) => setTicks((t) => new Map(t).set(i, e.target.checked))}
-                    aria-label={`Import ${baseName(c.pokemon)}`}
+                    aria-label={`Import ${ownedName(c.pokemon, SIZE_FLAGS)}`}
                   />
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">

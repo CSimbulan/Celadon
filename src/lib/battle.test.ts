@@ -35,12 +35,15 @@ describe("party types", () => {
   });
 });
 import {
+  BATTLE_FLAGS,
   detailsShape,
   flagsOf,
   ownedKey,
   ownedPokemon,
   ownedPokemonSchema,
+  PARTY_FLAGS,
   setFlag,
+  sizeOf,
 } from "./owned-pokemon";
 
 describe("owned Pokémon", () => {
@@ -67,6 +70,20 @@ describe("owned Pokémon", () => {
     expect(
       ownedPokemonSchema.safeParse({ pokemonId: "WAILORD", xxs: true, xxl: true }).success,
     ).toBe(false);
+  });
+
+  it("offers a size on party Pokémon, XXS or XXL, beside any other tag", () => {
+    expect(PARTY_FLAGS).toEqual(expect.arrayContaining(["xxs", "xxl"]));
+    // The search and the party's one-line summary use these.
+    expect(BATTLE_FLAGS).toEqual(expect.arrayContaining(["xxs", "xxl"]));
+    let p = ownedPokemon("CHARIZARD");
+    expect(sizeOf(p)).toBeNull();
+    p = setFlag(setFlag(p, "shadow", true), "xxs", true);
+    expect(sizeOf(p)).toBe("xxs");
+    p = setFlag(p, "xxl", true);
+    expect(sizeOf(p)).toBe("xxl");
+    expect(flagsOf(p)).toEqual(["shadow", "xxl"]);
+    expect(sizeOf(setFlag(p, "xxl", false))).toBeNull();
   });
 
   it("keeps shadow Pokémon from being lucky, and gives matching Pokémon the same key", () => {
@@ -155,8 +172,8 @@ describe("importing from another party", () => {
     const source = [
       charizard,
       ownedPokemon("CHARIZARD"), // not shadow: a different one
+      setFlag(charizard, "xxl", true), // its size too
       { ...ownedPokemon("MOLTRES"), level: 40 }, // with details: a different one
-      ownedPokemon("ENTEI"),
       ownedPokemon("RESHIRAM"),
     ];
     expect(importChoices(current, source).map((c) => [c.already, c.ticked])).toEqual([
@@ -172,7 +189,8 @@ describe("importing from another party", () => {
   });
 
   it("copies keep the tags and details under a new id", () => {
-    const original = { ...setFlag(ownedPokemon("CHARIZARD"), "shiny", true), id: "a", level: 50 };
+    const tagged = setFlag(setFlag(ownedPokemon("CHARIZARD"), "shiny", true), "xxl", true);
+    const original = { ...tagged, id: "a", level: 50 };
     const copy = copyForParty(original, "b");
     expect(copy).toEqual({ ...original, id: "b" });
     expect(original.id).toBe("a");
