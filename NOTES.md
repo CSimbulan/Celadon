@@ -492,7 +492,8 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   `savedIds`) are `PendingNotes` instead: kept in the editor by the Pokémon's id (given when it's
   picked) and created one by one right after the party saves; if one fails the dialog stays open
   and Save retries the rest. Members kept before notes existed get an id when the editor
-  opens, saved quietly, as `PokemonDetailsDialog` does.
+  opens, saved quietly, as `PokemonDetailsDialog` does. Rows (`PartyRow`) drag by their grip,
+  keyboard included, up and down only; the new order saves with the party's Save.
 - Import Pokémon (Edit Party, `ImportFromParty` in `BattlePartyDialog.tsx`): copies Pokémon from
   another of the same account's parties (`importSources`: the other types with Pokémon). The
   owner ticks which to bring (`importChoices`: ones already in the party, by `ownedKey`, start

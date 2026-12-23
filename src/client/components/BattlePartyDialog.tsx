@@ -1,7 +1,25 @@
 "use client";
 
 import { useMutation, useQuery } from "@apollo/client/react";
-import { ArrowDown, ArrowUp, ChevronDown, Import, StickyNote, X } from "lucide-react";
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { ChevronDown, GripVertical, Import, StickyNote, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { NoteFieldsFragment } from "@/gql/graphql";
@@ -54,9 +72,20 @@ export type PartyTarget = {
   notes: NoteFieldsFragment[];
 };
 
+// Sensor options at module level, so they aren't new objects on every render.
+const MOUSE = { activationConstraint: { distance: 4 } };
+// On touch, dragging starts after a short press so swipes still scroll the dialog.
+const TOUCH = { activationConstraint: { delay: 200, tolerance: 6 } };
+const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates };
+const SCREEN_READER_HELP = {
+  draggable:
+    "To reorder, press Space or Enter to pick up the Pokémon, use the arrow keys to move it, " +
+    "then Space or Enter again to drop it, or Escape to cancel.",
+};
+
 /**
  * Edit one account's party for one type: add attackers (the picker offers that type unless "Show
- * all types" is ticked), tag them, reorder or remove them, and rate the party. Saves on Save;
+ * all types" is ticked), tag them, drag to reorder or remove them, and rate the party. Saves on Save;
  * leaving with changes (or an unsaved note) asks "Discard Changes?" first. Each Pokémon's notes
  * button opens its own notes (PokemonNotesDialog); those of a Pokémon added in this edit are kept
  * here and saved with the party.
@@ -183,12 +212,23 @@ function PartyEditor({
     // An edit clears the last save's complaint; the next Save checks again.
     setProblem(null);
   };
-  const move = (i: number, by: number) =>
-    setMembers((ms) => {
-      const next = [...ms];
-      [next[i], next[i + by]] = [next[i + by]!, next[i]!];
-      return next;
-    });
+
+  const sensors = useSensors(
+    useSensor(MouseSensor, MOUSE),
+    useSensor(TouchSensor, TOUCH),
+    useSensor(KeyboardSensor, KEYBOARD),
+  );
+  const indexOf = (key: unknown) => members.findIndex((m) => m.key === String(key));
+  function onDragEnd({ active, over }: DragEndEvent) {
+    if (over && active.id !== over.id)
+      setMembers((ms) => arrayMove(ms, indexOf(active.id), indexOf(over.id)));
+  }
+  // What screen readers hear while a Pokémon is moved.
+  const spoken = (key: unknown) => {
+    const m = members[indexOf(key)];
+    return m ? baseName(m) : "Pokémon";
+  };
+  const place = (key: unknown) => `position ${indexOf(key) + 1} of ${members.length}`;
 
   async function onSave() {
     if (saving.current) return;
@@ -318,82 +358,50 @@ function PartyEditor({
           Pokémon ({members.length} of {PARTY_MAX})
         </h3>
         {members.length > 0 ? (
-          <ol className="border-border divide-border divide-y rounded-xl border" aria-label="Party">
-            {members.map((m, i) => (
-              <li key={m.key} className="flex flex-col gap-2 px-3 py-2">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <div className="flex min-w-0 flex-1 items-center gap-2 sm:min-w-44">
-                    <OwnedPokemonLabel pokemon={m} types="below" />
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <FlagToggles
-                      pokemon={m}
-                      flags={PARTY_FLAGS}
-                      onChange={(next) => replace(i, next)}
-                    />
-                    <div className="flex shrink-0 gap-0.5">
-                      <PokemonNotesButton
-                        name={baseName(m)}
-                        open={openNotesOf(m.id)}
-                        onClick={() => setNotesFor(m.id)}
-                      />
-                      <IconButton
-                        label={`Move ${baseName(m)} Up`}
-                        disabled={i === 0}
-                        onClick={() => move(i, -1)}
-                      >
-                        <ArrowUp size={15} aria-hidden />
-                      </IconButton>
-                      <IconButton
-                        label={`Move ${baseName(m)} Down`}
-                        disabled={i === members.length - 1}
-                        onClick={() => move(i, 1)}
-                      >
-                        <ArrowDown size={15} aria-hidden />
-                      </IconButton>
-                      <IconButton
-                        label={`Remove ${baseName(m)}`}
-                        onClick={() => setMembers((ms) => ms.filter((_, j) => j !== i))}
-                      >
-                        <X size={15} aria-hidden />
-                      </IconButton>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <button
-                    type="button"
-                    aria-expanded={expanded.has(m.key)}
-                    aria-label={`Details for ${baseName(m)}`}
-                    onClick={() => toggleDetails(m.key)}
-                    className="text-blue-text inline-flex items-center gap-1 text-sm font-medium hover:underline"
-                  >
-                    <ChevronDown
-                      size={15}
-                      aria-hidden
-                      className={
-                        expanded.has(m.key)
-                          ? "rotate-180 transition-transform"
-                          : "transition-transform"
-                      }
-                    />
-                    Details
-                  </button>
-                  {!expanded.has(m.key) && (
-                    <span className="text-muted min-w-0 text-xs">
-                      {detailsSummary(m) || "Level, IVs, CP and moves"}
-                    </span>
-                  )}
-                </div>
-                {expanded.has(m.key) && (
-                  <OwnedPokemonDetails
-                    pokemon={m}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={onDragEnd}
+            accessibility={{
+              screenReaderInstructions: SCREEN_READER_HELP,
+              announcements: {
+                onDragStart: ({ active }) => `Picked up ${spoken(active.id)}, ${place(active.id)}.`,
+                onDragOver: ({ active, over }) =>
+                  over
+                    ? `${spoken(active.id)} moved to ${place(over.id)}.`
+                    : `${spoken(active.id)} is no longer over the party.`,
+                onDragEnd: ({ active, over }) =>
+                  over
+                    ? `Dropped ${spoken(active.id)} at ${place(over.id)}.`
+                    : `Dropped ${spoken(active.id)}.`,
+                onDragCancel: ({ active }) => `Moving ${spoken(active.id)} was cancelled.`,
+              },
+            }}
+          >
+            <SortableContext
+              items={members.map((m) => m.key)}
+              strategy={verticalListSortingStrategy}
+            >
+              <ol
+                className="border-border divide-border divide-y rounded-xl border"
+                aria-label="Party"
+              >
+                {members.map((m, i) => (
+                  <PartyRow
+                    key={m.key}
+                    member={m}
+                    dragOff={members.length < 2}
+                    openNotes={openNotesOf(m.id)}
+                    expanded={expanded.has(m.key)}
                     onChange={(next) => replace(i, { ...next, key: m.key })}
+                    onNotes={() => setNotesFor(m.id)}
+                    onRemove={() => setMembers((ms) => ms.filter((_, j) => j !== i))}
+                    onToggleDetails={() => toggleDetails(m.key)}
                   />
-                )}
-              </li>
-            ))}
-          </ol>
+                ))}
+              </ol>
+            </SortableContext>
+          </DndContext>
         ) : (
           <p className="text-muted text-sm">No Pokémon yet. Add up to {PARTY_MAX} below.</p>
         )}
@@ -485,6 +493,102 @@ function PartyEditor({
         onClose={() => setNotesFor(null)}
       />
     </div>
+  );
+}
+
+/** One Pokémon in the editor's list: grip, picture and name, tags, notes, Remove and Details. */
+function PartyRow({
+  member: m,
+  dragOff,
+  openNotes,
+  expanded,
+  onChange,
+  onNotes,
+  onRemove,
+  onToggleDetails,
+}: {
+  member: Member;
+  /** It's the only Pokémon, so there's nowhere to move it. */
+  dragOff: boolean;
+  openNotes: number;
+  expanded: boolean;
+  onChange: (next: OwnedPokemonView) => void;
+  onNotes: () => void;
+  onRemove: () => void;
+  onToggleDetails: () => void;
+}) {
+  const name = baseName(m);
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: m.key, disabled: dragOff });
+  return (
+    <li
+      ref={setNodeRef}
+      // Up and down only: a row pulled sideways would make the dialog scroll that way.
+      style={{
+        transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
+        transition,
+      }}
+      className={
+        "relative flex flex-col gap-2 px-3 py-2 " +
+        (isDragging ? "bg-surface ring-border z-10 rounded-xl shadow-lg ring-1" : "")
+      }
+    >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:min-w-44">
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            // Not while dragging is off: they'd mark the button disabled for screen readers.
+            {...(dragOff ? {} : { ...attributes, ...listeners })}
+            aria-label={`Drag ${name}`}
+            title="Drag to Reorder"
+            disabled={dragOff}
+            className="text-muted hover:text-foreground -ml-1.5 grid h-8 w-6 shrink-0 cursor-grab touch-none place-items-center rounded active:cursor-grabbing disabled:cursor-default disabled:opacity-40"
+          >
+            <GripVertical size={16} aria-hidden />
+          </button>
+          <OwnedPokemonLabel pokemon={m} types="below" />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <FlagToggles pokemon={m} flags={PARTY_FLAGS} onChange={onChange} />
+          <div className="flex shrink-0 gap-0.5">
+            <PokemonNotesButton name={name} open={openNotes} onClick={onNotes} />
+            <IconButton label={`Remove ${name}`} onClick={onRemove}>
+              <X size={15} aria-hidden />
+            </IconButton>
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={`Details for ${name}`}
+          onClick={onToggleDetails}
+          className="text-blue-text inline-flex items-center gap-1 text-sm font-medium hover:underline"
+        >
+          <ChevronDown
+            size={15}
+            aria-hidden
+            className={expanded ? "rotate-180 transition-transform" : "transition-transform"}
+          />
+          Details
+        </button>
+        {!expanded && (
+          <span className="text-muted min-w-0 text-xs">
+            {detailsSummary(m) || "Level, IVs, CP and moves"}
+          </span>
+        )}
+      </div>
+      {expanded && <OwnedPokemonDetails pokemon={m} onChange={onChange} />}
+    </li>
   );
 }
 
@@ -709,12 +813,10 @@ function ImportFromParty({
 function IconButton({
   label,
   onClick,
-  disabled,
   children,
 }: {
   label: string;
   onClick: () => void;
-  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -723,7 +825,6 @@ function IconButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      disabled={disabled}
       className={`${iconButton.plain} size-8`}
     >
       {children}

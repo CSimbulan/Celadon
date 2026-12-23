@@ -1,6 +1,6 @@
 // Help for Battle Parties: the grid, the type pages, and the party and Pokémon dialogs.
 
-import { ChevronDown, ChevronUp, Import, Pencil, StickyNote, X } from "lucide-react";
+import { GripVertical, Import, Pencil, StickyNote, X } from "lucide-react";
 import { HelpList, HelpSection, InlineIcon, Ui, type HelpTopic } from "./parts";
 import {
   BulkAccountsHelp,
@@ -269,9 +269,9 @@ export const editPartyHelp: HelpTopic = {
             save the party, and saved with it.
           </li>
           <li>
-            <InlineIcon icon={ChevronUp} />
-            <InlineIcon icon={ChevronDown} /> move a Pokémon up or down the party, and{" "}
-            <InlineIcon icon={X} /> removes it.
+            Drag <InlineIcon icon={GripVertical} /> to change a Pokémon&apos;s place in the party
+            (press and hold it on a phone, or focus it, press Space, move with the arrow keys and
+            press Space again). <InlineIcon icon={X} /> removes it.
           </li>
           <li>
             <Ui>Details</Ui> opens its level, IVs, CP, moves, background and costume (the

@@ -44,6 +44,15 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await search.fill("chari");
   await dialog.getByRole("option", { name: /^Charizard/ }).click();
   await expect(dialog.getByText("Pokémon (2 of 6)")).toBeVisible();
+  // Reorder by the grips, here with the keyboard: Space picks up, an arrow moves, Space drops.
+  const grips = dialog.getByRole("button", { name: /^Drag / });
+  await expect(grips.first()).toHaveAccessibleName("Drag Lapras");
+  await grips.last().press("Space");
+  await expect(page.getByText("Charizard moved to position 2 of 2.")).toBeAttached();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByText("Charizard moved to position 1 of 2.")).toBeAttached();
+  await page.keyboard.press("Space");
+  await expect(grips.first()).toHaveAccessibleName("Drag Charizard");
   await dialog.getByRole("button", { name: "Remove Lapras" }).click();
   await expect(dialog.getByText("Pokémon (1 of 6)")).toBeVisible();
   // A Pokémon just added can have notes straight away: they're saved with the party.
