@@ -245,6 +245,36 @@
   }
 }
 
+/* The landing page keeps its own deep green (LANDING_PALETTE in src/brand.ts) in every theme. After
+   the themes above, so it wins over them. */
+:root:has([data-landing]) {
+  --background: #0f241e;
+  --foreground: #f3fbf4;
+  --surface: #1d4438;
+  --field: #10211c;
+  --muted: #c5dccb;
+  --border: #2f5d4e;
+  --brand: #ace1af;
+  --brand-hover: #94d398;
+  --on-brand: #14301f;
+  --brand-text: #ace1af;
+  --blue-text: #a3d5e4;
+  --gold-text: #e3c46a;
+  --danger-text: #fca5a5;
+  --highlight: rgb(163 213 228 / 0.2);
+  --save: #a3d5e4;
+  --save-hover: #8ccbdf;
+  --on-save: #0f2a36;
+  color-scheme: dark;
+}
+
+/* Learn More glides down to its section, unless the device asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:has([data-landing]) {
+    scroll-behavior: smooth;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

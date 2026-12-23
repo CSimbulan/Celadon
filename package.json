@@ -24,6 +24,7 @@
     "clean": "tsx scripts/clean.mts",
     "images:fix-names": "tsx scripts/cloudinary-strip-suffixes.mts",
     "images:legacy-50": "tsx scripts/legacy-50-medals.mts",
+    "images:landing": "tsx scripts/landing-screenshots.mts",
     "data:move-types": "tsx scripts/move-types.mts && prettier --write src/lib/move-types.ts",
     "data:pokemon-icons": "tsx scripts/pokemon-icons.mts"
   },

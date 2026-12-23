@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BRAND, THEME_PALETTES, themeVariables } from "./brand";
+import {
+  BRAND,
+  LANDING_GLOW,
+  LANDING_GRADIENT,
+  LANDING_PALETTE,
+  THEME_PALETTES,
+  themeVariables,
+} from "./brand";
 import { contrastRatio } from "./lib/contrast";
 import { THEMES } from "./lib/theme";
 
@@ -28,18 +35,36 @@ describe("brand colors", () => {
     expect(Object.keys(THEME_PALETTES).sort()).toEqual(THEMES.filter((t) => t !== "system").sort());
   });
 
-  it.each(PALETTES)("text is readable in the %s theme", (_theme, p) => {
-    for (const text of [p.foreground, p.muted, p.brandText, p.blueText, p.goldText, p.dangerText]) {
-      for (const behind of [p.background, p.surface, p.field])
-        expect(contrastRatio(text, behind)).toBeGreaterThanOrEqual(4.5);
-    }
-    for (const button of [p.button, p.save]) {
-      expect(contrastRatio(button.fill, button.text)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(button.hover, button.text)).toBeGreaterThanOrEqual(4.5);
-    }
-    // A solid highlight (light themes) sits behind menu text; dark themes use a faint wash.
-    if (p.highlight.startsWith("#"))
-      expect(contrastRatio(p.highlight, p.foreground)).toBeGreaterThanOrEqual(4.5);
+  it.each([...PALETTES, ["landing page", LANDING_PALETTE] as const])(
+    "text is readable in the %s theme",
+    (_theme, p) => {
+      for (const text of [
+        p.foreground,
+        p.muted,
+        p.brandText,
+        p.blueText,
+        p.goldText,
+        p.dangerText,
+      ]) {
+        for (const behind of [p.background, p.surface, p.field])
+          expect(contrastRatio(text, behind)).toBeGreaterThanOrEqual(4.5);
+      }
+      for (const button of [p.button, p.save]) {
+        expect(contrastRatio(button.fill, button.text)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(button.hover, button.text)).toBeGreaterThanOrEqual(4.5);
+      }
+      // A solid highlight (light themes) sits behind menu text; dark themes use a faint wash.
+      if (p.highlight.startsWith("#"))
+        expect(contrastRatio(p.highlight, p.foreground)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
+describe("landing page", () => {
+  it.each([...LANDING_GRADIENT, LANDING_GLOW])("text is readable on its %s", (behind) => {
+    const { foreground, muted, brandText } = LANDING_PALETTE;
+    for (const text of [foreground, muted, brandText])
+      expect(contrastRatio(text, behind)).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -64,6 +89,10 @@ describe("globals.css", () => {
 
   it.each(PALETTES)("has the %s theme's colors", (theme, p) => {
     expect(block(`:root[data-theme="${theme}"]`)).toEqual(themeVariables(p));
+  });
+
+  it("has the landing page's colors", () => {
+    expect(block(":root:has([data-landing])")).toEqual(themeVariables(LANDING_PALETTE));
   });
 
   it("uses Celadon by default and Forest for System on a dark device", () => {

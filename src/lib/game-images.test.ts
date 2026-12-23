@@ -57,6 +57,7 @@ describe("game images", () => {
     expect(pokemonImage("pm890.icon.png")).toBe(
       "https://res.cloudinary.com/dqhd5slcy/image/upload/e_trim/c_fit,w_96,h_96,f_auto,q_auto/Pokemon/pm890.icon.png",
     );
+    expect(pokemonImage("pm890.icon.png", 144)).toContain("/c_fit,w_288,h_288,");
   });
 
   it("uses the name an icon was uploaded under when it differs (regular Kyurem)", () => {

@@ -56,12 +56,12 @@ export function gameImage(
  * game data gives it ("pm890.icon.png", PokemonEntry.icon / shinyIcon) — not guaranteed to exist
  * there (the game data lists far more Pokémon than are uploaded), so callers should fall back to
  * something else if the image fails to load (see PokemonAvatar). Trimmed of the empty space
- * around it, then fit inside a 96×96 box (sharp at up to 48 CSS pixels on a retina screen),
- * without cropping or padding, so the image is often not square (PokemonAvatar fits it into a
- * square). For avatars and the search picker.
+ * around it, then fit inside a box twice `size` (sharp at up to `size` CSS pixels on a retina
+ * screen), without cropping or padding, so the image is often not square (PokemonAvatar fits it
+ * into a square). The usual size is for avatars and the search picker.
  */
-export function pokemonImage(fileName: string): string {
-  return `${BASE}e_trim/c_fit,w_96,h_96,f_auto,q_auto/Pokemon/${uploadedName(fileName)}`;
+export function pokemonImage(fileName: string, size = 48): string {
+  return `${BASE}e_trim/c_fit,w_${size * 2},h_${size * 2},f_auto,q_auto/Pokemon/${uploadedName(fileName)}`;
 }
 
 /** The name a game icon is uploaded under (see UPLOADED_AS): usually the same. */

@@ -187,6 +187,25 @@ export const THEME_PALETTES: Record<PaletteTheme, ThemePalette> = {
   },
 };
 
+/**
+ * The landing page's colors, whatever theme is saved on the device: Forest's, on a darker page with
+ * brighter text. globals.css sets them on <html> while the page is showing (`data-landing`).
+ */
+export const LANDING_PALETTE: ThemePalette = {
+  ...THEME_PALETTES.dark,
+  background: "#0f241e",
+  surface: "#1d4438",
+  field: "#10211c",
+  foreground: "#f3fbf4",
+  muted: "#c5dccb",
+  border: "#2f5d4e",
+};
+
+/** The landing page's backdrop: a gradient from its dark left to its teal right, and a glow behind
+ * the screenshots. Text sits on all of them. */
+export const LANDING_GRADIENT = ["#0c211b", "#17392f", "#1f5a55", "#245f70"] as const;
+export const LANDING_GLOW = "#226252";
+
 /** The CSS custom properties a theme sets on <html> (as written in globals.css). */
 export function themeVariables(p: ThemePalette): Record<string, string> {
   return {

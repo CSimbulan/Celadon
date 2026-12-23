@@ -106,6 +106,30 @@ redirect there with a 308; HTTPS certificates are Vercel's (Let's Encrypt, renew
   system's light / dark setting, not the chosen theme.
 - `next.config.ts` has `cacheComponents` off on purpose (matches Maple Flow).
 
+## Landing page (`src/app/page.tsx`, `src/client/landing/`)
+
+- For signed-out visitors, in two sections: the first (words, Create Account, Log In and the app)
+  fills the screen, and Learn More scrolls to the second, the cards.
+- From 1024px (`lg`) the app is beside the words. Below that it's under them: the same picture,
+  wider than the screen, running off the right edge and fading out above Learn More. It gives up
+  its height first, so the section fits phones from about 640px tall (browser bars showing).
+- On phones (under `sm`) the cards are rows in a list, with shorter text (`short`) and the same
+  pictures scaled down (`zoom`), so all seven fit a screen of about 720px.
+- It keeps its own deep green in every theme: `data-landing` on its `<main>` makes `globals.css`
+  set `LANDING_PALETTE` (`src/brand.ts`) on `<html>`, so buttons, scrollbars and the rest follow.
+  `src/brand.test.ts` checks it like a theme, plus the text on `LANDING_GRADIENT`.
+- `AppShots.tsx` draws the browser windows and phone; everything in it is sized from its own width
+  (`cqw`), and the page fits that width to the screen's width and height.
+- The screenshots are the real app with example data, and the page says so. To retake them after
+  the app's look changes: `npm run dev:memory:pokemon` in one terminal, `npm run images:landing` in
+  another (`scripts/landing-screenshots.mts`, which also holds the example accounts). It only talks
+  to `localhost`. Check the new pictures before committing them.
+- The gradient and rings are one fixed layer behind both sections, so they stay put while the page
+  scrolls. The cards are solid, so the rings don't run through their text.
+- The cards (`FeatureCards.tsx`) use game pictures from Cloudinary. The Lucky and Traded symbols
+  (`GameSymbols.tsx`) are SVGs redrawn from the owner's screenshots of the game; the raid emblem
+  (`raid.webp`) is the owner's picture.
+
 ## Sign-in (`src/server/auth/`, `src/app/auth-actions.ts`)
 
 Ported from Maple Flow without GitHub, account linking or avatar choice. Auth.js 5 with JWT
