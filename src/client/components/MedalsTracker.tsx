@@ -42,7 +42,7 @@ import {
   useFitHeight,
 } from "./TableBox";
 import { useSavedView, ViewToggle } from "./ViewToggle";
-import { Alert, button } from "./ui";
+import { Alert, button, togglePill } from "./ui";
 
 const NONE: never[] = [];
 
@@ -452,9 +452,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
               onClick={() => setOnlyUnfinished((v) => !v)}
               className={
                 "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors " +
-                (onlyUnfinished
-                  ? "border-blue-text/40 bg-celadon-blue text-on-blue"
-                  : "border-border text-foreground hover:bg-highlight")
+                (onlyUnfinished ? togglePill.on : togglePill.off)
               }
             >
               Not Platinum Yet
@@ -477,7 +475,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
               <select
                 value={rankStyle}
                 onChange={(e) => setRankStyle(e.target.value as RankStyle)}
-                className="border-border bg-field text-foreground rounded-full border px-3 py-1.5 font-normal"
+                className="border-border bg-field text-foreground hover:bg-highlight rounded-full border px-3 py-1.5 font-normal transition-colors"
               >
                 {RANK_STYLES.map((s) => (
                   <option key={s} value={s}>

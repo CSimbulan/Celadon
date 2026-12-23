@@ -2,6 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
+import { iconButton } from "./ui";
 
 /**
  * A small icon button that copies `text` to the clipboard, showing a check for a moment after.
@@ -10,7 +11,7 @@ import { useState } from "react";
 export function CopyButton({
   text,
   what,
-  className = "text-muted hover:text-foreground grid size-7 shrink-0 place-items-center rounded-md",
+  className = `${iconButton.plain} size-7`,
   size = 14,
 }: {
   text: string;

@@ -19,7 +19,7 @@ import {
   type RaidBoss,
   type useSetRaided,
 } from "./RaidBosses";
-import { Alert, button } from "./ui";
+import { Alert, button, togglePill } from "./ui";
 import { UndoBar, useUndoAfterRemove } from "./UndoBar";
 
 const NONE: never[] = [];
@@ -260,9 +260,7 @@ function AddRaided({
                   }}
                   className={
                     "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors " +
-                    (kind === k
-                      ? "border-blue-text/40 bg-celadon-blue text-on-blue"
-                      : "border-border text-foreground hover:bg-highlight")
+                    (kind === k ? togglePill.chosen : togglePill.off)
                   }
                 >
                   {RAID_KIND_LABELS[k]}

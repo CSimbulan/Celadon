@@ -211,7 +211,7 @@ export function ConfirmEmailBanner({ email }: { email: string }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded px-2 py-1 font-semibold hover:bg-black/5 dark:hover:bg-white/10"
+          className="rounded-full px-2.5 py-1 font-semibold transition-colors hover:bg-black/15 dark:hover:bg-white/20"
         >
           Resend
         </button>
@@ -220,7 +220,7 @@ export function ConfirmEmailBanner({ email }: { email: string }) {
         type="button"
         aria-label="Dismiss"
         onClick={() => setDismissed(true)}
-        className="rounded p-1 hover:bg-black/5 dark:hover:bg-white/10"
+        className="cursor-pointer rounded-full p-1.5 transition-colors hover:bg-black/15 dark:hover:bg-white/20"
       >
         <X size={16} aria-hidden />
       </button>

@@ -569,7 +569,7 @@ function ColumnSortBy({
         <select
           value={key}
           onChange={(e) => onChange(startColumnSort(e.target.value as ColumnSortKey))}
-          className="border-border bg-field text-foreground rounded-full border px-3 py-1.5 font-normal"
+          className="border-border bg-field text-foreground hover:bg-highlight rounded-full border px-3 py-1.5 font-normal transition-colors"
         >
           {COLUMN_SORT_KEYS.map((k) => (
             <option key={k} value={k}>

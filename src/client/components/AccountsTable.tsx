@@ -37,7 +37,7 @@ import { GroupMenuSection, NewGroupDialog } from "./GroupDialogs";
 import { groupStripStyle, type Group, type GroupInfo } from "./Groups";
 import { useGeneralSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
-import { Alert } from "./ui";
+import { Alert, iconButton, togglePill } from "./ui";
 
 export type DashboardAccount = AccountFieldsFragment & {
   notes: NoteFieldsFragment[];
@@ -215,10 +215,8 @@ export function AccountsTable({
             onClick={() => setSort(DEFAULT_SORT)}
             aria-pressed={custom}
             className={
-              "rounded-full border px-3 py-1 font-medium " +
-              (custom
-                ? "border-brand bg-brand text-on-brand"
-                : "border-border text-muted hover:text-foreground")
+              "rounded-full border px-3 py-1 font-medium transition-colors " +
+              (custom ? "border-brand bg-brand text-on-brand" : togglePill.offMuted)
             }
           >
             Your Order
@@ -514,7 +512,7 @@ function AccountRow({
           type="button"
           onClick={onOpenNotes}
           aria-label={`Notes for ${name}${openNotes ? ` (${openNotes} open)` : ""}`}
-          className="text-muted hover:text-foreground flex items-center gap-1 rounded-md px-1.5 py-1"
+          className={iconButton.notes}
         >
           <StickyNote size={16} aria-hidden />
           {openNotes > 0 && (
@@ -524,10 +522,7 @@ function AccountRow({
       )}
       <td className="pr-2">
         <Menu>
-          <MenuButton
-            aria-label={`More for ${name}`}
-            className="text-muted hover:text-foreground grid size-8 place-items-center rounded-md"
-          >
+          <MenuButton aria-label={`More for ${name}`} className={`${iconButton.plain} size-8`}>
             <EllipsisVertical size={16} aria-hidden />
           </MenuButton>
           <MenuItems

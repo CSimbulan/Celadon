@@ -26,7 +26,7 @@ import { useMediaQuery } from "../media";
 import { useBulkFilter } from "./BulkToggle";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
-import { Alert, button } from "./ui";
+import { Alert, button, goldToggle, iconButton } from "./ui";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 
 const NONE: never[] = [];
@@ -239,12 +239,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
         aria-label={`${a.name} and ${b.name}`}
         title={on ? `${a.name} and ${b.name} are lucky friends` : `${a.name} and ${b.name}`}
         onClick={() => toggle(a, b)}
-        className={
-          className +
-          (on
-            ? " border-gold bg-gold text-on-gold"
-            : " border-border text-muted hover:border-gold hover:text-gold-text")
-        }
+        className={`${className} ${on ? goldToggle.on : goldToggle.off}`}
       >
         <Clover size={16} aria-hidden className={on ? "" : "opacity-40"} />
         {children}
@@ -263,7 +258,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
         type="button"
         onClick={() => setNotesFor(account.id)}
         aria-label={`Lucky notes for ${account.name}${open ? ` (${open} open)` : ""}`}
-        className="text-muted hover:text-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-1"
+        className={iconButton.notes}
       >
         <StickyNote size={15} aria-hidden />
         {open > 0 && <span className="text-foreground text-xs font-semibold">{open}</span>}
@@ -316,7 +311,7 @@ export function LuckyChart({ scopeId }: { scopeId?: string } = {}) {
                     onClick={() => toggle(account, friend)}
                     aria-label={`Remove ${account.name} and ${friend.name} as lucky friends`}
                     title="Remove Lucky Pair"
-                    className="text-muted hover:text-danger-text hover:bg-highlight grid size-8 shrink-0 place-items-center rounded-md"
+                    className={`${iconButton.danger} size-8`}
                   >
                     <X size={16} aria-hidden />
                   </button>

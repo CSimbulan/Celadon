@@ -51,6 +51,7 @@ import type { GroupFieldsFragment, NoteTab } from "@/gql/graphql";
 import { groupColor, groupRuns, type AccountRun, type GroupColorInfo } from "@/lib/groups";
 import type { Team } from "@/lib/teams";
 import { MoveAccountsMutation } from "../operations";
+import { togglePill } from "./ui";
 
 export type Group = GroupFieldsFragment;
 type GroupedAccount = { id: string; name: string; team: Team; groupId: string | null };
@@ -207,9 +208,7 @@ export function GroupFilterBar({
         onClick={() => onChange({ ...value, favoritesOnly: !value.favoritesOnly })}
         className={
           "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors " +
-          (value.favoritesOnly
-            ? "border-blue-text/40 bg-celadon-blue text-on-blue"
-            : "border-border text-foreground hover:bg-highlight")
+          (value.favoritesOnly ? togglePill.on : togglePill.off)
         }
       >
         <Star size={14} aria-hidden className={value.favoritesOnly ? "fill-current" : ""} />

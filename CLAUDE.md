@@ -84,6 +84,8 @@ sorting / groups, battle parties, and Pokémon data. Read the section before cha
 - No "…" at the end of buttons or menu items.
 - Dialog buttons: save/create solid blue, cancel/exit blue outlined, destructive confirm red and
   labelled just "Delete". Dialogs that save as you go have only an Exit button.
+- Icon-only buttons are round and fill with the highlight color on hover: use `iconButton` from
+  `ui.tsx` (`headerButtonClass` on colored account headers) with a size.
 - Text on colored backgrounds keeps ≥4.5:1 contrast (`src/lib/contrast.ts`, tested). Every page
   works at phone width (the e2e suite runs a phone project). The one exception is battle rank
   text (`rank-*` colors in `globals.css`): it's bold with a 2px black outline instead (`rank-text`,

@@ -16,6 +16,7 @@ import { displayName } from "@/lib/pokemon";
 import type { PokemonType } from "@/lib/pokemon-types";
 import { PokemonSearchQuery } from "../operations";
 import { PokemonAvatar, PokemonTags, TypeBadge } from "./PokemonBadges";
+import { iconButton } from "./ui";
 
 export type PickedPokemon = PokemonFieldsFragment;
 
@@ -111,7 +112,7 @@ export function PokemonPicker({
               type="button"
               aria-label="Clear"
               onClick={() => onChange(null)}
-              className="text-muted hover:text-foreground absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded"
+              className={`${iconButton.plain} absolute top-1/2 right-2 size-7 -translate-y-1/2`}
             >
               <X size={14} aria-hidden />
             </button>

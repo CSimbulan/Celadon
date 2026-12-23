@@ -148,7 +148,7 @@ export function SortBy({
             const key = e.target.value as PageSortKey;
             onChange({ key, dir: startDir(key) });
           }}
-          className="border-border bg-field text-foreground rounded-full border px-3 py-1.5 font-normal"
+          className="border-border bg-field text-foreground hover:bg-highlight rounded-full border px-3 py-1.5 font-normal transition-colors"
         >
           {options.map((o) => (
             <option key={o.key} value={o.key}>

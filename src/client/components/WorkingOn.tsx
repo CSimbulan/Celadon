@@ -56,7 +56,7 @@ import { Section } from "./HomeParts";
 import { NoteItem } from "./Notes";
 import { TagPicker, useNoteTags } from "./NoteTags";
 import { TextField } from "./TextField";
-import { Alert, button } from "./ui";
+import { Alert, button, iconButton } from "./ui";
 
 type Board = WorkingOnBoardFieldsFragment;
 type Note = NoteFieldsFragment;
@@ -391,7 +391,7 @@ function BoardCard({
         <Menu>
           <MenuButton
             aria-label={`Board actions for ${board.name}`}
-            className="text-muted hover:text-foreground hover:bg-highlight data-open:bg-highlight data-open:text-foreground grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors"
+            className={`${iconButton.plain} size-7`}
           >
             <EllipsisVertical size={16} aria-hidden />
           </MenuButton>

@@ -81,7 +81,7 @@ export function WishlistPageMenu({
       <Menu>
         <MenuButton
           aria-labelledby="wishlist-page-label wishlist-page-current"
-          className="border-border bg-field text-foreground hover:border-brand-text data-focus:border-brand-text flex max-w-60 items-center gap-1 rounded-full border px-3 py-1.5"
+          className="border-border bg-field text-foreground hover:border-brand-text hover:bg-highlight data-focus:border-brand-text flex max-w-60 items-center gap-1 rounded-full border px-3 py-1.5"
         >
           <span id="wishlist-page-current" className="truncate">
             {current?.name ?? "All Columns"}

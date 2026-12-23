@@ -12,6 +12,7 @@ import {
 import { Search, Tag, Users, X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { chipKey, sameChip, suggest, type SearchChip } from "@/lib/search-chips";
+import { iconButton } from "./ui";
 
 const KIND_LABELS = {
   account: "Account",
@@ -108,7 +109,7 @@ export function ChipSearch({
                   aria-label={`Remove ${chip.label}`}
                   title="Remove"
                   onClick={() => remove(chip)}
-                  className="hover:bg-foreground/10 grid size-5 shrink-0 place-items-center rounded-full"
+                  className="hover:bg-foreground/20 grid size-5 shrink-0 cursor-pointer place-items-center rounded-full transition-colors"
                 >
                   <X size={12} aria-hidden />
                 </button>
@@ -137,7 +138,7 @@ export function ChipSearch({
                 onQueryChange("");
                 input.current?.focus();
               }}
-              className="text-muted hover:text-foreground absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded"
+              className={`${iconButton.plain} absolute top-1/2 right-1.5 size-7 -translate-y-1/2`}
             >
               <X size={14} aria-hidden />
             </button>

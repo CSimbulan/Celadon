@@ -45,7 +45,7 @@ import {
   useFitHeight,
 } from "./TableBox";
 import { useSavedView, ViewToggle } from "./ViewToggle";
-import { Alert, button } from "./ui";
+import { Alert, button, iconButton, togglePill } from "./ui";
 
 type Account = BattlePartiesData["me"]["accounts"][number];
 
@@ -356,7 +356,7 @@ export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
         type="button"
         onClick={() => setNotesFor(account.id)}
         aria-label={`Battle notes for ${account.name}${open ? ` (${open} open)` : ""}`}
-        className="text-muted hover:text-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-1"
+        className={iconButton.notes}
       >
         <StickyNote size={15} aria-hidden />
         {open > 0 && <span className="text-foreground text-xs font-semibold">{open}</span>}
@@ -442,9 +442,7 @@ export function BattleParties({ scopeId }: { scopeId?: string } = {}) {
               onClick={() => setOnlyNeedsWork((v) => !v)}
               className={
                 "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors " +
-                (onlyNeedsWork
-                  ? "border-blue-text/40 bg-celadon-blue text-on-blue"
-                  : "border-border text-foreground hover:bg-highlight")
+                (onlyNeedsWork ? togglePill.on : togglePill.off)
               }
             >
               Needs Work Only

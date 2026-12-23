@@ -60,7 +60,7 @@ import { PokemonAvatar } from "./PokemonBadges";
 import { PokemonPicker, type PickedPokemon } from "./PokemonPicker";
 import { TagEditor } from "./TagsManager";
 import { TextField } from "./TextField";
-import { Alert, button } from "./ui";
+import { Alert, button, iconButton } from "./ui";
 import { slotsFor, type WishAccount } from "./WishBoxes";
 
 /** "Ash", "Ash and Misty", "Ash, Misty and Brock", "Ash, Misty, Brock and 2 more". */
@@ -69,8 +69,7 @@ function listNames(names: string[]) {
   return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
 }
 
-const iconButton =
-  "border-border text-foreground hover:bg-highlight grid size-8 shrink-0 place-items-center rounded-md border disabled:opacity-40 disabled:hover:bg-transparent";
+const rowButton = `${iconButton.bare} border-border size-8 border`;
 
 const smallButton =
   "border-border hover:bg-highlight rounded-lg border px-3 py-1.5 text-sm font-medium " +
@@ -414,7 +413,7 @@ function ColumnRow({
       <span className="flex items-center gap-1" role="group" aria-label={`${name} Count`}>
         <button
           type="button"
-          className={iconButton}
+          className={rowButton}
           aria-label={`Fewer ${name}`}
           title="Fewer"
           disabled={column.count <= 1}
@@ -427,7 +426,7 @@ function ColumnRow({
         </span>
         <button
           type="button"
-          className={iconButton}
+          className={rowButton}
           aria-label={`More ${name}`}
           title="More"
           disabled={column.count >= COLUMN_COUNT_MAX}
@@ -439,7 +438,7 @@ function ColumnRow({
       <span className="flex items-center gap-1">
         <button
           type="button"
-          className={iconButton}
+          className={rowButton}
           aria-label={`Edit ${name}`}
           title="Edit"
           onClick={onEdit}
@@ -448,7 +447,7 @@ function ColumnRow({
         </button>
         <button
           type="button"
-          className={`${iconButton} text-danger-text`}
+          className={`${rowButton} text-danger-text`}
           aria-label={`Delete ${name}`}
           title="Delete"
           onClick={onDelete}

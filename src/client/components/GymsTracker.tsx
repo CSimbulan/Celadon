@@ -8,7 +8,7 @@ import { formatDueDate } from "@/lib/format-date";
 import { formatCoordinates, formatTimeInGym, gymKey } from "@/lib/gyms";
 import { DeleteGymMutation, AddGymMutation, GymsQuery } from "../operations";
 import { gymsHelp } from "../help/gyms";
-import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
+import { AccountCardShell, headerButtonClass, HEADER_BUTTON_HOVER } from "./AccountCardShell";
 import { useAccountsOnlySearch } from "./AccountSearch";
 import { useBulkFilter } from "./BulkToggle";
 import { CopyButton } from "./CopyButton";
@@ -28,7 +28,7 @@ import { NotesDialog } from "./Notes";
 import { ACCOUNT_CARD_REM } from "./PokemonTile";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
-import { Alert, button } from "./ui";
+import { Alert, button, iconButton } from "./ui";
 import { UndoBar, useUndoAfterRemove } from "./UndoBar";
 
 const NONE: never[] = [];
@@ -216,7 +216,7 @@ export function GymsTracker({ scopeId }: { scopeId?: string } = {}) {
         }
         aria-label={`Add Gym to the ${group.name} Group`}
         title="Add Gym to Group"
-        className="grid size-7 shrink-0 place-items-center rounded-md hover:bg-current/15"
+        className={`grid size-7 shrink-0 place-items-center ${HEADER_BUTTON_HOVER}`}
       >
         <Plus size={16} aria-hidden />
       </button>
@@ -393,8 +393,7 @@ function GymRow({
   const label = gym.name || coordinates;
   const added = new Date(gym.addedAt);
   const time = now ? formatTimeInGym(added, new Date(now)) : null;
-  const iconButton =
-    "text-muted hover:text-foreground hover:bg-highlight grid size-8 shrink-0 place-items-center rounded-md";
+  const gymButton = `${iconButton.plain} size-8`;
   return (
     <li
       aria-label={label}
@@ -403,7 +402,7 @@ function GymRow({
       <CopyButton
         text={coordinates}
         what={`coordinates of ${label}`}
-        className={iconButton}
+        className={gymButton}
         size={16}
       />
       <div className="min-w-0 flex-1 py-0.5 leading-snug">
@@ -427,7 +426,7 @@ function GymRow({
         onClick={onEdit}
         aria-label={`Edit ${label}`}
         title="Edit Gym"
-        className={iconButton}
+        className={gymButton}
       >
         <Pencil size={15} aria-hidden />
       </button>
@@ -436,7 +435,7 @@ function GymRow({
         onClick={onRemove}
         aria-label={`Remove ${label}`}
         title="Remove Gym"
-        className={iconButton}
+        className={gymButton}
       >
         <X size={16} aria-hidden />
       </button>

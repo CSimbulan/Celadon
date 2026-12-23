@@ -45,7 +45,7 @@ import { useBulkFilter } from "./BulkToggle";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
-import { Alert, button } from "./ui";
+import { Alert, button, iconButton, togglePill } from "./ui";
 import { UndoBar, useUndoAfterRemove } from "./UndoBar";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 
@@ -481,10 +481,7 @@ export function Outbox({
                           <span className="text-muted text-sm tabular-nums">
                             {countOf(account.id)} Pokémon
                           </span>
-                          {notesButton(
-                            account,
-                            "text-muted hover:text-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-1",
-                          )}
+                          {notesButton(account, iconButton.notes)}
                         </div>
                       </div>
                       {pokemonList(account, "flex min-w-0 flex-1 flex-wrap gap-1.5 p-2")}
@@ -569,7 +566,7 @@ function PokemonSortBy({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as OutboxPokemonSort)}
-        className="border-border bg-field text-foreground rounded-full border px-3 py-1.5 font-normal"
+        className="border-border bg-field text-foreground hover:bg-highlight rounded-full border px-3 py-1.5 font-normal transition-colors"
       >
         {OUTBOX_POKEMON_SORTS.map((key) => (
           <option key={key} value={key}>
@@ -654,9 +651,7 @@ function LuckyWithMainMenu({
         title={`Accounts that are lucky friends with ${mainName}, your main account`}
         className={
           "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors " +
-          (showOnly
-            ? "border-blue-text/40 bg-celadon-blue text-on-blue"
-            : "border-border text-foreground hover:bg-highlight")
+          (showOnly ? togglePill.on : togglePill.off)
         }
       >
         Lucky with Main:

@@ -162,7 +162,7 @@ export function OutboxTile({
         onClick={onRemove}
         aria-label={`Remove ${name} from ${accountName}`}
         title="Remove"
-        className="border-border bg-surface/90 text-muted hover:text-danger-text absolute top-0.5 right-0.5 z-[3] grid size-5 place-items-center rounded-full border"
+        className="border-border bg-surface/90 text-muted hover:bg-surface hover:border-current hover:text-danger-text absolute top-0.5 right-0.5 z-[3] grid size-5 cursor-pointer place-items-center rounded-full border transition-colors"
       >
         <X size={12} aria-hidden />
       </button>

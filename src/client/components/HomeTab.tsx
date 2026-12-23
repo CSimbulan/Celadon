@@ -175,8 +175,8 @@ export function HomeTab({ scopeId }: { scopeId?: string } = {}) {
                   className={
                     "rounded-full border px-3 py-1 text-sm font-medium transition-colors " +
                     (on
-                      ? "border-blue-text bg-celadon-blue/20 text-blue-text"
-                      : "border-border text-muted hover:bg-black/5 dark:hover:bg-white/5")
+                      ? "border-blue-text bg-celadon-blue/20 text-blue-text hover:bg-highlight"
+                      : "border-border text-muted hover:bg-highlight hover:text-foreground")
                   }
                 >
                   {NOTE_TAB_INFO[tab].label}
@@ -365,7 +365,7 @@ function Tile({
       <a
         href={href}
         className={
-          "flex h-full flex-col gap-1 rounded-xl border p-3 transition-colors hover:bg-black/5 dark:hover:bg-white/5 " +
+          "group flex h-full flex-col gap-1 rounded-xl border p-3 transition-colors hover:bg-highlight " +
           (urgent ? "border-red-700 dark:border-red-400" : "border-border bg-surface")
         }
       >
@@ -377,7 +377,7 @@ function Tile({
         >
           {count}
         </span>
-        <span className="text-muted text-sm">{label}</span>
+        <span className="text-muted group-hover:text-foreground text-sm">{label}</span>
       </a>
     </li>
   );

@@ -18,7 +18,7 @@ import { ACCOUNT_CARD_REM } from "./PokemonTile";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
 import { TeamEmblem } from "./TeamChip";
-import { Alert, button } from "./ui";
+import { Alert, button, iconButton, OUTLINED_HOVER } from "./ui";
 import { useSavedView, ViewToggle } from "./ViewToggle";
 import { BoxSample, neededText, slotsFor, useWishBoxes } from "./WishBoxes";
 import { columnName, toColumn, type WishlistColumn } from "../wishlist-columns";
@@ -261,7 +261,7 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
         <div className="flex flex-col items-start gap-2">
           <Link
             href="/lucky"
-            className="border-blue-text text-blue-text hover:bg-celadon-blue/20 focus-visible:outline-blue-text inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+            className={`border-blue-text text-blue-text ${OUTLINED_HOVER} focus-visible:outline-blue-text inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2`}
           >
             <ArrowLeft size={14} aria-hidden />
             Lucky Chart
@@ -371,11 +371,7 @@ export function LuckyFriends({ accountId }: { accountId: string }) {
                             </h3>
                           </div>
                           <div className="text-muted flex items-center justify-between gap-2">
-                            {friendActions(
-                              friend,
-                              "hover:text-danger-text hover:bg-highlight ml-auto grid size-8 shrink-0 place-items-center rounded-md",
-                              false,
-                            )}
+                            {friendActions(friend, `${iconButton.danger} ml-auto size-8`, false)}
                           </div>
                         </div>
                         {wishlist(friend, "min-w-0 flex-1")}

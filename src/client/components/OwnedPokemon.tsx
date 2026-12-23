@@ -18,6 +18,7 @@ import {
 import { displayName, formLabel, moveName } from "@/lib/pokemon";
 import type { PickedPokemon } from "./PokemonPicker";
 import { PokemonAvatar, TypeBadge } from "./PokemonBadges";
+import { togglePill } from "./ui";
 
 /** An owned Pokémon with the details the screen needs (`pokemon` is null if unknown). */
 export type OwnedPokemonView = OwnedPokemon & { pokemon: PickedPokemon | null };
@@ -145,9 +146,7 @@ export function FlagToggles<T extends OwnedPokemon>({
           onClick={() => toggle(f)}
           className={
             "rounded-full border px-2 py-0.5 text-xs font-medium transition-colors " +
-            (pokemon[f]
-              ? "border-blue-text/40 bg-celadon-blue text-on-blue"
-              : "border-border text-muted hover:text-foreground")
+            (pokemon[f] ? togglePill.on : togglePill.offMuted)
           }
         >
           {FLAG_LABELS[f]}

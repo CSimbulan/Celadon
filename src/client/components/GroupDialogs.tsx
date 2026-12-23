@@ -37,7 +37,7 @@ import {
   type GroupInfo,
 } from "./Groups";
 import { TextField } from "./TextField";
-import { Alert, button } from "./ui";
+import { Alert, button, iconButton, togglePill } from "./ui";
 
 const menuItemClass = "flex w-full items-center gap-2 rounded-md px-3 py-2 data-focus:bg-highlight";
 
@@ -343,7 +343,7 @@ function GroupEditor({
           aria-label={`Favorite ${group.name}`}
           title="Favorite"
           onClick={() => save({ favorite: !group.favorite })}
-          className="hover:bg-highlight grid size-8 shrink-0 place-items-center rounded-md"
+          className={`${iconButton.bare} size-8`}
         >
           {group.favorite ? (
             <FavoriteStar size={18} />
@@ -370,7 +370,7 @@ function GroupEditor({
           aria-label={`Delete ${group.name}`}
           title="Delete Group"
           onClick={onDelete}
-          className="text-muted hover:text-danger-text grid size-8 shrink-0 place-items-center rounded-md"
+          className={`${iconButton.danger} size-8`}
         >
           <Trash2 size={16} aria-hidden />
         </button>
@@ -386,10 +386,8 @@ function GroupEditor({
           aria-pressed={!group.color}
           onClick={() => save({ color: null })}
           className={
-            "rounded-full border px-2 py-0.5 text-xs font-medium " +
-            (!group.color
-              ? "border-blue-text/40 bg-celadon-blue text-on-blue"
-              : "border-border hover:bg-highlight")
+            "rounded-full border px-2 py-0.5 text-xs font-medium transition-colors " +
+            (!group.color ? togglePill.chosen : togglePill.off)
           }
           title="Team color when every account is on one team, otherwise plain"
         >

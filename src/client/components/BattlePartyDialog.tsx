@@ -44,7 +44,7 @@ import {
 import { detailsProblem, OwnedPokemonDetails } from "./OwnedPokemonDetails";
 import { PokemonPicker } from "./PokemonPicker";
 import { RatingLetter } from "./RatingLetter";
-import { Alert, button } from "./ui";
+import { Alert, button, iconButton, togglePill } from "./ui";
 
 export type PartyTarget = {
   account: { id: string; name: string };
@@ -289,10 +289,10 @@ function PartyEditor({
               <label
                 key={choice.label}
                 className={
-                  "has-focus-visible:outline-foreground cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium has-focus-visible:outline-2 " +
+                  "has-focus-visible:outline-foreground cursor-pointer rounded-full border-2 px-3 py-1 text-sm font-medium transition-colors has-focus-visible:outline-2 " +
                   (checked
                     ? "border-blue-text/60 bg-celadon-blue text-on-blue"
-                    : "border-border text-muted")
+                    : togglePill.offMuted)
                 }
               >
                 <input
@@ -331,7 +331,7 @@ function PartyEditor({
                       flags={PARTY_FLAGS}
                       onChange={(next) => replace(i, next)}
                     />
-                    <div className="flex shrink-0">
+                    <div className="flex shrink-0 gap-0.5">
                       <PokemonNotesButton
                         name={baseName(m)}
                         open={openNotesOf(m.id)}
@@ -504,7 +504,7 @@ function PokemonNotesButton({
       onClick={onClick}
       aria-label={`Notes for ${name}${open ? ` (${open} open)` : ""}`}
       title={`Notes for ${name}`}
-      className="text-muted hover:text-foreground inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5"
+      className={iconButton.notes}
     >
       <StickyNote size={15} aria-hidden />
       {open > 0 && <span className="text-foreground text-xs font-semibold">{open}</span>}
@@ -656,7 +656,7 @@ function ImportFromParty({
           <ul className="flex flex-col gap-1" aria-label={`${partyTypeLabel(source.type)} Party`}>
             {choices.map((c, i) => (
               <li key={i}>
-                <label className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-1">
+                <label className="hover:bg-highlight/50 flex cursor-pointer items-center gap-3 rounded-md px-1 py-1">
                   <input
                     type="checkbox"
                     checked={ticked(i)}
@@ -724,7 +724,7 @@ function IconButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="text-muted hover:text-foreground grid size-8 place-items-center rounded-md disabled:opacity-30"
+      className={`${iconButton.plain} size-8`}
     >
       {children}
     </button>

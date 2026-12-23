@@ -46,7 +46,7 @@ import { notesHelp } from "../help/notes";
 import { ConfirmDelete, Dialog } from "./Dialog";
 import { TagChip, TagPicker, useNoteTags } from "./NoteTags";
 import { baseName } from "./OwnedPokemon";
-import { Alert, button, CharCount, selectClass, textareaClass } from "./ui";
+import { Alert, button, CharCount, iconButton, selectClass, textareaClass } from "./ui";
 
 type Note = NoteFieldsFragment;
 
@@ -494,7 +494,7 @@ export function PendingNotes({
                 aria-label="Remove Note"
                 title="Remove Note"
                 onClick={() => onChange(notes.filter((_, j) => j !== i))}
-                className="text-muted hover:text-foreground hover:bg-highlight grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors"
+                className={`${iconButton.plain} size-7`}
               >
                 <X size={15} aria-hidden />
               </button>
@@ -873,19 +873,13 @@ export function NoteItem({
           aria-pressed={pinned}
           aria-label="Pin to Currently Working On"
           title={pinned ? "Unpin" : "Pin"}
-          className={
-            "hover:bg-highlight grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors " +
-            (pinned ? "text-brand-text" : "text-muted hover:text-foreground")
-          }
+          className={`size-7 ${pinned ? `${iconButton.bare} text-brand-text` : iconButton.plain}`}
         >
           <Pin size={16} aria-hidden className={pinned ? "fill-current" : ""} />
         </button>
       )}
       <Menu>
-        <MenuButton
-          aria-label="Note actions"
-          className="text-muted hover:text-foreground hover:bg-highlight data-open:bg-highlight data-open:text-foreground grid size-7 shrink-0 cursor-pointer place-items-center rounded-md transition-colors"
-        >
+        <MenuButton aria-label="Note actions" className={`${iconButton.plain} size-7`}>
           <EllipsisVertical size={16} aria-hidden />
         </MenuButton>
         <MenuItems

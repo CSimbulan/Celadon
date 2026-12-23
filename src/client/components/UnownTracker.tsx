@@ -29,7 +29,7 @@ import { GroupedRows, TableDragContext, useTableDrag } from "./DraggableRows";
 import { useBulkFilter } from "./BulkToggle";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
-import { Alert, button } from "./ui";
+import { Alert, button, goldToggle, iconButton, togglePill } from "./ui";
 
 type Account = UnownData["me"]["accounts"][number];
 
@@ -149,9 +149,7 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
         onClick={() => tap(account, letter)}
         className={
           `${className} rounded-lg border font-semibold transition-colors ` +
-          (has
-            ? "border-gold bg-gold text-on-gold"
-            : "border-border text-muted hover:border-gold hover:text-gold-text")
+          (has ? goldToggle.on : goldToggle.off)
         }
       >
         {letter}
@@ -166,7 +164,7 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
         type="button"
         onClick={() => setNotesFor(account.id)}
         aria-label={`Unown notes for ${account.name}${count ? ` (${count} open)` : ""}`}
-        className="text-muted hover:text-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-1"
+        className={iconButton.notes}
       >
         <StickyNote size={15} aria-hidden />
         {count > 0 && <span className="text-foreground text-xs font-semibold">{count}</span>}
@@ -223,9 +221,7 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
                     key={v.value}
                     className={
                       "has-focus-visible:outline-foreground cursor-pointer rounded-full border px-3 py-1.5 text-sm font-medium has-focus-visible:outline-2 " +
-                      (checked
-                        ? "border-blue-text/40 bg-celadon-blue text-on-blue"
-                        : "border-border text-foreground hover:bg-highlight")
+                      (checked ? togglePill.chosen : togglePill.off)
                     }
                   >
                     <input
@@ -379,9 +375,7 @@ export function UnownTracker({ scopeId }: { scopeId?: string } = {}) {
                     onClick={() => mark(openAccount, open.letter, v, !has)}
                     className={
                       "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors " +
-                      (has
-                        ? "border-gold bg-gold text-on-gold"
-                        : "border-border text-muted hover:text-foreground")
+                      (has ? goldToggle.on : goldToggle.off)
                     }
                   >
                     {VARIANT_LABELS[v]}

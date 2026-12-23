@@ -37,7 +37,7 @@ import { MainChip } from "./AccountMarks";
 import { FavoriteStar, groupBorderVar, useGroupInfo } from "./Groups";
 import { LoadingDots } from "./Loading";
 import { TeamEmblem } from "./TeamChip";
-import { CeladonGradient } from "./ui";
+import { CeladonGradient, iconButton } from "./ui";
 
 type Stored = SideNavState;
 
@@ -128,7 +128,7 @@ export function SideNavButton() {
       aria-expanded={shown}
       aria-controls={docked ? "side-nav" : undefined}
       onClick={() => (docked ? set({ open: !open }) : setDrawerOpen(true))}
-      className="text-muted hover:text-foreground hover:bg-highlight -ml-1.5 grid size-9 shrink-0 place-items-center rounded-lg"
+      className={`${iconButton.plain} -ml-1.5 size-9`}
     >
       <Menu size={20} aria-hidden />
     </button>
@@ -163,7 +163,7 @@ export function SideNavLayout({ children }: { children: ReactNode }) {
               aria-label="Close Side Menu"
               title="Close Side Menu"
               onClick={() => setDrawerOpen(false)}
-              className="text-muted hover:text-foreground hover:bg-highlight -mr-1.5 grid size-9 place-items-center rounded-lg"
+              className={`${iconButton.plain} -mr-1.5 size-9`}
             >
               <X size={20} aria-hidden />
             </button>

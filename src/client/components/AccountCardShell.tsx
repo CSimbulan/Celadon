@@ -86,6 +86,9 @@ export function AccountCardShell({
  */
 export const HIGHLIGHT_BORDER = "border-gold-text ring-3 ring-gold ";
 
+/** Icon buttons on a colored header are round like `iconButton`, lit in the header's text color. */
+export const HEADER_BUTTON_HOVER =
+  "cursor-pointer rounded-full transition-colors hover:bg-current/20 hover:ring-1 hover:ring-current/50";
+
 /** A 32px icon button for a card header: it takes the header's text color. */
-export const headerButtonClass =
-  "relative grid size-8 shrink-0 place-items-center rounded-md hover:bg-current/15";
+export const headerButtonClass = `relative grid size-8 shrink-0 place-items-center ${HEADER_BUTTON_HOVER}`;

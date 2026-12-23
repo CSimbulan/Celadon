@@ -37,7 +37,7 @@ import type { PickedPokemon } from "./PokemonPicker";
 import { costumeHelp } from "../help/battle";
 import { Dialog } from "./Dialog";
 import { PokemonAvatar, TypeBadge } from "./PokemonBadges";
-import { button } from "./ui";
+import { button, iconButton } from "./ui";
 
 type NumberField = "level" | "cp" | "ivAttack" | "ivDefense" | "ivStamina";
 type MoveField = "fastMove" | "chargedMove" | "chargedMove2";
@@ -166,7 +166,7 @@ function BackgroundPicker({
               type="button"
               aria-label="Clear Background"
               onClick={() => onChange(null)}
-              className="text-muted hover:text-foreground absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded"
+              className={`${iconButton.plain} absolute top-1/2 right-2 size-7 -translate-y-1/2`}
             >
               <X size={14} aria-hidden />
             </button>
@@ -285,7 +285,7 @@ export function CostumePicker({
             aria-label="Clear Costume"
             title="No costume"
             onClick={() => onChange(plain)}
-            className="text-muted hover:text-foreground absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded"
+            className={`${iconButton.plain} absolute top-1/2 right-2 size-7 -translate-y-1/2`}
           >
             <X size={14} aria-hidden />
           </button>
