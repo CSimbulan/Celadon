@@ -20,6 +20,8 @@ import { medalsHelp } from "../help/medals";
 import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { useAccountsOnlySearch, type SearchItem } from "./AccountSearch";
+import { useCheckOffUndo } from "./CheckOffDialog";
+import { CheckOffMedalDialog } from "./CheckOffMedalDialog";
 import { GroupedRows, TableDragContext, TABLE_NAME_WIDTH, useTableDrag } from "./DraggableRows";
 import { LegacyChip, LegacyMedal, MedalPicture, NextTierBar, TierBadge } from "./MedalBadges";
 import { formatNumber, MedalDialog } from "./MedalDialog";
@@ -260,7 +262,8 @@ const MedalCells = memo(function MedalCells({
 /**
  * The Medal tracker: accounts (rows, draggable) against medals (columns, grouped by category).
  * Compact cells show the tier reached; Detailed adds the count and a bar to the next tier.
- * Clicking a medal's name edits the medal; clicking a cell opens that account's progress on it.
+ * Clicking a medal's name checks it off for many accounts (and leads to editing it); clicking a cell
+ * opens that account's progress on it.
  * The last column, pinned on the right, counts each account's medals at Platinum.
  * Phones get the same table, scrolling sideways with the account and Platinum columns pinned.
  * With `scopeId` (/medals/<id>, from the side nav) the accounts are that account or group's.
@@ -272,6 +275,9 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [editing, setEditing] = useState<{ medal: Medal | null } | null>(null);
+  /** The medal being checked off for many accounts. */
+  const [checkingOff, setCheckingOff] = useState<string | null>(null);
+  const undo = useCheckOffUndo(setProblem);
   const [cell, setCell] = useState<{ accountId: string; medalId: string } | null>(null);
   /** The medal whose header is hovered: its whole column lights up. */
   const [hoveredMedal, setHoveredMedal] = useState<string | null>(null);
@@ -366,6 +372,7 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
 
   const cellAccount = cell && accounts.find((a) => a.id === cell.accountId);
   const cellMedal = cell && medals.find((m) => m.id === cell.medalId);
+  const checkOffMedal = medals.find((m) => m.id === checkingOff);
   const columnWidth = `${MEDAL_COLUMN_REM[view]}rem`;
   const columnStyle = { width: columnWidth, minWidth: columnWidth, maxWidth: columnWidth };
 
@@ -374,6 +381,8 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
     const others = account.medalProgress.filter((p) => p.medalKey !== medal.id);
     const now = new Date().toISOString();
     setProblem(null);
+    // Undoing a check-off now could overwrite this.
+    undo.withdraw();
     setProgress({
       variables: { accountId: account.id, medalKey: medal.id, ...entry },
       optimisticResponse: {
@@ -409,7 +418,8 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Medals</h1>
             <p className="text-muted mt-1 text-sm">
-              Click a medal&apos;s name to edit it, or a cell to set an account&apos;s progress.
+              Click a medal&apos;s name to check it off for many accounts or edit it, or a cell to
+              set one account&apos;s progress.
             </p>
           </div>
           {me && (
@@ -547,9 +557,10 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
                           >
                             <button
                               type="button"
-                              aria-label={`${isLegacyMedal(medal.id) ? "About" : "Edit"} ${medal.name}`}
+                              aria-label={`Check Off ${medal.name}`}
+                              aria-haspopup="dialog"
                               title={`${medal.name}: ${medal.description}`}
-                              onClick={() => setEditing({ medal })}
+                              onClick={() => setCheckingOff(medal.id)}
                               className="block w-full truncate px-2 py-2 text-center text-xs font-semibold"
                             >
                               {medal.name}
@@ -626,6 +637,21 @@ export function MedalsTracker({ scopeId }: { scopeId?: string } = {}) {
         </>
       ) : null}
 
+      {checkOffMedal && (
+        <CheckOffMedalDialog
+          medal={checkOffMedal}
+          accounts={drag.runs.flatMap((run) => run.accounts)}
+          entryOf={entryOf}
+          pictures={rankStyle === "image"}
+          onEdit={() => {
+            setCheckingOff(null);
+            setEditing({ medal: checkOffMedal });
+          }}
+          onCheckedOff={undo.offer}
+          onClose={() => setCheckingOff(null)}
+        />
+      )}
+      {undo.bar}
       <MedalDialog
         open={!!editing}
         medal={editing?.medal ?? null}

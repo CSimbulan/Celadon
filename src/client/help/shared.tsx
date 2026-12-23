@@ -185,6 +185,38 @@ export function BulkAccountsHelp() {
   );
 }
 
+/** The account list in a dialog that checks something off for many accounts, and its Undo. */
+export function CheckOffAccountsHelp({ undo }: { undo: ReactNode }) {
+  return (
+    <>
+      <HelpSection title="Accounts">
+        <p>
+          The list has the accounts the page is showing now, in the same order, so the search box, a
+          group filter and <Ui>Show bulk accounts</Ui> decide who&apos;s in it. An account the page
+          hides is never changed.
+        </p>
+        <HelpList>
+          <li>
+            Everyone starts selected. Unselect the ones to leave out; <Ui>Select All</Ui> and{" "}
+            <Ui>Select None</Ui> change the whole list.
+          </li>
+          <li>
+            The ones you unselect are remembered on this device, for every column on this page, even
+            if you cancel. They stay unselected until you select them again. New accounts start
+            selected.
+          </li>
+          <li>Greyed out accounts already have it and aren&apos;t changed.</li>
+        </HelpList>
+      </HelpSection>
+      <HelpSection title="Undo">
+        <p>
+          After you check off, <Ui>Undo</Ui> shows at the bottom of the page for 8 seconds. {undo}
+        </p>
+      </HelpSection>
+    </>
+  );
+}
+
 /** Favorites Only. */
 export function GroupFiltersHelp() {
   return (

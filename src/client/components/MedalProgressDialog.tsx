@@ -6,7 +6,6 @@ import {
   CATEGORY_LABELS,
   isLegacyMedal,
   LEGACY_LEVELS,
-  legacyColors,
   MEDAL_TIERS,
   parseProgress,
   progressProblem,
@@ -18,14 +17,13 @@ import {
 import { describeUpdated } from "@/lib/updated";
 import { medalProgressHelp } from "../help/medals";
 import { Dialog } from "./Dialog";
-import { LegacyMedal, MedalPicture, NextTierBar, nextTierText } from "./MedalBadges";
+import { NextTierBar, nextTierText } from "./MedalBadges";
 import { formatNumber } from "./MedalDialog";
+import { LevelButton, RankButton } from "./MedalRankButtons";
 import { TextField } from "./TextField";
-import { button, CeladonGradient } from "./ui";
+import { button } from "./ui";
 
 const FORM_ID = "medal-progress-form";
-
-const compact = new Intl.NumberFormat("en", { notation: "compact" });
 
 /** What the progress dialog is open on. */
 export type ProgressTarget = {
@@ -121,45 +119,19 @@ function ProgressEditor({
     onClose();
   }
 
-  const rankButton = (rank: MedalTier | "NONE", target: number) => {
-    const info = rank === "NONE" ? null : TIER_INFO[rank];
-    const label = info?.label ?? "None";
-    return (
-      <button
-        key={rank}
-        type="button"
-        aria-pressed={selected === rank}
-        aria-label={`${label} (${formatNumber(target)})`}
-        title={`${label}: ${formatNumber(target)}`}
-        onClick={() => {
-          setText("");
-          setPicked(rank === "NONE" ? null : rank);
-        }}
-        style={info ? { background: info.background, color: info.text } : undefined}
-        className={
-          "relative flex min-w-0 flex-col items-center overflow-hidden rounded-lg px-1 pt-2 pb-3 text-xs font-semibold transition-shadow sm:text-sm " +
-          (info ? "" : "border-border bg-surface text-foreground border ") +
-          (selected === rank
-            ? "ring-foreground ring-offset-surface ring-2 ring-offset-2"
-            : "hover:opacity-90")
-        }
-      >
-        {pictures && (
-          <span aria-hidden className="empty:hidden mb-1">
-            <MedalPicture
-              medalKey={medal.id}
-              tier={rank === "NONE" ? null : rank}
-              size={36}
-              noFallback
-            />
-          </span>
-        )}
-        <span className="max-w-full truncate">{label}</span>
-        <span className="text-[11px] font-normal tabular-nums">{compact.format(target)}</span>
-        {info && <CeladonGradient className="absolute inset-x-0 bottom-0 h-1" />}
-      </button>
-    );
-  };
+  const rankButton = (rank: MedalTier | "NONE") => (
+    <RankButton
+      key={rank}
+      medal={medal}
+      rank={rank}
+      selected={selected === rank}
+      pictures={pictures}
+      onPick={() => {
+        setText("");
+        setPicked(rank === "NONE" ? null : rank);
+      }}
+    />
+  );
 
   return (
     <Dialog
@@ -196,8 +168,8 @@ function ProgressEditor({
             aria-labelledby="medal-rank-label"
             className="grid grid-cols-5 gap-1.5 sm:gap-2"
           >
-            {rankButton("NONE", 0)}
-            {MEDAL_TIERS.map((tier, i) => rankButton(tier, medal.targets[i]!))}
+            {rankButton("NONE")}
+            {MEDAL_TIERS.map(rankButton)}
           </div>
         </div>
         <TextField
@@ -300,35 +272,15 @@ function LegacyEditor({
     onClose();
   }
 
-  const choice = (value: number | null) => {
-    const label = value ? String(value) : "Don't Have";
-    const colors = value ? legacyColors(value) : null;
-    return (
-      <button
-        key={value ?? "none"}
-        type="button"
-        aria-pressed={level === value}
-        aria-label={value ? `Level ${value}` : label}
-        onClick={() => setLevel(value)}
-        style={colors && !pictures ? { background: colors.dark, color: "#ffffff" } : undefined}
-        className={
-          "flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold tabular-nums transition-shadow sm:text-sm " +
-          (colors && !pictures ? "" : "border-border bg-surface text-foreground border ") +
-          (value ? "" : "col-span-2 ") +
-          (level === value
-            ? "ring-foreground ring-offset-surface ring-2 ring-offset-2"
-            : "hover:opacity-90")
-        }
-      >
-        {pictures && (
-          <span aria-hidden>
-            <LegacyMedal level={value} size={36} />
-          </span>
-        )}
-        <span className="max-w-full truncate">{label}</span>
-      </button>
-    );
-  };
+  const choice = (value: number | null) => (
+    <LevelButton
+      key={value ?? "none"}
+      level={value}
+      selected={level === value}
+      pictures={pictures}
+      onPick={() => setLevel(value)}
+    />
+  );
 
   return (
     <Dialog

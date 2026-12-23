@@ -20,12 +20,12 @@ import {
 import { gymHelp, gymsHelp } from "./gyms";
 import { customizeHomeHelp, homeHelp, workingOnBoardHelp } from "./home";
 import { luckyChartHelp, luckyPairsHelp } from "./lucky";
-import { legacyMedalHelp, medalHelp, medalProgressHelp, medalsHelp } from "./medals";
+import { checkOffMedalHelp, medalHelp, medalProgressHelp, medalsHelp } from "./medals";
 import { notesHelp } from "./notes";
 import { outboxHelp, outboxPokemonHelp } from "./outbox";
 import type { HelpTopic } from "./parts";
 import { deleteUserHelp, feedbackHelp, settingsHelp, tagsHelp } from "./profile";
-import { risingStarHelp, toolsHelp } from "./tools";
+import { checkOffBossHelp, risingStarHelp, toolsHelp } from "./tools";
 import { unownHelp, unownLetterHelp } from "./unown";
 import { wishlistColumnsHelp, wishlistHelp } from "./wishlist";
 
@@ -64,12 +64,13 @@ const TOPICS: HelpTopic[] = [
   medalHelp(false),
   medalHelp(true),
   medalProgressHelp,
-  legacyMedalHelp,
+  checkOffMedalHelp,
   gymsHelp,
   gymHelp(false),
   gymHelp(true),
   toolsHelp,
   risingStarHelp,
+  checkOffBossHelp,
   tagsHelp,
   settingsHelp,
   deleteUserHelp,

@@ -77,7 +77,9 @@ import {
   progressSchema,
   targetsSchema,
   type Medal,
+  type MedalTier,
 } from "../../lib/medals";
+import { checkOffEntry, raisesMedal } from "../../lib/check-off";
 import {
   bossKeySchema,
   compareRaided,
@@ -196,6 +198,18 @@ async function ownedAccount(ctx: Context, id: string): Promise<GoAccountDoc> {
   const account = await ctx.loaders.accountById.load(objectId(id, "Account").toString());
   if (!account || !account.ownerId.equals(ownerId)) throw notFound("Account");
   return account;
+}
+
+/**
+ * The caller's accounts with these ids, without repeats, for a mutation on many at once: at least
+ * one and at most DELETE_MANY_MAX. If any isn't theirs, it's NOT_FOUND for the whole list.
+ */
+async function ownedAccounts(ctx: Context, ids: readonly string[]): Promise<GoAccountDoc[]> {
+  requireUserId(ctx);
+  if (ids.length === 0) throw badInput("Pick an account");
+  if (ids.length > DELETE_MANY_MAX) throw badInput("Too many accounts at once");
+  const unique = [...new Set(ids.map((id) => objectId(id, "Account").toString()))];
+  return Promise.all(unique.map((id) => ownedAccount(ctx, id)));
 }
 
 async function ownedNote(ctx: Context, id: string): Promise<NoteDoc> {
@@ -445,7 +459,7 @@ async function checkRoom(ownerId: Types.ObjectId, adding: Adding) {
   }
 }
 
-/** At most this many accounts from one deleteAccounts. */
+/** At most this many accounts in one mutation that takes a list of them (deleteAccounts, addGym…). */
 const DELETE_MANY_MAX = 1000;
 
 /** Delete accounts (already checked as the caller's) and every collection that belongs to them. */
@@ -609,6 +623,11 @@ async function medalsOf(ownerId: Types.ObjectId): Promise<OwnerMedal[]> {
       })),
   ];
 }
+
+/** A date and time sent back to the server, which can't be later than now. */
+const pastDateSchema = z.iso
+  .datetime({ error: "Use an ISO date and time" })
+  .transform((s) => new Date(Math.min(Date.parse(s), Date.now())));
 
 /** The owner's medal with this key, or NOT_FOUND. */
 async function ownedMedal(ownerId: Types.ObjectId, key: string): Promise<OwnerMedal> {
@@ -914,6 +933,72 @@ async function raidBossFor(ctx: Context, key: string): Promise<Boss> {
   return current.boss;
 }
 
+/**
+ * Check or uncheck a raid boss for accounts (already checked as the caller's). `changed` are the
+ * accounts it made a difference to. If one has no room for another boss, nothing is saved.
+ */
+async function saveRaided(
+  ctx: Context,
+  accounts: readonly GoAccountDoc[],
+  key: string,
+  raided: boolean,
+): Promise<{ boss: Boss; changed: GoAccountDoc[] }> {
+  const lookup = await raidLookup(ctx);
+  const wanted = currentKey(lookup, parse(bossKeySchema, key));
+  const rows = await Promise.all(
+    accounts.map(async (account) => {
+      const saved = await ctx.loaders.raidedByAccount.load(account._id.toString());
+      // One can be saved under its picture's name, from before its Pokémon was in the list.
+      const same = saved.filter((d) => currentKey(lookup, d.key) === wanted);
+      return { account, count: saved.length, same };
+    }),
+  );
+  const same = rows.flatMap((r) => r.same);
+  const changed = rows.filter((r) => r.same.length > 0 !== raided);
+  let boss = same[0] ? bossByKey(lookup, same[0].key, same[0].name) : null;
+  if (raided) {
+    boss ??= await raidBossFor(ctx, key);
+    if (changed.some((r) => r.count >= RAIDED_LIMIT)) {
+      throw badInput(
+        `You can check at most ${RAIDED_LIMIT.toLocaleString("en")} raid bosses per account`,
+      );
+    }
+    const { key: bossKey, name } = boss;
+    if (changed.length > 0) {
+      await RaidedBossModel.bulkWrite(
+        changed.map(({ account }) => ({
+          updateOne: {
+            filter: { accountId: account._id, key: bossKey },
+            update: { $setOnInsert: { ownerId: account.ownerId, name } },
+            upsert: true,
+          },
+        })),
+        { ordered: false },
+      ).catch((err: { code?: number }) => {
+        // Checking it twice at once saves it once.
+        if (err.code !== 11000) throw err;
+      });
+    }
+  } else {
+    boss ??= bossByKey(lookup, wanted, "")!;
+    await RaidedBossModel.deleteMany({
+      accountId: { $in: accounts.map((a) => a._id) },
+      key: { $in: [wanted, ...same.map((d) => d.key)] },
+    });
+  }
+  for (const a of accounts) forget(ctx, a._id);
+  return { boss, changed: changed.map((r) => r.account) };
+}
+
+/** An account's medal entry before a check-off changed it, so Undo can put it back. */
+type PreviousMedal = {
+  accountId: string;
+  progress: number | null;
+  tier: MedalTier | null;
+  updatedAt: Date | null;
+  medalsUpdatedAt: Date | null;
+};
+
 function buildSchema() {
   const builder = new SchemaBuilder<{
     Context: Context;
@@ -1025,6 +1110,15 @@ function buildSchema() {
   const SetRaidedPayloadRef = builder.objectRef<{ account: GoAccountDoc; boss: Boss }>(
     "SetRaidedPayload",
   );
+  const SetRaidedForAccountsPayloadRef = builder.objectRef<{
+    accounts: GoAccountDoc[];
+    boss: Boss;
+  }>("SetRaidedForAccountsPayload");
+  const PreviousMedalRef = builder.objectRef<PreviousMedal>("PreviousMedal");
+  const CheckOffMedalPayloadRef = builder.objectRef<{
+    accounts: GoAccountDoc[];
+    previous: PreviousMedal[];
+  }>("CheckOffMedalPayload");
 
   const iso = (d: Date) => d.toISOString();
 
@@ -1647,6 +1741,53 @@ function buildSchema() {
     }),
   });
 
+  SetRaidedForAccountsPayloadRef.implement({
+    description: "After a raid boss is checked or unchecked for many accounts.",
+    fields: (t) => ({
+      accounts: t.field({
+        type: [AccountRef],
+        description: "Only the accounts that changed.",
+        resolve: (p) => p.accounts,
+      }),
+      boss: t.field({ type: RaidBossRef, resolve: (p) => p.boss }),
+    }),
+  });
+
+  PreviousMedalRef.implement({
+    description: "What an account had on a medal before it was checked off, for Undo.",
+    fields: (t) => ({
+      accountId: t.exposeID("accountId"),
+      progress: t.exposeInt("progress", { nullable: true }),
+      tier: t.field({ type: MedalTierEnum, nullable: true, resolve: (p) => p.tier }),
+      updatedAt: t.string({
+        nullable: true,
+        description: "When that was saved; null when it had nothing.",
+        resolve: (p) => (p.updatedAt ? iso(p.updatedAt) : null),
+      }),
+      medalsUpdatedAt: t.string({
+        nullable: true,
+        description: "The account's own medalsUpdatedAt before.",
+        resolve: (p) => (p.medalsUpdatedAt ? iso(p.medalsUpdatedAt) : null),
+      }),
+    }),
+  });
+
+  CheckOffMedalPayloadRef.implement({
+    description: "After a medal is checked off for many accounts.",
+    fields: (t) => ({
+      accounts: t.field({
+        type: [AccountRef],
+        description: "Only the accounts that changed.",
+        resolve: (p) => p.accounts,
+      }),
+      previous: t.field({
+        type: [PreviousMedalRef],
+        description: "What each of them had before; send it to restoreMedalProgress to undo.",
+        resolve: (p) => p.previous,
+      }),
+    }),
+  });
+
   NoteRef.implement({
     fields: (t) => ({
       id: t.id({ resolve: (n) => n._id.toString() }),
@@ -1840,6 +1981,17 @@ function buildSchema() {
       name: t.string(),
       description: t.string(),
       targets: t.intList({ required: true }),
+    }),
+  });
+
+  const PreviousMedalInput = builder.inputType("PreviousMedalInput", {
+    description: "A PreviousMedal, sent back to put it back.",
+    fields: (t) => ({
+      accountId: t.id({ required: true }),
+      progress: t.int(),
+      tier: t.field({ type: MedalTierEnum }),
+      updatedAt: t.string(),
+      medalsUpdatedAt: t.string(),
     }),
   });
 
@@ -2462,6 +2614,131 @@ function buildSchema() {
         },
       }),
 
+      checkOffMedal: t.field({
+        type: CheckOffMedalPayloadRef,
+        description:
+          "Raise many accounts to a tier on one medal, saving just the tier (a lower count is " +
+          "cleared). Legacy 50 takes a level (41 to 50) instead. Accounts already there or " +
+          "higher are left as they are, dates and all, so this never lowers one.",
+        args: {
+          accountIds: t.arg.idList({ required: true }),
+          medalKey: t.arg.id({ required: true }),
+          tier: t.arg({ type: MedalTierEnum }),
+          level: t.arg.int({ description: "Legacy 50 only: the level on it." }),
+        },
+        resolve: async (_root, { accountIds, medalKey, tier, level }, ctx) => {
+          const accounts = await ownedAccounts(ctx, accountIds);
+          const ownerId = requireUserId(ctx);
+          const medal = await ownedMedal(ownerId, medalKey);
+          const to = checkOffEntry(medalKey, { tier, level });
+          if (!to) {
+            throw badInput(isLegacyMedal(medalKey) ? "Pick a level from 41 to 50" : "Pick a rank");
+          }
+          const rows = await Promise.all(
+            accounts.map(async (account) => {
+              const all = await ctx.loaders.medalProgressByAccount.load(account._id.toString());
+              const doc = all.find((p) => p.medalKey === medalKey);
+              const entry = { progress: doc?.progress ?? null, tier: doc?.tier ?? null };
+              return { account, doc, entry };
+            }),
+          );
+          const raised = rows.filter((r) => raisesMedal(medal.targets, r.entry, to));
+          if (raised.length === 0) return { accounts: [], previous: [] };
+          await MedalProgressModel.bulkWrite(
+            raised.map(({ account, doc, entry }) => ({
+              // Only while it's still what was just read: one saved at the same moment stands.
+              updateOne: doc
+                ? { filter: { _id: doc._id, ...entry }, update: { $set: to } }
+                : {
+                    filter: { accountId: account._id, medalKey },
+                    update: { $setOnInsert: { ownerId, ...to } },
+                    upsert: true,
+                  },
+            })),
+            { ordered: false },
+          ).catch((err: { code?: number }) => {
+            if (err.code !== 11000) throw err;
+          });
+          const medalsUpdatedAt = new Date();
+          await GoAccountModel.updateMany(
+            { _id: { $in: raised.map((r) => r.account._id) } },
+            { $set: { medalsUpdatedAt } },
+          );
+          for (const { account } of raised) forget(ctx, account._id);
+          return {
+            accounts: raised.map(({ account }) => ({ ...account, medalsUpdatedAt })),
+            previous: raised.map(({ account, doc, entry }) => ({
+              accountId: account._id.toString(),
+              ...entry,
+              updatedAt: doc?.updatedAt ?? null,
+              medalsUpdatedAt: account.medalsUpdatedAt ?? null,
+            })),
+          };
+        },
+      }),
+
+      restoreMedalProgress: t.field({
+        type: [AccountRef],
+        description:
+          "Undo checkOffMedal: put back what each account had on the medal (its `previous`), with " +
+          "when it was saved. Returns the accounts.",
+        args: {
+          medalKey: t.arg.id({ required: true }),
+          previous: t.arg({ type: [PreviousMedalInput], required: true }),
+        },
+        resolve: async (_root, { medalKey, previous }, ctx) => {
+          const accounts = await ownedAccounts(
+            ctx,
+            previous.map((p) => p.accountId),
+          );
+          const ownerId = requireUserId(ctx);
+          await ownedMedal(ownerId, medalKey);
+          const byAccount = new Map(
+            previous.map((p) => [objectId(p.accountId, "Account").toString(), p]),
+          );
+          const now = new Date();
+          const rows = accounts.map((account) => {
+            const p = byAccount.get(account._id.toString())!;
+            const progress = p.progress == null ? null : parse(progressSchema, p.progress) || null;
+            let entry = { progress, tier: progress ? null : (p.tier ?? null) };
+            if (isLegacyMedal(medalKey)) {
+              const legacy = legacyEntry(entry);
+              if (!legacy) throw badInput("Pick a level from 41 to 50");
+              entry = legacy;
+            }
+            const [updatedAt, medalsUpdatedAt] = [p.updatedAt, p.medalsUpdatedAt].map((at) =>
+              at == null ? null : parse(pastDateSchema, at),
+            );
+            return { account, entry, updatedAt: updatedAt ?? now, medalsUpdatedAt };
+          });
+          await MedalProgressModel.bulkWrite(
+            rows.map(({ account, entry, updatedAt }) => {
+              const filter = { accountId: account._id, medalKey };
+              if (!entry.progress && !entry.tier) return { deleteOne: { filter } };
+              return {
+                updateOne: {
+                  filter,
+                  update: {
+                    $set: { ...entry, updatedAt },
+                    $setOnInsert: { ownerId, createdAt: updatedAt },
+                  },
+                  upsert: true,
+                  timestamps: false,
+                },
+              };
+            }),
+            { ordered: false },
+          );
+          await GoAccountModel.bulkWrite(
+            rows.map(({ account, medalsUpdatedAt }) => ({
+              updateOne: { filter: { _id: account._id }, update: { $set: { medalsUpdatedAt } } },
+            })),
+          );
+          for (const { account } of rows) forget(ctx, account._id);
+          return rows.map(({ account, medalsUpdatedAt }) => ({ ...account, medalsUpdatedAt }));
+        },
+      }),
+
       saveMedal: t.field({
         type: UserRef,
         description:
@@ -2573,38 +2850,26 @@ function buildSchema() {
         },
         resolve: async (_root, { accountId, key, raided }, ctx) => {
           const account = await ownedAccount(ctx, accountId);
-          const lookup = await raidLookup(ctx);
-          const wanted = currentKey(lookup, parse(bossKeySchema, key));
-          const saved = await ctx.loaders.raidedByAccount.load(account._id.toString());
-          // One can be saved under its picture's name, from before its Pokémon was in the list.
-          const same = saved.filter((d) => currentKey(lookup, d.key) === wanted);
-          let boss = same[0] ? bossByKey(lookup, same[0].key, same[0].name) : null;
-          if (raided) {
-            boss ??= await raidBossFor(ctx, key);
-            if (same.length === 0) {
-              if (saved.length >= RAIDED_LIMIT) {
-                throw badInput(
-                  `You can check at most ${RAIDED_LIMIT.toLocaleString("en")} raid bosses per account`,
-                );
-              }
-              // Checking it twice at once saves it once.
-              await RaidedBossModel.updateOne(
-                { accountId: account._id, key: boss.key },
-                { $setOnInsert: { ownerId: account.ownerId, name: boss.name } },
-                { upsert: true },
-              ).catch((err: { code?: number }) => {
-                if (err.code !== 11000) throw err;
-              });
-            }
-          } else {
-            boss ??= bossByKey(lookup, wanted, "")!;
-            await RaidedBossModel.deleteMany({
-              accountId: account._id,
-              key: { $in: [wanted, ...same.map((d) => d.key)] },
-            });
-          }
-          forget(ctx, account._id);
+          const { boss } = await saveRaided(ctx, [account], key, raided);
           return { account, boss };
+        },
+      }),
+
+      setRaidedForAccounts: t.field({
+        type: SetRaidedForAccountsPayloadRef,
+        description:
+          "Check or uncheck a raid boss for many accounts at once. Returns the boss and the " +
+          "accounts that changed: ones that already had it (or didn't, when unchecking) are left " +
+          "out, so unchecking the returned accounts undoes it.",
+        args: {
+          accountIds: t.arg.idList({ required: true }),
+          key: t.arg.id({ required: true, description: "The boss's key (RaidBoss.key)." }),
+          raided: t.arg.boolean({ required: true }),
+        },
+        resolve: async (_root, { accountIds, key, raided }, ctx) => {
+          const accounts = await ownedAccounts(ctx, accountIds);
+          const { boss, changed } = await saveRaided(ctx, accounts, key, raided);
+          return { accounts: changed, boss };
         },
       }),
 
@@ -2812,13 +3077,9 @@ function buildSchema() {
         },
         resolve: async (_root, { accountIds, input }, ctx) => {
           const ownerId = requireUserId(ctx);
-          if (accountIds.length === 0) throw badInput("Pick an account");
-          if (accountIds.length > DELETE_MANY_MAX) throw badInput("Too many accounts at once");
+          const accounts = await ownedAccounts(ctx, accountIds);
           const gym = parse(gymInputSchema, input);
           const key = gymKey(gym.latitude, gym.longitude);
-          const accounts = await Promise.all(
-            [...new Set(accountIds.map(String))].map((id) => ownedAccount(ctx, id)),
-          );
           const ids = accounts.map((a) => a._id);
           const [already, counts] = await Promise.all([
             GymModel.find({ accountId: { $in: ids }, key }, { accountId: 1 }).lean<GymDoc[]>(),

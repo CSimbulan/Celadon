@@ -481,6 +481,65 @@ describe("checking bosses", () => {
     expect(keysOf(await set(id, "LAPRAS"))).toHaveLength(RAIDED_LIMIT);
   });
 
+  const SET_MANY = `mutation ($ids: [ID!]!, $key: ID!, $raided: Boolean!) {
+    setRaidedForAccounts(accountIds: $ids, key: $key, raided: $raided) {
+      accounts { id raidedBosses { key } } boss { key name } } }`;
+  const setMany = async (ids: string[], key: string, raided = true) =>
+    (await run(ann, SET_MANY, { ids, key, raided })).setRaidedForAccounts;
+
+  it("checks many accounts at once, returning only the ones that changed", async () => {
+    const [ash, misty, brock] = [
+      await addAccount(ann, "Ash"),
+      await addAccount(ann, "Misty"),
+      await addAccount(ann, "Brock"),
+    ];
+    await set(ash, "HO_OH");
+    await set(misty, "LAPRAS");
+    // Misty has it already; the same account twice counts once.
+    const checked = await setMany([ash, misty, brock, ash], "LAPRAS");
+    expect(checked.boss).toEqual({ key: "LAPRAS", name: "Lapras" });
+    expect(checked.accounts).toEqual([
+      { id: ash, raidedBosses: [{ key: "LAPRAS" }, { key: "HO_OH" }] },
+      { id: brock, raidedBosses: [{ key: "LAPRAS" }] },
+    ]);
+    expect(await RaidedBossModel.countDocuments({ key: "LAPRAS", createdAt: { $ne: null } })).toBe(
+      3,
+    );
+    expect((await setMany([ash, misty, brock], "LAPRAS")).accounts).toEqual([]);
+
+    // Undo: unchecking the returned accounts leaves Misty's.
+    const undone = await setMany([ash, brock], "LAPRAS", false);
+    expect(undone.accounts.map((a: Data) => a.id)).toEqual([ash, brock]);
+    const left = await RaidedBossModel.find({ key: "LAPRAS" }).lean();
+    expect(left.map((r) => r.accountId.toString())).toEqual([misty]);
+  });
+
+  it("changes nothing when one of many accounts can't be changed", async () => {
+    const ash = await addAccount(ann, "Ash");
+    const gary = await addAccount(bob, "Gary");
+    const vars = (ids: string[], key = "LAPRAS") => ({ ids, key, raided: true });
+    expect(await errorCode(ann, SET_MANY, vars([ash, gary]))).toBe("NOT_FOUND");
+    expect(await errorCode(ann, SET_MANY, vars([ash, "nope"]))).toBe("NOT_FOUND");
+    expect(await errorCode(null, SET_MANY, vars([ash]))).toBe("UNAUTHENTICATED");
+    expect(await errorCode(ann, SET_MANY, vars([]))).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, SET_MANY, vars(Array(1001).fill(ash)))).toBe("BAD_USER_INPUT");
+    expect(await errorCode(ann, SET_MANY, vars([ash], "NOT_A_POKEMON"))).toBe("BAD_USER_INPUT");
+    expect(await RaidedBossModel.countDocuments()).toBe(0);
+
+    // One with no room: the others aren't checked either.
+    const full = await addAccount(ann, "Full");
+    const { ownerId } = (await GoAccountModel.findById(full).lean())!;
+    await RaidedBossModel.insertMany(
+      Array.from({ length: RAIDED_LIMIT }, (_, i) => ({
+        ownerId,
+        accountId: full,
+        key: `TEST_${i}`,
+      })),
+    );
+    expect(await errorCode(ann, SET_MANY, vars([ash, full]))).toBe("BAD_USER_INPUT");
+    expect(await RaidedBossModel.countDocuments({ accountId: ash })).toBe(0);
+  });
+
   it("goes with its account when that's deleted", async () => {
     const ash = await addAccount(ann, "Ash");
     const misty = await addAccount(ann, "Misty");

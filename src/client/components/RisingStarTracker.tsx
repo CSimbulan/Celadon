@@ -5,15 +5,24 @@ import Link from "next/link";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { RisingStarQuery as RisingStarData } from "@/gql/graphql";
 import { bossGroups } from "@/lib/raids";
-import { risingStarHelp } from "../help/tools";
+import { checkOffBossHelp, risingStarHelp } from "../help/tools";
 import { RisingStarQuery } from "../operations";
 import { useAccountsOnlySearch } from "./AccountSearch";
 import { useBulkFilter } from "./BulkToggle";
+import { CheckOffDialog, useCheckOffUndo } from "./CheckOffDialog";
 import { GroupedRows, TableDragContext, TABLE_NAME_WIDTH, useTableDrag } from "./DraggableRows";
 import { groupStripStyle, useGroupInfo } from "./Groups";
 import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
-import { RaidCheck, RaidCredit, RaidPicture, useRaidBosses, useSetRaided } from "./RaidBosses";
+import {
+  RaidCheck,
+  RaidCredit,
+  RaidPicture,
+  useRaidBosses,
+  useSetRaided,
+  useSetRaidedForAccounts,
+  type RaidBoss,
+} from "./RaidBosses";
 import { RisingStarAccount } from "./RisingStarAccount";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
@@ -27,7 +36,7 @@ const NONE: never[] = [];
 
 /**
  * The Rising Star Tracker: a table of accounts against the bosses in raids now, one checkbox
- * each. With `scopeId` (/tools/risingstar/<id>) it's that group's table, or for one account its
+ * each; a boss's name checks it off for many of them at once. With `scopeId` (/tools/risingstar/<id>) it's that group's table, or for one account its
  * own page (RisingStarAccount): the current bosses as cards, and everything it has ever raided.
  */
 export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
@@ -35,6 +44,9 @@ export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
   const raids = useRaidBosses();
   const [problem, setProblem] = useState<string | null>(null);
   const setRaided = useSetRaided(setProblem);
+  const setRaidedForAccounts = useSetRaidedForAccounts();
+  const [checkingOff, setCheckingOff] = useState<RaidBoss | null>(null);
+  const undo = useCheckOffUndo(setProblem);
 
   const me = data?.me;
   const groupInfo = useGroupInfo(me?.groups, me?.accounts);
@@ -94,7 +106,7 @@ export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
         <p className="text-muted mt-1 text-sm">
           {single
             ? "Raid bosses this account has beaten. Click one to check it off."
-            : "Check off the raid bosses each account has beaten. Click an account's name for everything it has raided."}
+            : "Check off the raid bosses each account has beaten. Click a boss to check it off for many accounts, or an account's name for everything it has raided."}
         </p>
       </HeadingRow>
 
@@ -161,9 +173,16 @@ export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
                           key={boss.key}
                           scope="col"
                           aria-label={`${boss.name}, ${tier}`}
-                          className={`bg-surface sticky top-0 z-[2] min-w-20 px-2 py-2 align-bottom ${i > 0 ? HEADER_COLUMN_LINE : HEADER_DIVIDER}`}
+                          className={`bg-surface sticky top-0 z-[2] min-w-20 p-1 align-bottom ${i > 0 ? HEADER_COLUMN_LINE : HEADER_DIVIDER}`}
                         >
-                          <span className="flex flex-col items-center gap-0.5">
+                          <button
+                            type="button"
+                            aria-label={`Check Off ${boss.name}`}
+                            aria-haspopup="dialog"
+                            title={`Check off ${boss.name} for many accounts`}
+                            onClick={() => setCheckingOff(boss)}
+                            className="hover:bg-highlight flex w-full flex-col items-center gap-0.5 rounded-md p-1 transition-colors"
+                          >
                             <RaidPicture boss={boss} size={36} />
                             <span className="max-w-24 text-center text-xs leading-tight font-semibold text-balance">
                               {boss.name}
@@ -171,7 +190,7 @@ export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
                             <span className="text-muted text-center text-[11px] leading-tight font-normal">
                               {tier}
                             </span>
-                          </span>
+                          </button>
                         </th>
                       ))}
                       <th
@@ -244,6 +263,30 @@ export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
           {credit}
         </>
       ) : null}
+
+      {checkingOff && (
+        <CheckOffDialog
+          page="risingstar"
+          name={checkingOff.name}
+          accounts={drag.runs.flatMap((run) => run.accounts)}
+          statusOf={(a) =>
+            a.raidedBosses.some((b) => b.key === checkingOff.key)
+              ? { done: true, text: "Already checked" }
+              : { done: false }
+          }
+          help={checkOffBossHelp}
+          onConfirm={async (ids) => {
+            const changed = await setRaidedForAccounts(ids, checkingOff, true);
+            undo.offer({
+              name: checkingOff.name,
+              count: changed.length,
+              undo: () => setRaidedForAccounts(changed, checkingOff, false),
+            });
+          }}
+          onClose={() => setCheckingOff(null)}
+        />
+      )}
+      {undo.bar}
     </div>
   );
 }

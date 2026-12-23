@@ -88,6 +88,15 @@ type BulkAccountsPayload {
   skipped: [String!]!
 }
 
+"""After a medal is checked off for many accounts."""
+type CheckOffMedalPayload {
+  """Only the accounts that changed."""
+  accounts: [GoAccount!]!
+
+  """What each of them had before; send it to restoreMedalProgress to undo."""
+  previous: [PreviousMedal!]!
+}
+
 """A boss in raids now."""
 type CurrentRaidBoss {
   boss: RaidBoss!
@@ -376,6 +385,18 @@ type Mutation {
   addWishlistColumn(count: Int = 1, label: String, note: String, pokemon: OwnedPokemonInput!, tagIds: [ID!]): User!
 
   """
+  Raise many accounts to a tier on one medal, saving just the tier (a lower count is cleared). Legacy 50 takes a level (41 to 50) instead. Accounts already there or higher are left as they are, dates and all, so this never lowers one.
+  """
+  checkOffMedal(
+    accountIds: [ID!]!
+
+    """Legacy 50 only: the level on it."""
+    level: Int
+    medalKey: ID!
+    tier: MedalTier
+  ): CheckOffMedalPayload!
+
+  """
   Add an account at the end of the owner's order, optionally in a group (an existing one, `groupId`, or a new one named `newGroupName`) and with General notes. Everything is checked before anything is saved. Returns the owner.
   """
   createAccount(
@@ -518,6 +539,11 @@ type Mutation {
   reorderWishlistColumns(ids: [ID!]!, pageId: ID): User!
 
   """
+  Undo checkOffMedal: put back what each account had on the medal (its `previous`), with when it was saved. Returns the accounts.
+  """
+  restoreMedalProgress(medalKey: ID!, previous: [PreviousMedalInput!]!): [GoAccount!]!
+
+  """
   Without a key, add a medal of the owner's own. With a built-in key, change its targets (the built-in name stays). With the key of their own medal, change it. Returns the owner.
   """
   saveMedal(input: MedalInput!, key: ID): User!
@@ -557,6 +583,17 @@ type Mutation {
     key: ID!
     raided: Boolean!
   ): SetRaidedPayload!
+
+  """
+  Check or uncheck a raid boss for many accounts at once. Returns the boss and the accounts that changed: ones that already had it (or didn't, when unchecking) are left out, so unchecking the returned accounts undoes it.
+  """
+  setRaidedForAccounts(
+    accountIds: [ID!]!
+
+    """The boss's key (RaidBoss.key)."""
+    key: ID!
+    raided: Boolean!
+  ): SetRaidedForAccountsPayload!
 
   """
   Mark whether an account has one Unown letter of one kind. Returns the account.
@@ -877,6 +914,28 @@ enum PokemonType {
   WATER
 }
 
+"""What an account had on a medal before it was checked off, for Undo."""
+type PreviousMedal {
+  accountId: ID!
+
+  """The account's own medalsUpdatedAt before."""
+  medalsUpdatedAt: String
+  progress: Int
+  tier: MedalTier
+
+  """When that was saved; null when it had nothing."""
+  updatedAt: String
+}
+
+"""A PreviousMedal, sent back to put it back."""
+input PreviousMedalInput {
+  accountId: ID!
+  medalsUpdatedAt: String
+  progress: Int
+  tier: MedalTier
+  updatedAt: String
+}
+
 type Query {
   account(id: ID!): GoAccount!
 
@@ -949,6 +1008,13 @@ enum RaidKind {
   NORMAL
   PRIMAL
   SHADOW
+}
+
+"""After a raid boss is checked or unchecked for many accounts."""
+type SetRaidedForAccountsPayload {
+  """Only the accounts that changed."""
+  accounts: [GoAccount!]!
+  boss: RaidBoss!
 }
 
 """After a raid boss is checked or unchecked: the account, and the boss."""

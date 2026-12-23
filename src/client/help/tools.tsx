@@ -1,5 +1,5 @@
 import { HelpList, HelpSection, Ui, type HelpTopic } from "./parts";
-import { BulkAccountsHelp, SearchHelp, SideNavFilterHelp } from "./shared";
+import { BulkAccountsHelp, CheckOffAccountsHelp, SearchHelp, SideNavFilterHelp } from "./shared";
 
 export const toolsHelp: HelpTopic = {
   title: "Tools",
@@ -33,6 +33,10 @@ export const risingStarHelp: HelpTopic = {
           The columns are the bosses in raids now, from 5-Star down to 1-Star, then the Shadow ones.
           Click a box to check that boss for that account; click it again to uncheck it.{" "}
           <Ui>Raided</Ui> counts how many of them the account has.
+        </p>
+        <p>
+          Click a boss at the top of its column to check it off for many accounts at once. You pick
+          which ones, and the ones you leave out are remembered for next time.
         </p>
         <HelpList>
           <li>
@@ -86,6 +90,19 @@ export const risingStarHelp: HelpTopic = {
       />
       <BulkAccountsHelp />
       <SideNavFilterHelp />
+    </>
+  ),
+};
+
+export const checkOffBossHelp: HelpTopic = {
+  title: "Check Off Boss",
+  body: (
+    <>
+      <p>
+        Checks one raid boss for many accounts at once. It only checks: to uncheck one, click its
+        box in the table.
+      </p>
+      <CheckOffAccountsHelp undo="It unchecks only the accounts that were just checked." />
     </>
   ),
 };

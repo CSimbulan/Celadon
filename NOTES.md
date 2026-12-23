@@ -669,7 +669,8 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 - Views (localStorage `celadon.medalsView`): Compact shows the tier badge; Detailed (default) the
   badge, the count under it and a thin bar to the next tier. Platinum cells show only the badge
   unless Show Platinum details is on (Detailed only, off by default, `celadon.medalsPlatinumDetails`).
-- A medal's name opens `MedalDialog` (built-in: targets only; one's own: everything, Delete). A
+- A medal's name opens `CheckOffMedalDialog` (see Checking off many accounts), whose Edit Medal
+  opens `MedalDialog` (built-in: targets only; one's own: everything, Delete). A
   cell opens `MedalProgressDialog`: rank buttons (None and the four tiers in their colors, the
   celadon gradient along each tier's bottom, a ring on the one chosen) and a count. Picking a rank
   empties the count and saves just the rank; typing a count picks the rank it reaches. Save and
@@ -697,8 +698,8 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   the owner's choice), so re-run the script (it uses Arial in Playwright's Chromium) rather than
   editing the PNGs. Show Rank As: Text uses
   `LegacyChip` (white number on `legacyColors`, 4.5:1, tested). Its cell dialog is
-  Don't Have plus 41–50 (`LegacyEditor`); its name opens an Exit-only dialog (no targets), and
-  `saveMedal` refuses it.
+  Don't Have plus 41–50 (`LegacyEditor`); its check-off dialog asks for a level and has no Edit
+  Medal (no targets), and `saveMedal` refuses it.
 - Not Platinum Yet hides medals every shown account has finished; the chip search picks
   accounts (account chips) and medals (medal and text chips).
 - Pictures: built-in medals show the game's medal art for their rank (`MedalPicture` in
@@ -711,6 +712,29 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   own) or a picture that fails to load shows the text badge in cells and nothing on the buttons.
   Show Rank As (Image, the default, or Text; localStorage `celadon.medalsRankStyle`) switches the
   cells and the dialog's buttons to the colored text chips instead.
+
+### Checking off many accounts
+
+Clicking a column header, a medal here or a raid boss on the Rising Star Tracker, checks it off for
+many accounts at once (`CheckOffDialog.tsx`; rules in `src/lib/check-off.ts`).
+
+- The list is exactly the rows the page draws (`drag.runs`), so hidden bulk accounts, other groups
+  and anything the search leaves out can't be changed. On a group's own page its bulk accounts are
+  drawn, and so listed, whatever the bulk switch says (`usePageScope`).
+- The **unselected** accounts are remembered, not the selected, so a new account starts selected:
+  localStorage `celadon.checkOffUnselected.<page>`, one list per page for all its columns. Each
+  click saves at once, even if the dialog is then cancelled. Select All and Select None touch only
+  the listed accounts.
+- Medals: `checkOffMedal` sets a tier (Platinum picked at first) or, for Legacy 50, a level. It only
+  raises (`raisesMedal`, used by both the dialog and the server): accounts at or above it keep
+  their count and dates. Raising one clears its lower count, as a cell's rank buttons do.
+- Rising Star: `setRaidedForAccounts` returns only the accounts it changed. It only checks; there's
+  no mass uncheck in the page, just Undo.
+- Undo (`useCheckOffUndo`, 8 seconds): unchecks the changed accounts, or sends `checkOffMedal`'s
+  `previous` back to `restoreMedalProgress`, which puts back each entry and both last-saved dates.
+  Saving a cell takes the medals' bar away, since Undo could overwrite it.
+- Both mutations take 1 to 1,000 ids through `ownedAccounts`: one that isn't the caller's is
+  NOT_FOUND and nothing is saved.
 
 ## Gyms
 
@@ -773,8 +797,9 @@ phones, a section at the bottom of the tab dropdown).
 - Without `POKEMON_API_KEY` outside production, a made-up rotation is used (`sample.ts`):
   `dev:memory`, Vitest, Playwright and CI. `dev:memory:pokemon` uses the real one.
 - **Saving**: `setRaided` returns the boss, and the page adds it to (or takes it off) the cached
-  list itself (`useSetRaided`), so checking a row quickly can't lose a check when answers arrive
-  out of order.
+  list itself (`putRaided`), so checking a row quickly can't lose a check when answers arrive
+  out of order. A boss's header checks it off for many accounts (Medals, Checking off many
+  accounts).
 
 ## Help
 

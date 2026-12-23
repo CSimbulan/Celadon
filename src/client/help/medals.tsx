@@ -1,8 +1,10 @@
-// Help for the Medals tab and its two dialogs (a medal's targets, an account's progress).
+// Help for the Medals tab and its dialogs (checking a medal off for many accounts, a medal's
+// targets, an account's progress).
 
 import { HelpList, HelpSection, Ui, type HelpTopic } from "./parts";
 import {
   BulkAccountsHelp,
+  CheckOffAccountsHelp,
   DraggingHelp,
   NotesButtonHelp,
   SearchHelp,
@@ -56,8 +58,10 @@ export const medalsHelp: HelpTopic = {
       <HelpSection title="Medal Names">
         <p>
           Hover a medal&apos;s name to see it in full with what it counts, and to light up its
-          column. Click it to change its targets if the game has changed them, or to edit or delete
-          a medal of your own. <Ui>Add Medal</Ui> makes your own.
+          column. Click it to check the medal off for many accounts at once: pick a rank (Platinum
+          to start with) and the accounts. <Ui>Edit Medal</Ui> in that dialog changes its targets if
+          the game has changed them, or edits or deletes a medal of your own. <Ui>Add Medal</Ui>{" "}
+          makes your own.
         </p>
       </HelpSection>
 
@@ -146,13 +150,35 @@ export function medalHelp(editing: boolean): HelpTopic {
   };
 }
 
-export const legacyMedalHelp: HelpTopic = {
-  title: "Legacy 50",
+export const checkOffMedalHelp: HelpTopic = {
+  title: "Check Off Medal",
   body: (
-    <p>
-      A medal the game gave in 2025, with the level reached on it (41 to 50). It has one rank, so
-      there are no targets to change: set it for an account by clicking its cell.
-    </p>
+    <>
+      <p>
+        Sets one medal to the same rank for many accounts at once. It only ever moves an account up:
+        one that&apos;s already at that rank or higher keeps what it has, count and all.
+      </p>
+      <HelpSection title="Rank">
+        <p>
+          Pick <Ui>Bronze</Ui>, <Ui>Silver</Ui>, <Ui>Gold</Ui> or <Ui>Platinum</Ui> (picked to start
+          with). Only the rank is saved, so an account&apos;s lower count is cleared. What each
+          account has now is at the right of its name.
+        </p>
+      </HelpSection>
+      <HelpSection title="Legacy 50">
+        <p>
+          Legacy 50 has one rank, with the level reached on it, so pick a level from 41 to 50
+          instead. Accounts with that level or a higher one aren&apos;t changed.
+        </p>
+      </HelpSection>
+      <CheckOffAccountsHelp undo="It puts back each account's old rank or count, and when it was saved." />
+      <HelpSection title="Edit Medal">
+        <p>
+          <Ui>Edit Medal</Ui> opens the medal&apos;s own dialog: its targets, or everything about a
+          medal of your own. Legacy 50 has nothing to edit.
+        </p>
+      </HelpSection>
+    </>
   ),
 };
 

@@ -3,7 +3,8 @@ import { addNote } from "./notes";
 import { openTab } from "./tabs";
 
 // The Medal tracker: accounts against medals, the same table on desktop and phones. A cell opens
-// the account's progress on that medal; a medal's name opens the medal's editor.
+// the account's progress on that medal; a medal's name leads to its editor (checking it off for many
+// accounts from there is in check-off.spec.ts).
 
 test("set progress, see tiers, fix targets, add a medal and add a Medal note", async ({
   page,
@@ -26,6 +27,10 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   const cell = (medal: string) =>
     page.getByRole("button", { name: `${medal} for Ash`, exact: true });
   const dialog = (medal: string) => page.getByRole("dialog", { name: `${medal} · Ash` });
+  const openEditor = async (medal: string) => {
+    await page.getByRole("button", { name: `Check Off ${medal}`, exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Edit Medal" }).click();
+  };
 
   // Type a count: commas are fine; the rank and the bar to the next tier follow as you type.
   async function setCount(medal: string, value: string) {
@@ -127,15 +132,16 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   await legacy.getByRole("button", { name: "Save" }).click();
   await expect(legacy).toBeHidden();
   await expect(cell("Legacy 50")).toContainText("Level 44");
-  // Its name only says what it is: there are no targets to change.
-  await page.getByRole("button", { name: "About Legacy 50" }).click();
-  const about = page.getByRole("dialog", { name: "Legacy 50" });
-  await expect(about.getByText(/One rank/)).toBeVisible();
-  await about.getByRole("button", { name: "Exit" }).click();
-  await expect(about).toBeHidden();
+  // It has no targets to change, so its name leads to no editor.
+  await page.getByRole("button", { name: "Check Off Legacy 50" }).click();
+  const legacyOff = page.getByRole("dialog", { name: "Check Off Legacy 50" });
+  await expect(legacyOff.getByText("Level 44")).toBeVisible();
+  await expect(legacyOff.getByRole("button", { name: "Edit Medal" })).toHaveCount(0);
+  await legacyOff.getByRole("button", { name: "Cancel" }).click();
+  await expect(legacyOff).toBeHidden();
 
   // Fix a built-in medal's targets from its column header: platinum at 1,000 makes 1,234 platinum.
-  await page.getByRole("button", { name: "Edit Jogger" }).click();
+  await openEditor("Jogger");
   const edit = page.getByRole("dialog", { name: "Edit Jogger" });
   await edit.getByLabel("Gold").fill("500");
   await edit.getByLabel("Platinum").fill("1000");
@@ -192,7 +198,7 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   await expect(cell("Collector")).toBeVisible();
 
   // Delete the medal of one's own.
-  await page.getByRole("button", { name: "Edit Shiny Hunter" }).click();
+  await openEditor("Shiny Hunter");
   await page
     .getByRole("dialog", { name: "Edit Shiny Hunter" })
     .getByRole("button", { name: "Delete This Medal" })

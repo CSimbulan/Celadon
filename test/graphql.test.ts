@@ -2328,6 +2328,133 @@ describe("medals", () => {
     expect(await entry({ p: 0 })).toEqual([]);
   });
 
+  describe("checking one off for many accounts", () => {
+    const CHECK_OFF = `mutation ($ids: [ID!]!, $k: ID!, $t: MedalTier, $l: Int) {
+      checkOffMedal(accountIds: $ids, medalKey: $k, tier: $t, level: $l) {
+        accounts { id medalsUpdatedAt medalProgress { medalKey progress tier updatedAt } }
+        previous { accountId progress tier updatedAt medalsUpdatedAt }
+      }
+    }`;
+    const RESTORE = `mutation ($k: ID!, $previous: [PreviousMedalInput!]!) {
+      restoreMedalProgress(medalKey: $k, previous: $previous) { id }
+    }`;
+    const SET = `mutation ($a: ID!, $k: ID!, $p: Int, $t: MedalTier) {
+      setMedalProgress(accountId: $a, medalKey: $k, progress: $p, tier: $t) { id }
+    }`;
+    const LONG_AGO = "2026-01-01T00:00:00.000Z";
+    const checkOff = async (vars: Data) => (await run(ann, CHECK_OFF, vars)).checkOffMedal;
+    /** Every account's medals and dates, by name. */
+    const state = async () => {
+      const { me } = await run(
+        ann,
+        `{ me { accounts { name medalsUpdatedAt medalProgress { medalKey progress tier updatedAt } } } }`,
+      );
+      return Object.fromEntries(me.accounts.map(({ name, ...rest }: Data) => [name, rest]));
+    };
+    /** Accounts with these Jogger entries (10, 100, 1,000, 10,000), last saved long ago. */
+    const withJogger = async (entries: Record<string, Data>) => {
+      const ids: Record<string, string> = {};
+      for (const [name, entry] of Object.entries(entries)) {
+        ids[name] = (await addAccount(ann, { name })).id;
+        if (entry) await run(ann, SET, { a: ids[name], k: "JOGGER", ...entry });
+      }
+      const $set = { updatedAt: new Date(LONG_AGO) };
+      await MedalProgressModel.collection.updateMany({}, { $set });
+      await GoAccountModel.collection.updateMany(
+        { medalsUpdatedAt: { $ne: null } },
+        { $set: { medalsUpdatedAt: new Date(LONG_AGO) } },
+      );
+      return ids;
+    };
+
+    it("raises the ones below the tier and never lowers one", async () => {
+      const ids = await withJogger({
+        None: null,
+        Silver: { t: "SILVER" },
+        Count: { p: 420 },
+        Gold: { t: "GOLD" },
+        GoldCount: { p: 1000 },
+        Platinum: { p: 52_000 },
+      });
+      const was = await state();
+      const before = Date.now();
+      const { accounts, previous } = await checkOff({
+        ids: Object.values(ids),
+        k: "JOGGER",
+        t: "GOLD",
+      });
+      expect(accounts.map((a: Data) => a.id)).toEqual([ids.None, ids.Silver, ids.Count]);
+      for (const a of accounts) {
+        expect(a.medalProgress).toMatchObject([
+          { medalKey: "JOGGER", progress: null, tier: "GOLD" },
+        ]);
+        expect(Date.parse(a.medalsUpdatedAt)).toBeGreaterThanOrEqual(before);
+        expect(Date.parse(a.medalProgress[0].updatedAt)).toBeGreaterThanOrEqual(before);
+      }
+      const none = { progress: null, tier: null, updatedAt: null, medalsUpdatedAt: null };
+      const old = { updatedAt: LONG_AGO, medalsUpdatedAt: LONG_AGO };
+      expect(previous).toEqual([
+        { accountId: ids.None, ...none },
+        { accountId: ids.Silver, progress: null, tier: "SILVER", ...old },
+        { accountId: ids.Count, progress: 420, tier: null, ...old },
+      ]);
+      // The ones already there keep their counts and dates.
+      const now = await state();
+      for (const name of ["Gold", "GoldCount", "Platinum"]) expect(now[name]).toEqual(was[name]);
+
+      // Undo puts everything back as it was, dates too.
+      await run(ann, RESTORE, { k: "JOGGER", previous });
+      expect(await state()).toEqual(was);
+    });
+
+    it("goes by the owner's own targets", async () => {
+      const ids = await withJogger({ Ash: { p: 1234 } });
+      await run(ann, SAVE, {
+        key: "JOGGER",
+        input: { name: "", description: "", targets: [10, 100, 500, 1000] },
+      });
+      const vars = { ids: [ids.Ash], k: "JOGGER", t: "PLATINUM" };
+      expect((await checkOff(vars)).accounts).toEqual([]);
+    });
+
+    it("takes a level for Legacy 50", async () => {
+      const ids = await withJogger({ Ash: null, Misty: null, Brock: null });
+      await run(ann, SET, { a: ids.Misty, k: "LEGACY_50", p: 44 });
+      await run(ann, SET, { a: ids.Brock, k: "LEGACY_50", p: 50 });
+      const vars = { ids: Object.values(ids), k: "LEGACY_50" };
+      const { accounts, previous } = await checkOff({ ...vars, l: 47 });
+      expect(accounts.map((a: Data) => a.id)).toEqual([ids.Ash, ids.Misty]);
+      expect(accounts[0].medalProgress).toMatchObject([{ progress: 47, tier: null }]);
+      await run(ann, RESTORE, { k: "LEGACY_50", previous });
+      expect((await state()).Misty.medalProgress).toMatchObject([{ progress: 44 }]);
+      expect((await state()).Ash.medalProgress).toEqual([]);
+
+      for (const bad of [{ l: 40 }, { l: 51 }, { t: "PLATINUM" }, {}]) {
+        expect(await errorCode(ann, CHECK_OFF, { ...vars, ...bad })).toBe("BAD_USER_INPUT");
+      }
+      const level = [{ accountId: ids.Ash, progress: 12 }];
+      expect(await errorCode(ann, RESTORE, { k: "LEGACY_50", previous: level })).toBe(
+        "BAD_USER_INPUT",
+      );
+    });
+
+    it("changes nothing unless every account is the caller's", async () => {
+      const { Ash } = await withJogger({ Ash: null });
+      const gary = await addAccount(bob, { name: "Gary" });
+      const vars = (ids: string[]) => ({ ids, k: "JOGGER", t: "GOLD" });
+      expect(await errorCode(ann, CHECK_OFF, vars([Ash!, gary.id]))).toBe("NOT_FOUND");
+      expect(await errorCode(null, CHECK_OFF, vars([Ash!]))).toBe("UNAUTHENTICATED");
+      expect(await errorCode(ann, CHECK_OFF, vars([]))).toBe("BAD_USER_INPUT");
+      expect(await errorCode(ann, CHECK_OFF, vars(Array(1001).fill(Ash)))).toBe("BAD_USER_INPUT");
+      expect(await errorCode(ann, CHECK_OFF, { ...vars([Ash!]), t: null })).toBe("BAD_USER_INPUT");
+      expect(await errorCode(ann, CHECK_OFF, { ...vars([Ash!]), l: 45 })).toBe("BAD_USER_INPUT");
+      expect(await errorCode(ann, CHECK_OFF, { ...vars([Ash!]), k: "NOPE" })).toBe("NOT_FOUND");
+      const previous = [Ash, gary.id].map((accountId) => ({ accountId, tier: "GOLD" }));
+      expect(await errorCode(ann, RESTORE, { k: "JOGGER", previous })).toBe("NOT_FOUND");
+      expect(await MedalProgressModel.countDocuments()).toBe(0);
+    });
+  });
+
   it("changes a built-in medal's targets and puts them back", async () => {
     let data = await run(ann, SAVE, {
       key: "ALOLA",

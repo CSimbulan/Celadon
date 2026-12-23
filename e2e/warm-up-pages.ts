@@ -6,6 +6,7 @@
 export const PAGES_BY_FILE: Record<string, string[]> = {
   accounts: [],
   bulk: ["/lucky"],
+  "check-off": ["/medals", "/tools/risingstar"],
   auth: [
     "/",
     "/home",

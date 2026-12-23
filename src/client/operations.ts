@@ -1132,6 +1132,20 @@ export const SetRaidedMutation = graphql(`
   }
 `);
 
+/** The same for many accounts: only the ones it changed come back, and the page updates those. */
+export const SetRaidedForAccountsMutation = graphql(`
+  mutation SetRaidedForAccounts($accountIds: [ID!]!, $key: ID!, $raided: Boolean!) {
+    setRaidedForAccounts(accountIds: $accountIds, key: $key, raided: $raided) {
+      accounts {
+        id
+      }
+      boss {
+        ...RaidBossFields
+      }
+    }
+  }
+`);
+
 /** The kinds of raid boss a picked Pokémon can be. */
 export const PokemonRaidKindsQuery = graphql(`
   query PokemonRaidKinds($id: ID!) {
@@ -1439,6 +1453,48 @@ export const MedalsQuery = graphql(`
 export const SetMedalProgressMutation = graphql(`
   mutation SetMedalProgress($accountId: ID!, $medalKey: ID!, $progress: Int, $tier: MedalTier) {
     setMedalProgress(accountId: $accountId, medalKey: $medalKey, progress: $progress, tier: $tier) {
+      id
+      medalsUpdatedAt
+      medalProgress {
+        id
+        medalKey
+        progress
+        tier
+        updatedAt
+      }
+    }
+  }
+`);
+
+/** Raise many accounts to a tier (Legacy 50: a level) at once; `previous` is for Undo. */
+export const CheckOffMedalMutation = graphql(`
+  mutation CheckOffMedal($accountIds: [ID!]!, $medalKey: ID!, $tier: MedalTier, $level: Int) {
+    checkOffMedal(accountIds: $accountIds, medalKey: $medalKey, tier: $tier, level: $level) {
+      accounts {
+        id
+        medalsUpdatedAt
+        medalProgress {
+          id
+          medalKey
+          progress
+          tier
+          updatedAt
+        }
+      }
+      previous {
+        accountId
+        progress
+        tier
+        updatedAt
+        medalsUpdatedAt
+      }
+    }
+  }
+`);
+
+export const RestoreMedalProgressMutation = graphql(`
+  mutation RestoreMedalProgress($medalKey: ID!, $previous: [PreviousMedalInput!]!) {
+    restoreMedalProgress(medalKey: $medalKey, previous: $previous) {
       id
       medalsUpdatedAt
       medalProgress {

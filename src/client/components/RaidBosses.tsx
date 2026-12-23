@@ -3,13 +3,14 @@
 // Raid bosses on the Rising Star Tracker's two views (the table and one account's page): their
 // pictures, checkboxes and cards, loading them, saving a check, and where they come from.
 
+import type { ApolloCache } from "@apollo/client";
 import { useApolloClient, useMutation, useQuery } from "@apollo/client/react";
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { RaidBossesQuery as RaidBossesData, RaidBossFieldsFragment } from "@/gql/graphql";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { describeUpdated } from "@/lib/updated";
-import { RaidBossesQuery, SetRaidedMutation } from "../operations";
+import { RaidBossesQuery, SetRaidedForAccountsMutation, SetRaidedMutation } from "../operations";
 import { PokemonAvatar } from "./PokemonBadges";
 
 export type RaidBoss = RaidBossFieldsFragment;
@@ -141,10 +142,27 @@ export const RAID_CARDS =
 export const RAID_CARD_ITEM = "sm:w-28";
 
 /**
- * Checks or unchecks a boss for an account. The boss joins or leaves whatever list the account
- * has at that moment, rather than the list the server sent back: checking several quickly then
- * can't undo each other when the answers arrive in another order. Resolves false if it failed
- * (after telling `onProblem`). A boss given with only its key and name (one being added by hand)
+ * Adds a saved boss to an account's list on the page, or takes it off. It joins or leaves whatever
+ * list the account has at that moment, rather than the list the server sent back: checking several
+ * quickly then can't undo each other when the answers arrive in another order.
+ */
+function putRaided(cache: ApolloCache, accountId: string, bossKey: string, raided: boolean) {
+  cache.modify<{ raidedBosses: { __ref: string }[] }>({
+    id: cache.identify({ __typename: "GoAccount", id: accountId }),
+    fields: {
+      raidedBosses(list = [], { readField, toReference }) {
+        const has = list.some((b) => readField("key", b) === bossKey);
+        if (!raided) return has ? list.filter((b) => readField("key", b) !== bossKey) : list;
+        const ref = toReference({ __typename: "RaidBoss", key: bossKey });
+        return has || !ref ? list : [...list, ref];
+      },
+    },
+  });
+}
+
+/**
+ * Checks or unchecks a boss for an account (see putRaided). Resolves false if it failed (after
+ * telling `onProblem`). A boss given with only its key and name (one being added by hand)
  * shows once it's saved; the rest show straight away.
  */
 export function useSetRaided(onProblem: (message: string | null) => void) {
@@ -173,18 +191,7 @@ export function useSetRaided(onProblem: (message: string | null) => void) {
       update(cache, { data }) {
         const saved = data?.setRaided.boss;
         if (!saved) return;
-        cache.modify<{ raidedBosses: { __ref: string }[] }>({
-          id: cache.identify({ __typename: "GoAccount", id: account.id }),
-          fields: {
-            raidedBosses(list = [], { readField, toReference }) {
-              const has = list.some((b) => readField("key", b) === saved.key);
-              if (!raided)
-                return has ? list.filter((b) => readField("key", b) !== saved.key) : list;
-              const ref = toReference({ __typename: "RaidBoss", key: saved.key });
-              return has || !ref ? list : [...list, ref];
-            },
-          },
-        });
+        putRaided(cache, account.id, saved.key, raided);
       },
     }).then(
       () => true,
@@ -193,6 +200,25 @@ export function useSetRaided(onProblem: (message: string | null) => void) {
         return false;
       },
     );
+  };
+}
+
+/**
+ * The same for many accounts at once. Resolves with the ids of the accounts it changed (the rest
+ * already had it, or didn't when unchecking); rejects if it failed, with nothing saved.
+ */
+export function useSetRaidedForAccounts() {
+  const [setRaided] = useMutation(SetRaidedForAccountsMutation);
+  return async (accountIds: string[], boss: RaidBoss, raided: boolean): Promise<string[]> => {
+    const { data } = await setRaided({
+      variables: { accountIds, key: boss.key, raided },
+      update(cache, { data }) {
+        const saved = data?.setRaidedForAccounts.boss;
+        // All of them, not just the changed ones: they all have it (or don't) now.
+        if (saved) for (const id of accountIds) putRaided(cache, id, saved.key, raided);
+      },
+    });
+    return data!.setRaidedForAccounts.accounts.map((a) => a.id);
   };
 }
 
