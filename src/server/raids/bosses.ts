@@ -34,6 +34,11 @@ export function pokemonLookup(entries: readonly PokemonEntry[]): PokemonLookup {
   return lookup;
 }
 
+/** Costumes LeekDuck.com's pictures name another way than the game's do. */
+const SAME_COSTUME: Record<string, string> = {
+  "831.HOLIDAY_2024": "WINTER_2024", // Wooloo
+};
+
 /**
  * The Pokémon a picture's dex number and form are ("ALOLA" → Golem (Alola)), or null when the
  * list has no such form: never its plain Pokémon instead, which is another boss.
@@ -45,7 +50,7 @@ function pokemonFor(
 ): PokemonEntry | null {
   const forms = byDex.get(dex) ?? [];
   if (!form) return forms.find((e) => !e.form) ?? null;
-  const token = form.toUpperCase();
+  const token = SAME_COSTUME[`${dex}.${form}`] ?? form.toUpperCase();
   const byId = forms.find((e) => e.id === `${e.species}_${token}`);
   if (byId) return byId;
   // A few forms' pictures are named another way: the one form with this picture.
@@ -74,30 +79,18 @@ export function currentKey(lookup: PokemonLookup, key: string): string {
   return entry ? bossKey({ id: entry.id, kind: ref.kind }) : key;
 }
 
-/** Megas the game's files have that aren't uploaded yet, so they show their plain picture. */
-const MEGAS_WITHOUT_PICTURES: Record<number, RaidKind[]> = {
-  26: ["MEGA_X", "MEGA_Y"], // Raichu
-  121: ["MEGA"], // Starmie
-  227: ["MEGA"], // Skarmory
-  398: ["MEGA"], // Staraptor
-  609: ["MEGA"], // Chandelure
-  652: ["MEGA"], // Chesnaught
-  655: ["MEGA"], // Delphox
-  658: ["MEGA"], // Greninja
-  870: ["MEGA"], // Falinks
-};
-
 const megaPicture = (dex: number, kind: RaidKind) => uploadedName(`pm${dex}.f${kind}.icon.png`);
 
-/** The kinds of boss a Pokémon can be: Normal, Shadow, and its Megas (or Primal). */
+/**
+ * The kinds of boss a Pokémon can be: Normal, Shadow, and the Megas (or Primal) whose pictures are
+ * uploaded.
+ */
 export function raidKindsOf(entry: PokemonEntry): RaidKind[] {
   if (entry.costume) return ["NORMAL"];
   const megas = entry.form
     ? []
-    : (["MEGA", "MEGA_X", "MEGA_Y", "PRIMAL"] as const).filter(
-        (kind) =>
-          UPLOADED_ICONS.has(megaPicture(entry.dex, kind)) ||
-          MEGAS_WITHOUT_PICTURES[entry.dex]?.includes(kind),
+    : (["MEGA", "MEGA_X", "MEGA_Y", "PRIMAL"] as const).filter((kind) =>
+        UPLOADED_ICONS.has(megaPicture(entry.dex, kind)),
       );
   return ["NORMAL", "SHADOW", ...megas];
 }

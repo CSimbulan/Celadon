@@ -768,8 +768,8 @@ phones, a section at the bottom of the tab dropdown).
   "Shadow" in its name. A Pokémon the list doesn't have yet gets a key from the picture
   (`pm1025.fNEW`), never its plain form's; once the list has it, `currentKey` reads the old key as
   the new one. Pictures are Celadon's own: the plain Pokémon's while a costume's or Mega's isn't
-  uploaded. `MEGAS_WITHOUT_PICTURES` lists Megas that aren't
-  uploaded yet, so Add Pokémon still offers them.
+  uploaded. Add Pokémon offers the Megas that are uploaded. `SAME_COSTUME` maps the costumes
+  LeekDuck.com names another way than the game does (Wooloo's Holiday 2024 is Winter 2024).
 - Without `POKEMON_API_KEY` outside production, a made-up rotation is used (`sample.ts`):
   `dev:memory`, Vitest, Playwright and CI. `dev:memory:pokemon` uses the real one.
 - **Saving**: `setRaided` returns the boss, and the page adds it to (or takes it off) the cached
@@ -880,15 +880,16 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
     plain Pokémon (or the forms of a form-only one, Toxtricity), and female pictures (`.g2`);
     `PokemonAvatar`'s `owned` prop shows them for the Mega, Gigantamax and **Female** tags. Female
     is offered (`FlagToggles`) only for Pokémon with a female picture;
-  - older costume pictures (`pm25.cHOLIDAY_2016.icon.png`, 199 of them) become costume entries
+  - older costume pictures (`pm25.cHOLIDAY_2016.icon.png`, 205 of them) become costume entries
     (`PIKACHU_HOLIDAY_2016`, "Holiday 2016", the plain Pokémon's stats and moves), unless the game
     data has that costume. Ones combined with a form (`pm77.fGALARIAN.cGOFEST_2021…`) are left out.
 - `formOnly` marks a plain entry the game only has in its forms (its game data lists no `_NORMAL`
   form: Vivillon, Unown, Giratina, Zacian, Scatterbug… 54 of them). Search leaves them out (pick
   the form); saved ones still show. `unlisted` does the same for forms players never see by that
   name: the "S" forms of Raikou, Entei, Suicune, Lugia, Ho-Oh, Latias and Latios (`RAIKOU_S`;
-  Unown's S is a letter and stays). In December 2026, 120 species and forms (mostly Gen 8–9) had no
-  picture uploaded at all.
+  Unown's S is a letter and stays). In December 2026, 86 species and forms (mostly Gen 8–9) had no
+  picture uploaded at all. The uploads come from PokeMiners' `pogo_assets` on GitHub, which
+  doesn't have those (JabLuszko's copy of it gets new pictures sooner).
 - Move types aren't served either: `src/lib/move-types.ts` is generated from the pokemon-go-api
   repo's `data/gamemaster.json` (`npm run data:move-types`, expects the repo at
   `../pokemon-go-api`); re-run it when the game adds moves. Typed-in moves have no type. The

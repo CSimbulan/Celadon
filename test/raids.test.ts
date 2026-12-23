@@ -156,13 +156,13 @@ describe("which Pokémon a boss is", () => {
       key: "pm131.fGALARIAN",
       name: "Galarian Lapras",
     });
-    // A costume in its first raids: the plain picture until its own is uploaded.
-    const wooloo = boss("Wooloo wearing Holiday Attire", "1-Star Raids", "pm831.cHOLIDAY_2024");
-    expect(wooloo).toMatchObject({
-      key: "pm831.cHOLIDAY_2024",
-      name: "Wooloo wearing Holiday Attire",
-    });
-    expect(wooloo.imageUrl).toContain("pm831.icon.png");
+    // A costume in its first raids: its own picture if that's uploaded, else the plain one.
+    const tangrowth = boss("Festive Tangrowth", "3-Star Raids", "pm465.fWINTER_2026_01");
+    expect(tangrowth.key).toBe("pm465.fWINTER_2026_01");
+    expect(tangrowth.imageUrl).toContain("pm465.fWINTER_2026_01.icon.png");
+    const lapras = boss("Festive Lapras", "3-Star Raids", "pm131.cHOLIDAY_2099");
+    expect(lapras).toMatchObject({ key: "pm131.cHOLIDAY_2099", name: "Festive Lapras" });
+    expect(lapras.imageUrl).toContain("pm131.icon.png");
     expect(boss("Newmon", "1-Star Raids", "pm9999").imageUrl).toBeNull();
   });
 
@@ -181,6 +181,26 @@ describe("which Pokémon a boss is", () => {
     expect(currentKey(later, "LAPRAS")).toBe("LAPRAS");
   });
 
+  it("knows a costume LeekDuck.com names another way", () => {
+    const wooloo: PokemonEntry = {
+      ...SAMPLE_POKEMON[0]!,
+      id: "WOOLOO_WINTER_2024",
+      species: "WOOLOO",
+      name: "Wooloo",
+      form: "Winter 2024",
+      dex: 831,
+      costume: true,
+    };
+    const list = pokemonLookup([...SAMPLE_POKEMON, wooloo]);
+    const feed = [entry("Festive Wooloo", "1-Star Raids", "pm831.cHOLIDAY_2024")];
+    expect(currentBosses(list, parseRaidFeed(feed))[0]!.boss).toMatchObject({
+      key: "WOOLOO_WINTER_2024",
+      name: "Wooloo (Winter 2024)",
+    });
+    // Checked before Celadon knew that.
+    expect(currentKey(list, "pm831.cHOLIDAY_2024")).toBe("WOOLOO_WINTER_2024");
+  });
+
   it("lists a boss the feed has twice once", () => {
     const twice = [
       entry("Lapras", "3-Star Raids", "pm131"),
@@ -194,7 +214,7 @@ describe("which Pokémon a boss is", () => {
     expect(kinds("LAPRAS")).toEqual(["NORMAL", "SHADOW"]);
     expect(kinds("CHARIZARD")).toEqual(["NORMAL", "SHADOW", "MEGA_X", "MEGA_Y"]);
     expect(kinds("GROUDON")).toEqual(["NORMAL", "SHADOW", "PRIMAL"]);
-    expect(kinds("CHANDELURE")).toEqual(["NORMAL", "SHADOW", "MEGA"]); // no picture uploaded
+    expect(kinds("CHANDELURE")).toEqual(["NORMAL", "SHADOW", "MEGA"]);
     expect(kinds("RAICHU_ALOLA")).toEqual(["NORMAL", "SHADOW"]);
     expect(kinds("PIKACHU_POP_STAR")).toEqual(["NORMAL"]);
   });
