@@ -1255,7 +1255,7 @@ describe("lucky friends", () => {
 describe("battle parties", () => {
   const SET = `mutation ($a: ID!, $type: BattlePartyType!, $members: [OwnedPokemonInput!]!, $rating: BattleRating) {
     setBattleParty(accountId: $a, type: $type, members: $members, rating: $rating) {
-      id battleParties { id type rating members { pokemonId shadow purified mega dynamax gigantamax pokemon { name form } } }
+      id battleParties { id type rating members { pokemonId shadow purified xxs xxl mega dynamax gigantamax pokemon { name form } } }
     }
   }`;
   const parties = async (userId: string) =>
@@ -1278,8 +1278,8 @@ describe("battle parties", () => {
       a: ash.id,
       type: "FIRE",
       members: [
-        { pokemonId: "CHARIZARD", mega: true },
-        { pokemonId: "HO_OH", shadow: true },
+        { pokemonId: "CHARIZARD", mega: true, xxl: true },
+        { pokemonId: "HO_OH", shadow: true, xxs: true },
         { pokemonId: "GONE_FROM_THE_GAME" },
       ],
       rating: "B",
@@ -1291,12 +1291,19 @@ describe("battle parties", () => {
       pokemonId: "CHARIZARD",
       shadow: false,
       purified: false,
+      xxs: false,
+      xxl: true,
       mega: true,
       dynamax: false,
       gigantamax: false,
       pokemon: { name: "Charizard", form: null },
     });
-    expect(fire.members[1]).toMatchObject({ pokemonId: "HO_OH", shadow: true });
+    expect(fire.members[1]).toMatchObject({
+      pokemonId: "HO_OH",
+      shadow: true,
+      xxs: true,
+      xxl: false,
+    });
     // An id the Pokémon list doesn't know still shows, without its details.
     expect(fire.members[2]).toMatchObject({ pokemonId: "GONE_FROM_THE_GAME", pokemon: null });
 
@@ -1381,6 +1388,7 @@ describe("battle parties", () => {
     for (const members of [
       seven,
       [{ pokemonId: "HO_OH", shadow: true, purified: true }],
+      [{ pokemonId: "HO_OH", xxs: true, xxl: true }],
       [{ pokemonId: "charizard; drop" }],
     ])
       expect(await errorCode(ann, SET, { a: ash.id, type: "FIRE", members })).toBe(
@@ -2505,7 +2513,7 @@ describe("account export and import", () => {
       nameKey: "mine",
       color: "#123456",
     });
-    const member = { pokemonId: "CHARIZARD", id: "member-1", shiny: true };
+    const member = { pokemonId: "CHARIZARD", id: "member-1", shiny: true, xxl: true };
     await NoteModel.create([
       {
         ownerId: owner,
@@ -2645,7 +2653,7 @@ describe("account export and import", () => {
     // Notes keep their tags (made by name), dates, and the Pokémon they're on (with its new id).
     const party = await BattlePartyModel.findOne({ ownerId: bob }).lean();
     expect(party).toMatchObject({ type: "FIRE", rating: "A" });
-    expect(party!.members[0]).toMatchObject({ pokemonId: "CHARIZARD", shiny: true });
+    expect(party!.members[0]).toMatchObject({ pokemonId: "CHARIZARD", shiny: true, xxl: true });
     expect(party!.members[0]!.id).not.toBe("member-1");
     const notes = await NoteModel.find({ ownerId: bob }).sort({ createdAt: 1 }).lean();
     expect(notes).toHaveLength(2);

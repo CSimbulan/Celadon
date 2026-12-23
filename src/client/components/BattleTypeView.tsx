@@ -32,7 +32,7 @@ import {
   ratingOf,
   type PartyType,
 } from "@/lib/battle";
-import { BATTLE_FLAGS } from "@/lib/owned-pokemon";
+import { BATTLE_FLAGS, SIZE_FLAGS } from "@/lib/owned-pokemon";
 import { noteOnPage } from "@/lib/notes";
 import { BattlePartiesQuery, SetBattlePartyMutation } from "../operations";
 import { battleTypeHelp } from "../help/battle";
@@ -40,7 +40,7 @@ import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
 import { BattlePartyDialog, type PartyTarget } from "./BattlePartyDialog";
 import { AccountCardShell, headerButtonClass } from "./AccountCardShell";
-import { baseName, toInput, toView, type OwnedPokemonView } from "./OwnedPokemon";
+import { ownedName, toInput, toView, type OwnedPokemonView } from "./OwnedPokemon";
 import { PartyTypeBadge } from "./PokemonBadges";
 import {
   ACCOUNT_CARD_REM,
@@ -465,6 +465,8 @@ function PartySlotItem({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: member.key,
   });
+  // "XXL Charizard": the size pill on the card is hidden from screen readers.
+  const name = ownedName(member, SIZE_FLAGS);
 
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>
@@ -473,8 +475,8 @@ function PartySlotItem({
         {...attributes}
         {...listeners}
         onClick={onView}
-        aria-label={`${baseName(member)}'s details for ${accountName}${openNotes ? ` (${openNotes} open notes)` : ""}`}
-        title={baseName(member)}
+        aria-label={`${name}'s details for ${accountName}${openNotes ? ` (${openNotes} open notes)` : ""}`}
+        title={name}
         className={`${tileClass(member)} cursor-grab touch-none transition-opacity active:cursor-grabbing ${isDragging ? "z-10 shadow-lg" : ""} ${faded ? "opacity-25 hover:opacity-100 focus-visible:opacity-100" : ""}`}
       >
         <PokemonTileBody

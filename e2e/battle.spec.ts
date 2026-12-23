@@ -69,6 +69,17 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
     "aria-pressed",
     "false",
   );
+  // So do the sizes: it's XXL in the end.
+  await charizard.getByRole("button", { name: "XXS" }).click();
+  await charizard.getByRole("button", { name: "XXL" }).click();
+  await expect(charizard.getByRole("button", { name: "XXL" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(charizard.getByRole("button", { name: "XXS" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
 
   // The radio itself is hidden inside its pill; people click the pill.
   await dialog.locator("label").filter({ hasText: /^S$/ }).click();
@@ -186,6 +197,11 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await page.getByRole("option", { name: /^Mega/ }).click();
   await expect(page.getByText("18 of 19 parties need work")).toBeVisible();
   await page.getByRole("button", { name: "Clear Search" }).click();
+  // Its size is a tag too.
+  await searchBox.fill("xxl");
+  await page.getByRole("option", { name: /^XXL/ }).click();
+  await expect(page.getByText("18 of 19 parties need work")).toBeVisible();
+  await page.getByRole("button", { name: "Clear Search" }).click();
   await expect(page.getByText("37 of 38 parties need work")).toBeVisible();
 
   // Party Icons Large (the default), Small or Compact, remembered on this device.
@@ -208,7 +224,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await expect(page.getByRole("heading", { name: "Fire Parties" })).toBeVisible();
   const ashCard = page.getByRole("listitem", { name: "Ash", exact: true });
   await expect(ashCard.getByRole("listitem")).toHaveText([
-    /Charizard\s*Lv 40 · CP 2889\s*100% 15\/15\/15\s*Fire Spin\s*Blast Burn\s*–/,
+    /XXL\s*Charizard\s*Lv 40 · CP 2889\s*100% 15\/15\/15\s*Fire Spin\s*Blast Burn\s*–/,
     "Empty",
     "Empty",
     "Empty",
@@ -216,7 +232,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
     "Empty",
   ]);
   // A note on one Pokémon saves straight away, without the details' Save (the dialog says so).
-  await ashCard.getByRole("button", { name: /^Charizard's details for Ash/ }).click();
+  await ashCard.getByRole("button", { name: /^XXL Charizard's details for Ash/ }).click();
   const details = page.getByRole("dialog", { name: "Charizard" });
   const adding = await openAddNote(page, details);
   await expect(adding.getByText("You don't need to click Save on its details.")).toBeVisible();
@@ -226,7 +242,7 @@ test("build, tag, rate and filter a battle party, and add a Battle note", async 
   await details.getByRole("button", { name: "Cancel" }).click();
   await expect(details).toBeHidden();
   await ashCard
-    .getByRole("button", { name: /^Charizard's details for Ash \(1 open notes\)/ })
+    .getByRole("button", { name: /^XXL Charizard's details for Ash \(1 open notes\)/ })
     .click();
   const charizardNote = details.getByRole("listitem").filter({ hasText: "Check its moves" });
   await charizardNote.getByRole("button", { name: "Note actions" }).click();

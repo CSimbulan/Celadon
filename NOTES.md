@@ -499,7 +499,8 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   remembered per device (localStorage `celadon.battleView`): Party Icons Large (default; each
   cell shows the party's six Pokémon with a 3px level-rank border and shiny/shadow/purified
   badges, so the table scrolls sideways), Party Icons Small (pictures on their level-rank color)
-  and Compact (letter only). Icon sizes are fixed (`ICON_SIZES`: Large 38px, Small 24px) on
+  and Compact (letter only). XXS and XXL aren't marked on the icons (the owner found it too
+  cluttered): they're in the cell's hover text, the search and the type pages' cards. Icon sizes are fixed (`ICON_SIZES`: Large 38px, Small 24px) on
   every screen, side nav open or not; the table scrolls sideways when it doesn't fit. Phones
   show one account's parties as a list instead, with the same icon sizes.
   Every party icon's picture has a soft black drop shadow (`ICON_SHADOW`).
@@ -524,8 +525,8 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
   and IVs (no "·" between them, to save room), and each move with its type icon
   ("–" when missing). CP shows the saved value, or one worked out from level, IVs and base stats
   (`workedOutCp`). The game's shiny badge and the shadow or purified badge sit (20px, stacked) in
-  the card's top-left corner (`STATUS_ICONS` in `src/lib/game-images.ts`); open notes on the
-  Pokémon count in the top-right one.
+  the card's top-left corner (`STATUS_ICONS` in `src/lib/game-images.ts`), its XXS or XXL pill
+  in the picture's bottom-left one; open notes on the Pokémon count in the top-right one.
   Level, percent and IVs are colored by rank (gold, purple, blue, orange, plain: rules in `src/lib/battle-rank.ts`), and
   the 3px card border takes the level's rank color (for the lowest rank or no level, a 1px line
   in the theme's border color instead).
@@ -544,9 +545,10 @@ date>.json` (`exportFileName`). Import Accounts previews (`importPreview`) then 
 - Both use `OutboxTile.tsx`: battle-slot width (116px) but only 80px tall, picture (background
   scene behind it) and name; shiny/purified icons top-left, X top-right, ×quantity bottom-right,
   a note icon bottom-left, and an XXS or XXL pill in the picture's bottom-left (above Bulk's
-  "Lv N"). Other tags show in the tooltip and Edit. XXS and XXL (the game's sizes, `xxs`/`xxl`
-  flags, never both) are Outbox-only tags (`TRADE_FLAGS`); the Wishlist refuses them. Clicking it opens Edit
-  (quantity is changed there).
+  "Lv N"). Other tags show in the tooltip and Edit. XXS and XXL (the game's sizes, `SIZE_FLAGS`,
+  never both) are offered here and on Battle Parties, which share the pill (`SizePill` in
+  `PokemonBadges.tsx`); the Wishlist refuses them. Clicking it opens Edit (quantity is changed
+  there).
 - Pokémon order inside an account: Sort Pokémon By (`PokemonSortBy`, `outboxComparator` and
   `OUTBOX_POKEMON_SORTS` in `src/lib/trade.ts`, saved per device as `celadon.outboxPokemonSort`,
   shared with Bulk): Your Order (the default), Pokédex Number, Name, Quantity, Date Added. The

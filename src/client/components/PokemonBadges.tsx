@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { PokemonFieldsFragment } from "@/gql/graphql";
 import { partyTypeLabel, type PartyType } from "@/lib/battle";
 import { gameImage, TYPE_ICONS } from "@/lib/game-images";
+import { FLAG_LABELS, sizeOf } from "@/lib/owned-pokemon";
 import { TYPE_INFO, type PokemonType } from "@/lib/pokemon-types";
 
 /**
@@ -160,6 +161,30 @@ export function PokemonAvatar({
       style={{ width: size, height: size }}
     >
       #{pokemon.dex}
+    </span>
+  );
+}
+
+/** A small pill on a Pokémon's picture: its size, or its level on the Outbox's Bulk page. */
+export const picturePill =
+  "border-border bg-surface/90 rounded-full border px-1 text-[10px] leading-3.5 font-semibold";
+
+/**
+ * A Pokémon's size, XXS or XXL, as a small pill for a corner of its picture (nothing when it's
+ * neither). Hidden from screen readers: the name or label beside it says the size.
+ */
+export function SizePill({
+  pokemon,
+  className = "",
+}: {
+  pokemon: Parameters<typeof sizeOf>[0];
+  className?: string;
+}) {
+  const size = sizeOf(pokemon);
+  if (!size) return null;
+  return (
+    <span aria-hidden className={`${picturePill} ${className}`}>
+      {FLAG_LABELS[size]}
     </span>
   );
 }

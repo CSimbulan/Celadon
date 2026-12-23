@@ -37,10 +37,14 @@ export const FLAG_LABELS: Record<OwnedPokemonFlag, string> = {
   background: "Background",
 };
 
+/** The game's smallest and largest sizes. A Pokémon is one of them or neither, never both. */
+export const SIZE_FLAGS = ["xxs", "xxl"] as const satisfies readonly OwnedPokemonFlag[];
+
 /** The tags Battle Parties offers. */
 export const BATTLE_FLAGS = [
   "shadow",
   "purified",
+  ...SIZE_FLAGS,
   "mega",
   "dynamax",
   "gigantamax",
@@ -49,17 +53,13 @@ export const BATTLE_FLAGS = [
 /** Battle's tags plus Shiny and Female (which only change the picture): the party editors' toggles. */
 export const PARTY_FLAGS = ["shiny", "female", ...BATTLE_FLAGS] as const;
 
-/**
- * The tags Trade Fodder offers: shadow Pokémon can't be traded, and Mega is only in battle. XXS
- * and XXL (the game's smallest and largest sizes) are only offered here.
- */
+/** The tags Trade Fodder offers: shadow Pokémon can't be traded, and Mega is only in battle. */
 export const TRADE_FLAGS = [
   "shiny",
   "female",
   "lucky",
   "purified",
-  "xxs",
-  "xxl",
+  ...SIZE_FLAGS,
   "dynamax",
   "gigantamax",
   "background",
@@ -162,6 +162,10 @@ export function setFlag(p: OwnedPokemon, flag: OwnedPokemonFlag, on: boolean): O
 
 /** The tags that are on, in display order. */
 export const flagsOf = (p: OwnedPokemon) => OWNED_POKEMON_FLAGS.filter((f) => p[f]);
+
+/** Its size tag, or null when it's neither XXS nor XXL. */
+export const sizeOf = (p: Pick<OwnedPokemon, (typeof SIZE_FLAGS)[number]>) =>
+  SIZE_FLAGS.find((f) => p[f]) ?? null;
 
 /**
  * The same Pokémon with the same tags (and the same details, when it has any) gives the same key:
