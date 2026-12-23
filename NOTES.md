@@ -63,10 +63,10 @@ redirect there with a 308; HTTPS certificates are Vercel's (Let's Encrypt, renew
   DMARC `p=none`); "Block unknown IP addresses" must stay off or Brevo refuses Vercel. DNS is at
   Namecheap, which also forwards contact@. At launch Gmail put the emails in spam (new domain; SPF
   doesn't include `spf.brevo.com` yet): open follow-up.
-- **Pokémon data**: pokemon-go-api sleeps on Render's free tier (about 30 s to wake). An old saved
-  list is refreshed in the background, but after a `CACHE_ID` change or an empty `PokemonCache`
-  the first request waits for the API: do one Pokémon search on the live site so the list is
-  saved.
+- **Pokémon data**: pokemon-go-api sleeps on Render's free tier (about 30 s to wake), but nobody
+  waits for it: every deployment carries a copy of the list, and a newer one is fetched in the
+  background (see Pokémon data). Only the first look at raid bosses after a `RAID_CACHE_ID` change
+  waits.
 - **Checks from outside**: `GET /api/health` (`{"ok":true}`, or 503 naming missing settings or the
   database); `GET /api/auth/providers` lists the callback addresses. Don't `HEAD` `/api/auth/*`
   (Auth.js logs `UnknownAction`).
@@ -857,18 +857,21 @@ phones, a section at the bottom of the tab dropdown).
 ## Pokémon data
 
 pokemon-go-api (`https://pokemon-go-api.onrender.com`, Rails, REST only) needs an `X-API-Key`,
-has no search or pagination, sends no cache headers and sleeps on Render's free tier (up to a
-minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the browser).
+has no search or pagination and sleeps on Render's free tier (up to a minute to wake). It sends an
+`ETag`, so it can say "nothing new" (304) without sending its list again. Only the server calls it (`POKEMON_API_KEY`, never in the browser).
 
-- `src/server/pokemon/index.ts` loads `GET /pokemon?full=true` (~5 MB, the only way to get each
-  form's own types; ~0.7 MB once parsed and saved) at most once a day: memory (1 hour) → MongoDB
-  `PokemonCache` (1 day, shared by every instance) → the API. A saved copy older than a day is
-  still answered with at once and refreshed after the response (`runLater`: Next's `after()`,
-  passed from `src/app/api/graphql/route.ts` through `createGraphQLServer` and the GraphQL
-  context). Waking the API took 25 s when measured, and every page showing an owned Pokémon (Home,
-  Accounts, Battle, Outbox) used to wait for it once a day. Only with nothing saved does a request
-  wait for the API; if that fails, GraphQL returns `POKEMON_DATA_UNAVAILABLE`. If the API is down,
-  the old copy keeps being used and the refresh is tried again an hour later.
+- `src/server/pokemon/index.ts` keeps the list from `GET /pokemon?full=true` (~6 MB, the only way to
+  get each form's own types; ~0.7 MB once parsed). No request waits for the API. The list comes from
+  memory (1 hour) → MongoDB `PokemonCache` (the newest one, shared by every instance) → the snapshot
+  in the deployment. Once the saved copy is an hour old, or there's none, the API is asked after the
+  response (`runLater`: Next's `after()`, passed from `src/app/api/graphql/route.ts` through
+  `createGraphQLServer` and the GraphQL context). It's sent the saved `etag`; when nothing changed,
+  only `fetchedAt` is updated. If the API is down, the copy in use stays and it's asked again 10
+  minutes later. `POKEMON_DATA_UNAVAILABLE` now only means production has no API key.
+- **Snapshot** (`src/server/pokemon/snapshot.json`): `npm run data:pokemon-snapshot` makes it from the
+  API (`POKEMON_API_KEY` in `.env.local`) or from a file with the API's answer. Run it with every
+  `CACHE_ID` bump; `test/pokemon-snapshot.test.ts` fails until you do. An older one still works, since
+  the saved list wins. When both are the same list (`hash`), the saved one isn't read from MongoDB.
 - Without `POKEMON_API_KEY` outside production, a built-in sample list is used
   (`src/server/pokemon/sample.ts`): dev:memory, tests and CI never call the API.
 - `parse.ts` turns the API's objects into `PokemonEntry` (`src/lib/pokemon.ts`: names like
@@ -876,7 +879,8 @@ minute to wake). Only the server calls it (`POKEMON_API_KEY`, never in the brows
   `_01` even when there's only one (`WINTER_2026_01`); `idToName` leaves that number out. Type colors are in
   `src/lib/pokemon-types.ts` (contrast tested). Moves a form only gets by changing form
   (Behemoth Blade, Freeze Shock, Sunsteel Strike…) are only in the game data's `formChange`
-  rules, so `formChangeMoves` adds them. Bump `CACHE_ID` (`index.ts`) when parsing changes.
+  rules, so `formChangeMoves` adds them. Bump `CACHE_ID` (`index.ts`) when parsing changes,
+  and remake the snapshot.
 - GraphQL: `pokemonSearch(query, type, limit)`, `pokemon(id)`, `pokemonForms(species)`.
 - `imageUrl`/`shinyImageUrl` build straight from the game icon file names (`icon`/`shinyIcon`,
   e.g. "pm890.icon.png") via `pokemonImage()` in `src/lib/game-images.ts`, which trims the empty

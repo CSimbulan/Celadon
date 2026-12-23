@@ -7,11 +7,12 @@ import { PokemonCacheModel, UserModel } from "../src/server/db/models";
 import { createContext } from "../src/server/graphql/context";
 import { schema } from "../src/server/graphql/schema";
 import {
-  MEMORY_TTL_MS,
+  CACHE_ID,
+  listHash,
+  OLD_MEMORY_MS,
   pokemonIndex,
   resetPokemonMemory,
   SAVED_TTL_MS,
-  CACHE_ID,
 } from "../src/server/pokemon";
 import { costumeChoices, searchPokemon } from "../src/lib/pokemon";
 import { parsePokemonList } from "../src/server/pokemon/parse";
@@ -32,8 +33,14 @@ vi.mock("../src/server/pokemon/uploaded-icons", () => ({
   ]),
 }));
 
-// The Pokémon list: parsing pokemon-go-api's data, the memory → MongoDB → API cache, and the
-// GraphQL fields. The API itself is never called: fetch is replaced in each test.
+// A tiny list in place of the one deployments carry (test/pokemon-snapshot.test.ts checks that).
+vi.mock("../src/server/pokemon/snapshot.json", () => ({
+  default: { id: "snapshot", hash: "snapshot-hash", entries: [{ id: "SNAPSHOT_MON", icon: "" }] },
+}));
+
+// The Pokémon list: parsing pokemon-go-api's data, where the list comes from (memory, MongoDB, the
+// snapshot) and how it's refreshed, and the GraphQL fields. The API itself is never called: fetch
+// is replaced in each test.
 
 let mongo: MongoMemoryServer;
 let userId: string;
@@ -522,35 +529,6 @@ describe("pokemonIndex", () => {
     vi.stubEnv("POKEMON_API_URL", "https://pokemon.example");
   });
 
-  it("fetches once with the key, then serves from memory", async () => {
-    const api = fakeApi(() => Response.json(API_LIST));
-    const [a, b] = await Promise.all([pokemonIndex(), pokemonIndex()]);
-    expect(a.map((p) => p.id)).toEqual([
-      "RATTATA",
-      "RATTATA_ALOLA",
-      "PIKACHU",
-      "PIKACHU_FALL_2019",
-      "MEWTWO",
-    ]);
-    expect(b).toBe(a);
-    expect(api).toHaveBeenCalledTimes(1);
-    const [url, init] = api.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://pokemon.example/pokemon?full=true");
-    expect((init.headers as Record<string, string>)["X-API-Key"]).toBe("test-key");
-    expect(await PokemonCacheModel.countDocuments()).toBe(1);
-  });
-
-  it("uses the saved copy for a day, without calling the API", async () => {
-    await PokemonCacheModel.create({
-      _id: CACHE_ID,
-      fetchedAt: new Date(Date.now() - SAVED_TTL_MS + 60_000),
-      entries: parsePokemonList(API_LIST).slice(0, 1),
-    });
-    const api = fakeApi(() => Response.json(API_LIST));
-    expect((await pokemonIndex()).map((p) => p.id)).toEqual(["RATTATA"]);
-    expect(api).not.toHaveBeenCalled();
-  });
-
   /** Collects the work pokemonIndex leaves for after the response, so a test can run it. */
   function later() {
     const tasks: (() => Promise<void>)[] = [];
@@ -561,20 +539,26 @@ describe("pokemonIndex", () => {
     };
   }
 
-  async function saveOldCopy() {
-    await PokemonCacheModel.create({
-      _id: CACHE_ID,
-      fetchedAt: new Date(Date.now() - SAVED_TTL_MS - 1),
-      entries: parsePokemonList(API_LIST).slice(0, 1),
-    });
-  }
+  const ids = async (after: ReturnType<typeof later>) =>
+    (await pokemonIndex(after.runLater)).map((p) => p.id);
+  const savedCopy = () => PokemonCacheModel.findById(CACHE_ID).lean();
+  const ageOf = (saved: { fetchedAt: Date }) => Date.now() - saved.fetchedAt.getTime();
 
-  it("answers with an old copy straight away and refreshes it after the response", async () => {
-    await saveOldCopy();
-    const api = fakeApi(() => Response.json(API_LIST));
+  /** Saves a copy with only Rattata, made `ago` ms ago. */
+  const save = (ago: number, extra: { hash?: string; etag?: string } = {}) =>
+    PokemonCacheModel.create({
+      _id: CACHE_ID,
+      fetchedAt: new Date(Date.now() - ago),
+      entries: parsePokemonList(API_LIST).slice(0, 1),
+      ...extra,
+    });
+  const saveOldCopy = (extra?: { hash?: string; etag?: string }) => save(SAVED_TTL_MS + 1, extra);
+
+  it("answers with the snapshot when nothing is saved, and fetches the list afterwards", async () => {
+    const api = fakeApi(() => Response.json(API_LIST, { headers: { etag: 'W/"one"' } }));
     const after = later();
     const [a, b] = await Promise.all([pokemonIndex(after.runLater), pokemonIndex(after.runLater)]);
-    expect(a.map((p) => p.id)).toEqual(["RATTATA"]);
+    expect(a.map((p) => p.id)).toEqual(["SNAPSHOT_MON"]);
     expect(b).toBe(a);
     // Nobody waited for the API: it's only called once the response is done, and only once.
     expect(api).not.toHaveBeenCalled();
@@ -582,30 +566,115 @@ describe("pokemonIndex", () => {
 
     await after.runAll();
     expect(api).toHaveBeenCalledTimes(1);
-    expect(await pokemonIndex(after.runLater)).toHaveLength(5);
-    const saved = await PokemonCacheModel.findById(CACHE_ID).lean();
+    const [url, init] = api.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://pokemon.example/pokemon?full=true");
+    expect(init.headers).toMatchObject({ "X-API-Key": "test-key" });
+    expect(init.headers).not.toHaveProperty("If-None-Match");
+    expect(await ids(after)).toEqual([
+      "RATTATA",
+      "RATTATA_ALOLA",
+      "PIKACHU",
+      "PIKACHU_FALL_2019",
+      "MEWTWO",
+    ]);
+    expect(await savedCopy()).toMatchObject({
+      etag: 'W/"one"',
+      hash: listHash(parsePokemonList(API_LIST)),
+    });
+
+    // Another instance reads the saved list instead of the snapshot, without calling the API.
+    resetPokemonMemory();
+    expect(await ids(after)).toHaveLength(5);
+    expect(after.tasks).toHaveLength(0);
+    expect(api).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the saved copy for an hour, without calling the API", async () => {
+    await save(SAVED_TTL_MS - 60_000);
+    const api = fakeApi(() => Response.json(API_LIST));
+    const after = later();
+    expect(await ids(after)).toEqual(["RATTATA"]);
+    expect(after.tasks).toHaveLength(0);
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it("uses its own snapshot when the saved copy is the same list", async () => {
+    // The saved list isn't read: it would say Rattata.
+    await save(0, { hash: "snapshot-hash" });
+    expect(await ids(later())).toEqual(["SNAPSHOT_MON"]);
+  });
+
+  it("answers with an old copy straight away and refreshes it after the response", async () => {
+    await saveOldCopy();
+    const api = fakeApi(() => Response.json(API_LIST));
+    const after = later();
+    expect(await ids(after)).toEqual(["RATTATA"]);
+    expect(api).not.toHaveBeenCalled();
+    expect(after.tasks).toHaveLength(1);
+
+    await after.runAll();
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(await ids(after)).toHaveLength(5);
+    const saved = await savedCopy();
     expect(saved!.entries).toHaveLength(5);
-    expect(Date.now() - saved!.fetchedAt.getTime()).toBeLessThan(60_000);
+    expect(ageOf(saved!)).toBeLessThan(60_000);
     expect(after.tasks).toHaveLength(0);
   });
 
-  it("keeps using an old copy while the API is down, and tries again an hour later", async () => {
-    await saveOldCopy();
+  it("asks whether there's a newer list, and keeps the one it has when there isn't", async () => {
+    await saveOldCopy({ hash: "rattata", etag: 'W/"one"' });
+    const api = fakeApi(() => new Response(null, { status: 304 }));
+    const after = later();
+    expect(await ids(after)).toEqual(["RATTATA"]);
+    await after.runAll();
+    const [, init] = api.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toMatchObject({ "If-None-Match": 'W/"one"' });
+
+    const saved = await savedCopy();
+    expect(saved).toMatchObject({ hash: "rattata", etag: 'W/"one"' });
+    expect(saved!.entries).toHaveLength(1);
+    expect(ageOf(saved!)).toBeLessThan(60_000);
+    // Asked: nobody asks again for an hour, on this instance or another.
+    vi.useFakeTimers({ now: Date.now() + OLD_MEMORY_MS + 1, toFake: ["Date"] });
+    expect(await ids(after)).toEqual(["RATTATA"]);
+    resetPokemonMemory();
+    expect(await ids(after)).toEqual(["RATTATA"]);
+    expect(after.tasks).toHaveLength(0);
+    expect(api).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't save the same list again when the API sends it anyway", async () => {
+    // One Pokémon under the full list's hash, to see that it isn't written over.
+    await saveOldCopy({ hash: listHash(parsePokemonList(API_LIST)) });
+    fakeApi(() => Response.json(API_LIST, { headers: { etag: 'W/"two"' } }));
+    const after = later();
+    await ids(after);
+    await after.runAll();
+    const saved = await savedCopy();
+    expect(saved!.entries).toHaveLength(1);
+    expect(saved!.etag).toBe('W/"two"');
+    expect(ageOf(saved!)).toBeLessThan(60_000);
+  });
+
+  it.each([
+    ["the snapshot", "SNAPSHOT_MON", async () => {}],
+    ["an old copy", "RATTATA", async () => void (await saveOldCopy())],
+  ])("keeps using %s while the API is down, and tries again later", async (_, id, prepare) => {
+    await prepare();
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     fakeApi(() => new Response("asleep", { status: 503 }));
     const after = later();
-    expect((await pokemonIndex(after.runLater)).map((p) => p.id)).toEqual(["RATTATA"]);
+    expect(await ids(after)).toEqual([id]);
     await after.runAll();
     expect(quiet).toHaveBeenCalled();
-    expect((await pokemonIndex(after.runLater)).map((p) => p.id)).toEqual(["RATTATA"]);
+    expect(await ids(after)).toEqual([id]);
     expect(after.tasks).toHaveLength(0);
 
-    // The memory copy lasts an hour; after that the old saved copy is read and refreshed again.
-    vi.useFakeTimers({ now: Date.now() + MEMORY_TTL_MS + 1, toFake: ["Date"] });
+    vi.useFakeTimers({ now: Date.now() + OLD_MEMORY_MS + 1, toFake: ["Date"] });
     fakeApi(() => Response.json(API_LIST));
-    expect(await pokemonIndex(after.runLater)).toHaveLength(1);
+    expect(await ids(after)).toEqual([id]);
     await after.runAll();
-    expect(await pokemonIndex(after.runLater)).toHaveLength(5);
+    expect(await ids(after)).toHaveLength(5);
   });
 
   it("refreshes in the background by itself when not given a way to run work later", async () => {
@@ -614,18 +683,9 @@ describe("pokemonIndex", () => {
     expect(await pokemonIndex()).toHaveLength(1);
     await vi.waitFor(async () => {
       expect(api).toHaveBeenCalledTimes(1);
-      expect((await PokemonCacheModel.findById(CACHE_ID).lean())!.entries).toHaveLength(5);
+      expect((await savedCopy())!.entries).toHaveLength(5);
+      expect(await pokemonIndex()).toHaveLength(5);
     });
-    expect(await pokemonIndex()).toHaveLength(5);
-  });
-
-  it("says the data is unavailable when there's nothing saved and the API fails", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    fakeApi(() => Response.json({ error: "Missing or invalid API key" }, { status: 401 }));
-    await expect(pokemonIndex()).rejects.toThrow("couldn't be reached");
-    // A later call tries again instead of remembering the failure.
-    fakeApi(() => Response.json(API_LIST));
-    expect(await pokemonIndex()).toHaveLength(5);
   });
 
   it("uses the built-in sample without a key, but never in production", async () => {
@@ -721,9 +781,7 @@ describe("GraphQL", () => {
   });
 
   it("explains when the Pokémon data can't be loaded", async () => {
-    vi.stubEnv("POKEMON_API_KEY", "test-key");
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.stubGlobal("fetch", async () => new Response("asleep", { status: 503 }));
+    vi.stubEnv("NODE_ENV", "production"); // without a key
     const result = await run(`{ pokemonSearch(query: "mew") { id } }`);
     expect(result.errors![0].extensions?.code).toBe("POKEMON_DATA_UNAVAILABLE");
     expect(result.errors![0].message).toBe(

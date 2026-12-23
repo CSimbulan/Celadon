@@ -197,8 +197,13 @@ export interface NoteTagDoc extends Timestamps {
  */
 export interface PokemonCacheDoc {
   _id: string;
+  /** When the API was last asked, whether or not it had anything new. */
   fetchedAt: Date;
   entries: PokemonEntry[];
+  /** `listHash(entries)`: whether this is the list a server already has. */
+  hash?: string | null;
+  /** The API's own version of this list (its ETag), to ask whether there's a newer one. */
+  etag?: string | null;
 }
 
 /**
@@ -535,6 +540,8 @@ const pokemonCacheSchema = new Schema<PokemonCacheDoc>({
   fetchedAt: { type: Date, required: true },
   // Stored as plain data: a few thousand small objects, read and written whole.
   entries: { type: Schema.Types.Mixed, required: true },
+  hash: { type: String, default: null },
+  etag: { type: String, default: null },
 });
 
 const raidBossCacheSchema = new Schema<RaidBossCacheDoc>({
