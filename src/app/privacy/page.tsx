@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 export const dynamic = "force-dynamic";
 
 /** Bump when the text changes in substance (shown under the title). */
-const UPDATED = "December 22, 2026";
+const UPDATED = "December 23, 2026";
 
 /**
  * What Celadon stores, why, who else handles it, and people's rights under Canada's PIPEDA.
@@ -122,9 +122,9 @@ export default function PrivacyPage() {
         <li>Google, only if you choose to sign in with it.</li>
       </ul>
       <p>
-        Pokémon information (names, types and images) comes from our own Pokémon data service, and
-        the current raid bosses from LeekDuck.com through ScrapedDuck; none of your information is
-        sent to them. Your information is stored and processed outside Canada, where it may be
+        Pokémon information (names, types and images) and the current raid bosses, which it reads
+        from LeekDuck.com, come from our own Pokémon data service; none of your information is sent
+        to either. Your information is stored and processed outside Canada, where it may be
         accessible to courts and authorities under local law. We may also disclose information when
         the law requires it.
       </p>

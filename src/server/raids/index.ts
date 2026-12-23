@@ -1,127 +1,140 @@
 // Where the current raid bosses come from, and how they're kept.
 //
-// ScrapedDuck (https://github.com/bigfoott/ScrapedDuck) publishes LeekDuck.com's raid list as a
-// file on GitHub. GitHub allows 5,000 requests an hour per address, and ScrapedDuck asks for one
-// every 5 minutes at most, a credit to both sites, and no paywall or ads on what uses it. Celadon
-// asks about once an hour in all, however many people look:
+// pokemon-go-api's /raids reads LeekDuck.com and picks the rotation that's running. The API sleeps
+// on Render's free plan and can take a minute to wake, so what it answers is kept:
 //   1. in memory on this server instance (10 minutes);
-//   2. in MongoDB (RaidBossCache), shared by every instance: good for an hour;
-//   3. from the feed, by the one instance that claims the refresh. The others keep the saved copy.
-// If the feed can't be reached or comes back empty, the saved copy keeps being used and the feed
-// is tried again after 10 minutes. RAID_FEED=sample uses a made-up rotation instead (dev:memory,
-// tests). Framework-free, like the rest of src/server.
+//   2. in MongoDB (RaidBossCache), shared by every instance;
+//   3. from the API, saving the result to 1 and 2.
+// A copy is good until the next hour starts, because raids change on the hour. An older one is
+// still used straight away, marked `refreshing`, and a newer one is fetched after the response
+// (`runLater`); the page asks again until it's there. Only with nothing saved at all does a
+// request wait for the API. If the API can't be reached, the older copy keeps being used. Without
+// an API key outside production, a made-up rotation is used (development, tests, CI).
+// Framework-free, like the rest of src/server.
 
 import { connectDb } from "../db/connect";
 import { RaidBossCacheModel, type RaidBossCacheDoc } from "../db/models";
+import type { RunLater } from "../pokemon";
+import { fetchFromApi, hasApiKey } from "../pokemon/api";
 import { parseRaidFeed, type FeedBoss } from "./parse";
 import { SAMPLE_RAIDS } from "./sample";
 
-export const RAID_FEED_URL =
-  "https://raw.githubusercontent.com/bigfoott/ScrapedDuck/data/raids.min.json";
+/**
+ * Raids change at the same local time everywhere, so which ones are on depends on where you are.
+ * Celadon keeps one list for everyone, for this time zone.
+ */
+export const RAID_TIME_ZONE = "America/New_York";
 export const RAIDS_MEMORY_MS = 10 * 60 * 1000;
-export const RAIDS_SAVED_MS = 60 * 60 * 1000;
-/** How long to leave the feed alone after a try that failed (or is still going). */
-export const RAIDS_RETRY_MS = 10 * 60 * 1000;
-/** How long an instance keeps an old copy while another one (or a later try) gets a new one. */
+/** How long an instance keeps an old copy before looking for the newer one another has saved. */
 export const RAIDS_OLD_MEMORY_MS = 60 * 1000;
-const FETCH_TIMEOUT_MS = 5_000;
+const HOUR_MS = 60 * 60 * 1000;
 
 /** The saved document's id. Bump it when FeedBoss changes, so older copies aren't used. */
-export const RAID_CACHE_ID = "raids-v1";
+export const RAID_CACHE_ID = "raids-v2";
 
-/** There are no raid bosses to show: nothing saved, and the feed can't be reached. */
+/** There are no raid bosses to show: nothing saved, and the API can't be reached. */
 export class RaidDataUnavailable extends Error {}
 
-export type RaidFeed = { bosses: FeedBoss[]; fetchedAt: Date };
+export type RaidFeed = {
+  bosses: FeedBoss[];
+  fetchedAt: Date;
+  /** This copy is from before the hour, and a newer one is being fetched. */
+  refreshing: boolean;
+};
 
 type State = {
   memory: { feed: RaidFeed; until: number } | null;
   pending: Promise<RaidFeed> | null;
+  /** Whether this instance is already fetching a newer copy in the background. */
+  refreshing: boolean;
 };
 const state = ((globalThis as { __celadonRaids?: State }).__celadonRaids ??= {
   memory: null,
   pending: null,
+  refreshing: false,
 });
 
 /** Forget the in-memory copy (tests). */
 export function resetRaidMemory() {
   state.memory = null;
   state.pending = null;
+  state.refreshing = false;
 }
 
-async function fetchFeed(): Promise<FeedBoss[]> {
-  const res = await fetch(RAID_FEED_URL, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    cache: "no-store",
+/** When the hour a copy was fetched in ends. */
+const freshUntil = (fetchedAt: Date) => (Math.floor(fetchedAt.getTime() / HOUR_MS) + 1) * HOUR_MS;
+
+function remember(feed: RaidFeed): RaidFeed {
+  // A background refresh that already finished has put a newer copy in memory.
+  if (state.memory && state.memory.feed.fetchedAt > feed.fetchedAt) return state.memory.feed;
+  const now = Date.now();
+  const until = feed.refreshing
+    ? now + RAIDS_OLD_MEMORY_MS
+    : Math.min(now + RAIDS_MEMORY_MS, freshUntil(feed.fetchedAt));
+  state.memory = { feed, until };
+  return feed;
+}
+
+/** Fetches the bosses from the API and saves them (MongoDB and this instance's memory). */
+async function refresh(): Promise<RaidFeed> {
+  const query = new URLSearchParams({ timezone: RAID_TIME_ZONE });
+  const bosses = parseRaidFeed(await fetchFromApi(`/raids?${query}`));
+  if (bosses.length === 0) throw new Error("pokemon-go-api returned no raid bosses");
+  const fetchedAt = new Date();
+  await RaidBossCacheModel.updateOne(
+    { _id: RAID_CACHE_ID },
+    { $set: { bosses, fetchedAt } },
+    { upsert: true },
+  );
+  return remember({ bosses, fetchedAt, refreshing: false });
+}
+
+/** Refreshes an old saved copy without making anyone wait (once at a time per instance). */
+function refreshLater(runLater: RunLater) {
+  if (state.refreshing) return;
+  state.refreshing = true;
+  runLater(async () => {
+    try {
+      await refresh();
+    } catch (err) {
+      console.error("[raids] Couldn't refresh the raid bosses:", err);
+    } finally {
+      state.refreshing = false;
+    }
   });
-  if (!res.ok) throw new Error(`ScrapedDuck answered ${res.status}`);
-  const bosses = parseRaidFeed(await res.json());
-  if (bosses.length === 0) throw new Error("ScrapedDuck returned no raid bosses");
-  return bosses;
+}
+
+async function load(runLater: RunLater): Promise<RaidFeed> {
+  await connectDb();
+  const saved = await RaidBossCacheModel.findById(RAID_CACHE_ID).lean<RaidBossCacheDoc>();
+  if (saved) {
+    const refreshing = Date.now() >= freshUntil(saved.fetchedAt);
+    if (refreshing) refreshLater(runLater);
+    return remember({ bosses: saved.bosses, fetchedAt: saved.fetchedAt, refreshing });
+  }
+  try {
+    return await refresh();
+  } catch (err) {
+    console.error("[raids] Couldn't load the raid bosses:", err);
+    throw new RaidDataUnavailable("pokemon-go-api couldn't be reached");
+  }
 }
 
 /**
- * Takes the refresh for this instance, if it's due and no other instance has. Whoever takes it
- * puts the next try off at once, so nobody else asks the feed meanwhile.
+ * The bosses in raids now, as last fetched. `runLater` runs the refresh of an old saved copy after
+ * the response (see RunLater).
  */
-async function claimRefresh(now: number): Promise<boolean> {
-  try {
-    const { matchedCount, upsertedCount } = await RaidBossCacheModel.updateOne(
-      { _id: RAID_CACHE_ID, nextTryAt: { $lte: new Date(now) } },
-      { $set: { nextTryAt: new Date(now + RAIDS_RETRY_MS) } },
-      { upsert: true },
-    );
-    return matchedCount + upsertedCount > 0;
-  } catch (err) {
-    // It's there but not due, so the upsert tried to add it again: someone else has it.
-    if ((err as { code?: number }).code === 11000) return false;
-    throw err;
-  }
-}
-
-const savedFeed = (doc: RaidBossCacheDoc | null): RaidFeed | null =>
-  doc?.fetchedAt && doc.bosses?.length ? { bosses: doc.bosses, fetchedAt: doc.fetchedAt } : null;
-
-async function load(): Promise<{ feed: RaidFeed; until: number }> {
-  await connectDb();
-  const now = Date.now();
-  const saved = savedFeed(
-    await RaidBossCacheModel.findById(RAID_CACHE_ID).lean<RaidBossCacheDoc>(),
-  );
-  if (saved && now - saved.fetchedAt.getTime() < RAIDS_SAVED_MS) {
-    return { feed: saved, until: now + RAIDS_MEMORY_MS };
-  }
-  if (await claimRefresh(now)) {
-    try {
-      const feed = { bosses: await fetchFeed(), fetchedAt: new Date(now) };
-      await RaidBossCacheModel.updateOne(
-        { _id: RAID_CACHE_ID },
-        { $set: { ...feed, nextTryAt: new Date(now + RAIDS_SAVED_MS) } },
-      );
-      return { feed, until: now + RAIDS_MEMORY_MS };
-    } catch (err) {
-      console.error("[raids] Couldn't refresh the raid bosses:", err);
+export async function raidFeed(runLater: RunLater = (task) => void task()): Promise<RaidFeed> {
+  if (!hasApiKey()) {
+    if (process.env.NODE_ENV === "production") {
+      throw new RaidDataUnavailable("POKEMON_API_KEY isn't set");
     }
-  }
-  if (saved) return { feed: saved, until: now + RAIDS_OLD_MEMORY_MS };
-  throw new RaidDataUnavailable("No raid bosses are saved and the feed couldn't be reached");
-}
-
-/** The bosses in raids now, as last fetched. */
-export async function raidFeed(): Promise<RaidFeed> {
-  if (process.env.RAID_FEED === "sample") {
-    return { bosses: parseRaidFeed(SAMPLE_RAIDS), fetchedAt: new Date() };
+    return { bosses: parseRaidFeed(SAMPLE_RAIDS), fetchedAt: new Date(), refreshing: false };
   }
   if (state.memory && Date.now() < state.memory.until) return state.memory.feed;
   // One load at a time: requests arriving together share it.
-  state.pending ??= load()
-    .then((loaded) => {
-      state.memory = loaded;
-      return loaded.feed;
-    })
-    .finally(() => {
-      state.pending = null;
-    });
+  state.pending ??= load(runLater).finally(() => {
+    state.pending = null;
+  });
   return state.pending;
 }

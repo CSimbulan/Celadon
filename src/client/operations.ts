@@ -1065,6 +1065,7 @@ export const RaidBossesQuery = graphql(`
   query RaidBosses {
     raidBosses {
       fetchedAt
+      refreshing
       bosses {
         tier
         boss {

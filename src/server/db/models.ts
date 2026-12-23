@@ -202,16 +202,13 @@ export interface PokemonCacheDoc {
 }
 
 /**
- * The raid bosses last fetched from ScrapedDuck, shared by every server instance (see
- * src/server/raids/index.ts). One document, `_id: RAID_CACHE_ID`; `bosses` and `fetchedAt` are
- * missing until the first fetch works.
+ * The raid bosses last fetched from pokemon-go-api, shared by every server instance (see
+ * src/server/raids/index.ts). One document, `_id: RAID_CACHE_ID`.
  */
 export interface RaidBossCacheDoc {
   _id: string;
-  fetchedAt?: Date;
-  bosses?: FeedBoss[];
-  /** The feed isn't asked again before this. */
-  nextTryAt: Date;
+  fetchedAt: Date;
+  bosses: FeedBoss[];
 }
 
 /**
@@ -542,9 +539,8 @@ const pokemonCacheSchema = new Schema<PokemonCacheDoc>({
 
 const raidBossCacheSchema = new Schema<RaidBossCacheDoc>({
   _id: { type: String, required: true },
-  fetchedAt: { type: Date },
-  bosses: { type: Schema.Types.Mixed },
-  nextTryAt: { type: Date, required: true },
+  fetchedAt: { type: Date, required: true },
+  bosses: { type: Schema.Types.Mixed, required: true },
 });
 
 const raidedBossSchema = new Schema<RaidedBossDoc>(

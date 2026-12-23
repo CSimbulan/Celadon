@@ -40,9 +40,11 @@ export const risingStarHelp: HelpTopic = {
             have their own box.
           </li>
           <li>
-            The list comes from LeekDuck.com and is checked about once an hour, so a new rotation
-            can take a little while to show. What you&apos;ve checked is kept when a boss leaves.
+            The list comes from LeekDuck.com and changes when a rotation starts in Eastern Time (New
+            York), so elsewhere it can be a few hours early or late. If it&apos;s an older list, the
+            page says it&apos;s checking for a newer one and updates by itself.
           </li>
+          <li>What you&apos;ve checked is kept when a boss leaves.</li>
         </HelpList>
       </HelpSection>
 

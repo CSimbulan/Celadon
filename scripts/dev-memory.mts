@@ -4,7 +4,7 @@
 // (npm run dev:memory:email), which keeps BREVO_API_KEY from .env.local so they're really sent.
 // Pokémon come from the built-in sample list unless run with --live-pokemon
 // (npm run dev:memory:pokemon), which keeps POKEMON_API_KEY so the real API is used; tests rely
-// on the sample list. The Rising Star Tracker's raid bosses follow the same switch.
+// on the sample list. The Rising Star Tracker's raid bosses come from the same API or sample.
 //
 // It shuts down everything it started (next dev, next-server, MongoDB) when it's stopped, and
 // also when whatever launched it disappears (an interrupted Playwright run, a closed terminal):
@@ -38,8 +38,6 @@ const child = spawn(process.execPath, [nextBin, "dev", "--port", port], {
     ...(sendEmail ? {} : { BREVO_API_KEY: "" }),
     // The real Pokémon API only when asked for: otherwise the sample list (fast, and what tests expect).
     ...(livePokemon ? {} : { POKEMON_API_KEY: "" }),
-    // Likewise the raid bosses (src/server/raids): a made-up rotation, unless on the real API.
-    RAID_FEED: livePokemon ? "" : "sample",
     // Emailed links and Auth.js callbacks point at this server, whatever .env.local says.
     AUTH_URL: `http://localhost:${port}`,
   },

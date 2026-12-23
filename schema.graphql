@@ -910,7 +910,7 @@ type Query {
   pokemonSearch(limit: Int = 20, query: String!, type: PokemonType): [Pokemon!]!
 
   """
-  The bosses in raids now, as last fetched (about once an hour). RAID_DATA_UNAVAILABLE when there are none saved and the feed can't be reached.
+  The bosses in raids now, as last fetched (once an hour at most, when someone looks). RAID_DATA_UNAVAILABLE when there are none saved and the API can't be reached.
   """
   raidBosses: RaidBossList!
 }
@@ -930,10 +930,13 @@ type RaidBoss {
   name: String!
 }
 
-"""The bosses in raids now, from LeekDuck.com via ScrapedDuck."""
+"""The bosses in raids now, from LeekDuck.com via pokemon-go-api."""
 type RaidBossList {
   bosses: [CurrentRaidBoss!]!
   fetchedAt: String!
+
+  """Whether a newer list is being fetched: ask again in a few seconds."""
+  refreshing: Boolean!
 }
 
 """

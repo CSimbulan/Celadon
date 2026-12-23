@@ -1,18 +1,50 @@
 "use client";
 
 // Raid bosses on the Rising Star Tracker's two views (the table and one account's page): their
-// pictures, checkboxes and cards, saving a check, and the credit for where they come from.
+// pictures, checkboxes and cards, loading them, saving a check, and where they come from.
 
-import { useMutation } from "@apollo/client/react";
+import { useApolloClient, useMutation, useQuery } from "@apollo/client/react";
 import { Check } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { RaidBossesQuery as RaidBossesData, RaidBossFieldsFragment } from "@/gql/graphql";
 import { gameImage, STATUS_ICONS } from "@/lib/game-images";
 import { describeUpdated } from "@/lib/updated";
-import { SetRaidedMutation } from "../operations";
+import { RaidBossesQuery, SetRaidedMutation } from "../operations";
 import { PokemonAvatar } from "./PokemonBadges";
 
 export type RaidBoss = RaidBossFieldsFragment;
 export type CurrentBoss = RaidBossesData["raidBosses"]["bosses"][number];
+
+/** How often, and for how long, to ask for the newer list the server is fetching. */
+const CHECK_EVERY_MS = 5_000;
+const CHECK_FOR_MS = 120_000;
+
+/**
+ * The bosses in raids now. When the server only has an older list, that one shows straight away
+ * and `checking` is true until the newer one has replaced it (the API behind it can take a minute
+ * to wake up) or there's no sign of one.
+ */
+export function useRaidBosses() {
+  const client = useApolloClient();
+  const { data, loading, error } = useQuery(RaidBossesQuery);
+  const refreshing = data?.raidBosses.refreshing ?? false;
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (!refreshing) return;
+    const giveUpAt = Date.now() + CHECK_FOR_MS;
+    const timer = setInterval(() => {
+      if (Date.now() < giveUpAt) {
+        // The answer reaches this page through the cache; a failed try leaves the list alone.
+        client.query({ query: RaidBossesQuery, fetchPolicy: "network-only" }).catch(() => {});
+      } else {
+        clearInterval(timer);
+        setGaveUp(true);
+      }
+    }, CHECK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [client, refreshing]);
+  return { list: data?.raidBosses, loading, error, checking: refreshing && !gaveUp };
+}
 
 /** A boss's picture, with the purple flame on a Shadow one (its picture is the plain one). */
 export function RaidPicture({ boss, size }: { boss: RaidBoss; size: number }) {
@@ -166,24 +198,23 @@ export function useSetRaided(onProblem: (message: string | null) => void) {
 
 const LINK = "text-foreground underline underline-offset-2";
 
-/** Where the bosses come from (ScrapedDuck asks for the credit) and when they were fetched. */
-export function RaidCredit({ fetchedAt }: { fetchedAt: string | undefined }) {
+/** Where the bosses come from and when they were fetched. */
+export function RaidCredit({
+  fetchedAt,
+  checking,
+}: {
+  fetchedAt: string | undefined;
+  /** Whether a newer list is on its way. */
+  checking: boolean;
+}) {
   return (
     <p className="text-muted text-xs">
       Raid bosses from{" "}
       <a href="https://leekduck.com" target="_blank" rel="noreferrer" className={LINK}>
         LeekDuck.com
       </a>
-      , via{" "}
-      <a
-        href="https://github.com/bigfoott/ScrapedDuck"
-        target="_blank"
-        rel="noreferrer"
-        className={LINK}
-      >
-        ScrapedDuck
-      </a>
       .{fetchedAt && ` ${describeUpdated(fetchedAt)}.`}
+      {checking && " Checking for newer ones, which can take a minute."}
     </p>
   );
 }

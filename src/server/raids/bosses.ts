@@ -115,17 +115,22 @@ function known(entry: PokemonEntry, kind: RaidKind): Boss {
   };
 }
 
-/** A boss whose Pokémon isn't in the list: the feed's name, and its picture if it's uploaded. */
+/**
+ * A boss whose Pokémon isn't in the list (a costume in its first raids, say): the feed's name, and
+ * its picture, or the plain Pokémon's while its own isn't uploaded.
+ */
 function unknown(ref: BossRef, name: string): Boss {
   const picture = isPicture(ref.id) ? ref.id : null;
   const dex = picture ? readPicture(picture).dex : 0;
-  const icon = picture ? `${picture}.icon.png` : null;
+  const icon = picture
+    ? [`${picture}.icon.png`, `pm${dex}.icon.png`].find((i) => UPLOADED_ICONS.has(uploadedName(i)))
+    : null;
   return {
     key: bossKey(ref),
     kind: ref.kind,
     name,
     dex,
-    imageUrl: icon && UPLOADED_ICONS.has(uploadedName(icon)) ? pokemonImage(icon) : null,
+    imageUrl: icon ? pokemonImage(icon) : null,
   };
 }
 

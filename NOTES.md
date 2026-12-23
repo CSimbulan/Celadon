@@ -755,19 +755,23 @@ phones, a section at the bottom of the tab dropdown).
   Primal), each its own checkbox: `GOLEM_ALOLA`, `ONIX|SHADOW`. `RaidedBoss` has one document per
   account and boss. The Medals tab's Rising Star number is shown beside the count and never
   changed: Bulbapedia words the medal as different species, so the two can differ.
-- **Where the bosses come from** (`src/server/raids/`): ScrapedDuck's `raids.min.json` on GitHub,
-  which is LeekDuck.com's list. Its rules: at most 5,000 requests an hour per address, no more
-  often than every 5 minutes, credit both sites (`RaidCredit`), no paywall and no ads on what uses
-  it. Celadon asks about once an hour in all: memory (10 minutes) → `RaidBossCache` in MongoDB (an
-  hour, refreshed by the one instance that claims it) → the feed (5 seconds at most). A failed or
-  empty answer keeps the saved copy and waits 10 minutes.
+- **Where the bosses come from** (`src/server/raids/`): pokemon-go-api's `GET /raids`, which reads
+  LeekDuck.com (credited on the page, `RaidCredit`) and picks the rotation that's running. Same
+  key and address as the Pokémon list (`src/server/pokemon/api.ts`). Kept in memory (10 minutes)
+  and in `RaidBossCache` (until the next hour starts, because raids change on the hour). An older
+  copy is served at once as `refreshing`, a newer one is fetched after the response, and the page
+  asks again every 5 seconds for up to 2 minutes (`useRaidBosses`): the API can take a minute to
+  wake. If it can't be reached, the older copy stays.
+- **Time zone**: raids start at the same local time everywhere. There's one list for everyone, for
+  `RAID_TIME_ZONE` (New York), so elsewhere a change shows a few hours early or late.
 - **Matching** (`bosses.ts`): by the picture's name (`pm76.fALOLA` → `GOLEM_ALOLA`) and the
-  "Shadow" in the feed's name. A Pokémon the list doesn't have yet gets a key from the picture
+  "Shadow" in its name. A Pokémon the list doesn't have yet gets a key from the picture
   (`pm1025.fNEW`), never its plain form's; once the list has it, `currentKey` reads the old key as
-  the new one. Pictures are Celadon's own. `MEGAS_WITHOUT_PICTURES` lists Megas that aren't
+  the new one. Pictures are Celadon's own: the plain Pokémon's while a costume's or Mega's isn't
+  uploaded. `MEGAS_WITHOUT_PICTURES` lists Megas that aren't
   uploaded yet, so Add Pokémon still offers them.
-- `RAID_FEED=sample` uses a made-up rotation: `dev:memory`, Vitest and Playwright set it, so tests
-  never ask ScrapedDuck. `dev:memory:pokemon` uses the real feed.
+- Without `POKEMON_API_KEY` outside production, a made-up rotation is used (`sample.ts`):
+  `dev:memory`, Vitest, Playwright and CI. `dev:memory:pokemon` uses the real one.
 - **Saving**: `setRaided` returns the boss, and the page adds it to (or takes it off) the cached
   list itself (`useSetRaided`), so checking a row quickly can't lose a check when answers arrive
   out of order.

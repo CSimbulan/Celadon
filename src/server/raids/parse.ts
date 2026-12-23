@@ -1,5 +1,5 @@
-// Reads ScrapedDuck's raids.json (https://github.com/bigfoott/ScrapedDuck/wiki/Raids): the bosses
-// in raids now, as LeekDuck.com lists them. Only what Celadon uses is kept. Which Pokémon each one
+// Reads pokemon-go-api's /raids: the bosses in raids now, as LeekDuck.com lists them, in the shape
+// of ScrapedDuck's raids.json. Only what Celadon uses is kept. Which Pokémon each one
 // is gets worked out later (bosses.ts), so the saved copy doesn't depend on the Pokémon list.
 
 import { z } from "zod";

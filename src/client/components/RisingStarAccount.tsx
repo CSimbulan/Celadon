@@ -15,7 +15,6 @@ import {
   RAID_CARD_ITEM,
   RAID_CARDS,
   RaidCard,
-  RaidCredit,
   type CurrentBoss,
   type RaidBoss,
   type useSetRaided,
@@ -33,14 +32,15 @@ const NONE: never[] = [];
 export function RisingStarAccount({
   account,
   current,
-  fetchedAt,
+  credit,
   raidsProblem,
   setRaided,
 }: {
   account: { id: string; name: string };
   /** The bosses in raids now, once loaded. */
   current: readonly CurrentBoss[] | undefined;
-  fetchedAt: string | undefined;
+  /** Where they come from and when they were fetched. */
+  credit: ReactNode;
   /** What to show in their place if they couldn't be loaded. */
   raidsProblem: ReactNode;
   setRaided: ReturnType<typeof useSetRaided>;
@@ -138,7 +138,7 @@ export function RisingStarAccount({
           ) : (
             <Loading label="Loading the raid bosses" />
           ))}
-        <RaidCredit fetchedAt={fetchedAt} />
+        {credit}
       </section>
 
       <section aria-labelledby="all-raided" className="flex flex-col gap-3">

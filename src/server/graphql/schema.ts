@@ -890,8 +890,8 @@ async function currentRaids(ctx: Context) {
   // Without the Pokémon list, bosses would get other keys than the ones already checked.
   const lookup = pokemonLookup(await pokemonList(ctx));
   try {
-    const { bosses, fetchedAt } = await raidFeed();
-    return { fetchedAt, bosses: currentBosses(lookup, bosses) };
+    const { bosses, ...feed } = await raidFeed(ctx.runLater);
+    return { ...feed, bosses: currentBosses(lookup, bosses) };
   } catch (err) {
     if (err instanceof RaidDataUnavailable) throw raidsUnavailable();
     throw err;
@@ -1019,6 +1019,7 @@ function buildSchema() {
   const CurrentRaidBossRef = builder.objectRef<{ tier: string; boss: Boss }>("CurrentRaidBoss");
   const RaidBossListRef = builder.objectRef<{
     fetchedAt: Date;
+    refreshing: boolean;
     bosses: { tier: string; boss: Boss }[];
   }>("RaidBossList");
   const SetRaidedPayloadRef = builder.objectRef<{ account: GoAccountDoc; boss: Boss }>(
@@ -1051,9 +1052,12 @@ function buildSchema() {
   });
 
   RaidBossListRef.implement({
-    description: "The bosses in raids now, from LeekDuck.com via ScrapedDuck.",
+    description: "The bosses in raids now, from LeekDuck.com via pokemon-go-api.",
     fields: (t) => ({
       fetchedAt: t.string({ resolve: (l) => iso(l.fetchedAt) }),
+      refreshing: t.exposeBoolean("refreshing", {
+        description: "Whether a newer list is being fetched: ask again in a few seconds.",
+      }),
       bosses: t.field({ type: [CurrentRaidBossRef], resolve: (l) => l.bosses }),
     }),
   });
@@ -1948,8 +1952,8 @@ function buildSchema() {
       raidBosses: t.field({
         type: RaidBossListRef,
         description:
-          "The bosses in raids now, as last fetched (about once an hour). RAID_DATA_UNAVAILABLE " +
-          "when there are none saved and the feed can't be reached.",
+          "The bosses in raids now, as last fetched (once an hour at most, when someone looks). " +
+          "RAID_DATA_UNAVAILABLE when there are none saved and the API can't be reached.",
         resolve: (_root, _args, ctx) => currentRaids(ctx),
       }),
       pokemonCostumes: t.field({

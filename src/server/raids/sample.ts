@@ -1,5 +1,5 @@
-// A made-up raid rotation in the feed's own shape, for tests, CI and `npm run dev:memory`
-// (RAID_FEED=sample), using Pokémon from the sample list (src/server/pokemon/sample.ts) and one
+// A made-up raid rotation in the API's own shape, for tests, CI and `npm run dev:memory` (whenever
+// there's no POKEMON_API_KEY), using Pokémon from the sample list (src/server/pokemon/sample.ts) and one
 // it doesn't have (Bronzor).
 
 const boss = (name: string, tier: string, picture: string) => ({

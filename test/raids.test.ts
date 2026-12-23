@@ -17,11 +17,10 @@ import { withPictures } from "../src/server/pokemon/pictures";
 import { SAMPLE_POKEMON } from "../src/server/pokemon/sample";
 import {
   RAID_CACHE_ID,
-  RAID_FEED_URL,
   RaidDataUnavailable,
   raidFeed,
-  RAIDS_RETRY_MS,
-  RAIDS_SAVED_MS,
+  RAIDS_MEMORY_MS,
+  RAIDS_OLD_MEMORY_MS,
   resetRaidMemory,
 } from "../src/server/raids";
 import {
@@ -33,8 +32,8 @@ import {
 } from "../src/server/raids/bosses";
 import { parseRaidFeed } from "../src/server/raids/parse";
 
-// The Rising Star Tracker: reading ScrapedDuck's feed, asking it about once an hour however many
-// servers are running, and checking bosses through the API. The feed itself is never called.
+// The Rising Star Tracker: reading pokemon-go-api's raid bosses, keeping them so nobody waits for
+// it to wake up, and checking bosses through Celadon's API. pokemon-go-api itself is never called.
 
 let mongo: MongoMemoryServer;
 let ann: string;
@@ -157,6 +156,14 @@ describe("which Pokémon a boss is", () => {
       key: "pm131.fGALARIAN",
       name: "Galarian Lapras",
     });
+    // A costume in its first raids: the plain picture until its own is uploaded.
+    const wooloo = boss("Wooloo wearing Holiday Attire", "1-Star Raids", "pm831.cHOLIDAY_2024");
+    expect(wooloo).toMatchObject({
+      key: "pm831.cHOLIDAY_2024",
+      name: "Wooloo wearing Holiday Attire",
+    });
+    expect(wooloo.imageUrl).toContain("pm831.icon.png");
+    expect(boss("Newmon", "1-Star Raids", "pm9999").imageUrl).toBeNull();
   });
 
   it("reads a key from before the list had the Pokémon as that Pokémon", () => {
@@ -193,113 +200,145 @@ describe("which Pokémon a boss is", () => {
   });
 });
 
-describe("asking the feed", () => {
+describe("asking the API", () => {
   const answer = (...names: string[]) =>
     Response.json(names.map((n) => entry(n, "3-Star Raids", "pm95")));
 
   /** Uses the real path, with fetch replaced. */
-  function stubFeed(respond: () => Response | Promise<Response>) {
-    vi.stubEnv("RAID_FEED", "");
-    const fetch = vi.fn(async () => respond());
+  function stubApi(respond: () => Response | Promise<Response>) {
+    vi.stubEnv("POKEMON_API_KEY", "test-key");
+    vi.stubEnv("POKEMON_API_URL", "https://pokemon.example/");
+    const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+      respond(),
+    );
     vi.stubGlobal("fetch", fetch);
     return fetch;
   }
 
   /** Only the clock: MongoDB's own timers keep running. */
-  function setClock(ms: number) {
-    vi.useFakeTimers({ now: ms, toFake: ["Date"] });
+  function setClock(time: string) {
+    vi.useFakeTimers({ now: new Date(`2026-12-22T${time}Z`), toFake: ["Date"] });
   }
 
-  const names = async () => (await raidFeed()).bosses.map((b) => b.name);
+  /** Holds what would run after the response, like Next's after(). */
+  function later() {
+    const tasks: (() => Promise<void>)[] = [];
+    return {
+      runLater: (task: () => Promise<void>) => void tasks.push(task),
+      count: () => tasks.length,
+      run: async () => {
+        for (const task of tasks.splice(0)) await task();
+      },
+    };
+  }
 
-  it("asks once, then uses memory and the saved copy for an hour", async () => {
-    const start = Date.now();
-    setClock(start);
-    const fetch = stubFeed(() => answer("Onix"));
-    expect(await Promise.all([names(), names()])).toEqual([["Onix"], ["Onix"]]);
-    expect(await names()).toEqual(["Onix"]);
+  const read = async (runLater?: (task: () => Promise<void>) => void) => {
+    const feed = await raidFeed(runLater);
+    return [feed.bosses.map((b) => b.name).join(), feed.refreshing];
+  };
+
+  it("asks with the key and time zone, then keeps the answer until the hour ends", async () => {
+    setClock("14:20:00");
+    const fetch = stubApi(() => answer("Onix"));
+    expect(await Promise.all([read(), read()])).toEqual([
+      ["Onix", false],
+      ["Onix", false],
+    ]);
+    expect(await read()).toEqual(["Onix", false]);
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith(RAID_FEED_URL, expect.anything());
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe("https://pokemon.example/raids?timezone=America%2FNew_York");
+    expect(init.headers).toMatchObject({ "X-API-Key": "test-key" });
 
-    // Another server (nothing in memory) 59 minutes later.
+    // Another server (nothing in memory), just before the hour ends.
     resetRaidMemory();
-    setClock(start + RAIDS_SAVED_MS - 60_000);
-    expect(await names()).toEqual(["Onix"]);
+    setClock("14:59:59");
+    expect(await read()).toEqual(["Onix", false]);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
 
-    resetRaidMemory();
-    setClock(start + RAIDS_SAVED_MS + 1000);
+  it("shows the older copy at once when the hour has ended, and the new one when it's in", async () => {
+    setClock("14:55:00");
+    const fetch = stubApi(() => answer("Onix"));
+    await read();
+
+    // Memory would last 10 minutes, but not past the hour.
+    expect(RAIDS_MEMORY_MS).toBeGreaterThan(5 * 60_000);
+    setClock("15:00:00");
     fetch.mockImplementation(async () => answer("Magneton"));
-    expect(await names()).toEqual(["Magneton"]);
+    const after = later();
+    expect(await read(after.runLater)).toEqual(["Onix", true]);
+    expect(await read(after.runLater)).toEqual(["Onix", true]);
+    expect(after.count()).toBe(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await after.run();
+    expect(await read(after.runLater)).toEqual(["Magneton", false]);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("lets one server refresh while the others keep the saved copy", async () => {
-    const start = Date.now();
-    setClock(start);
-    const fetch = stubFeed(() => answer("Onix"));
-    await names();
-    setClock(start + RAIDS_SAVED_MS + 1000);
-
-    // The first server's fetch waits until the second one has answered.
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    fetch.mockImplementation(async () => {
-      await held;
-      return answer("Magneton");
-    });
-    resetRaidMemory();
-    const first = names();
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-    resetRaidMemory();
-    expect(await names()).toEqual(["Onix"]);
-    release();
-    expect(await first).toEqual(["Magneton"]);
-    expect(fetch).toHaveBeenCalledTimes(2);
+  it("finds the copy another server has fetched meanwhile", async () => {
+    setClock("14:55:00");
+    stubApi(() => answer("Onix"));
+    await read();
+    setClock("15:00:00");
+    const after = later();
+    expect(await read(after.runLater)).toEqual(["Onix", true]);
+    await RaidBossCacheModel.updateOne(
+      { _id: RAID_CACHE_ID },
+      {
+        $set: {
+          bosses: parseRaidFeed([entry("Magneton", "3-Star Raids", "pm82")]),
+          fetchedAt: new Date(),
+        },
+      },
+    );
+    vi.setSystemTime(Date.now() + RAIDS_OLD_MEMORY_MS + 1);
+    expect(await read(after.runLater)).toEqual(["Magneton", false]);
   });
 
   it.each([
-    ["an error", () => new Response("no", { status: 500 })],
+    ["an error", () => new Response("no", { status: 503 })],
     ["an empty list", () => Response.json([])],
     ["something else", () => Response.json({ moved: true })],
     ["nothing at all", () => Promise.reject(new Error("offline"))],
-  ])("keeps the saved copy for 10 minutes after %s", async (_what, broken) => {
+  ])("keeps the older copy after %s, and tries again", async (_what, broken) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const start = Date.now();
-    setClock(start);
-    const fetch = stubFeed(() => answer("Onix"));
-    await names();
+    setClock("14:20:00");
+    const fetch = stubApi(() => answer("Onix"));
+    await read();
 
-    const late = start + RAIDS_SAVED_MS + 1000;
+    setClock("16:00:00");
     fetch.mockImplementation(async () => broken());
-    resetRaidMemory();
-    setClock(late);
-    expect(await names()).toEqual(["Onix"]);
-    expect((await raidFeed()).fetchedAt.getTime()).toBe(start);
-    resetRaidMemory();
-    setClock(late + RAIDS_RETRY_MS - 1000);
-    expect(await names()).toEqual(["Onix"]);
+    const after = later();
+    expect(await read(after.runLater)).toEqual(["Onix", true]);
+    await after.run();
+    expect(await read(after.runLater)).toEqual(["Onix", true]);
+    expect((await raidFeed(after.runLater)).fetchedAt).toEqual(new Date("2026-12-22T14:20:00Z"));
     expect(fetch).toHaveBeenCalledTimes(2);
 
-    resetRaidMemory();
-    setClock(late + RAIDS_RETRY_MS + 1000);
+    vi.setSystemTime(Date.now() + RAIDS_OLD_MEMORY_MS + 1);
     fetch.mockImplementation(async () => answer("Magneton"));
-    expect(await names()).toEqual(["Magneton"]);
+    await read(after.runLater);
+    await after.run();
+    expect(await read(after.runLater)).toEqual(["Magneton", false]);
   });
 
-  it("says so when nothing is saved and the feed can't be reached", async () => {
+  it("says so when nothing is saved and the API can't be reached", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    stubFeed(() => new Response("no", { status: 500 }));
+    const fetch = stubApi(() => new Response("no", { status: 404 }));
     await expect(raidFeed()).rejects.toBeInstanceOf(RaidDataUnavailable);
-    resetRaidMemory();
-    expect(await errorCode(ann, `{ raidBosses { fetchedAt } }`)).toBe("RAID_DATA_UNAVAILABLE");
-    expect((await RaidBossCacheModel.findById(RAID_CACHE_ID).lean())?.bosses).toBeUndefined();
+    expect(await RaidBossCacheModel.countDocuments()).toBe(0);
+    // It isn't put off: the next visit tries again.
+    fetch.mockImplementation(async () => answer("Onix"));
+    expect(await read()).toEqual(["Onix", false]);
   });
 
-  it("never asks with RAID_FEED=sample", async () => {
-    const fetch = stubFeed(() => answer("Onix"));
-    vi.stubEnv("RAID_FEED", "sample");
+  it("uses the sample without a key, but never in production", async () => {
+    const fetch = stubApi(() => answer("Onix"));
+    vi.stubEnv("POKEMON_API_KEY", " ");
     expect((await raidFeed()).bosses.length).toBeGreaterThan(5);
+    vi.stubEnv("NODE_ENV", "production");
+    await expect(raidFeed()).rejects.toBeInstanceOf(RaidDataUnavailable);
     expect(fetch).not.toHaveBeenCalled();
   });
 });
@@ -342,8 +381,9 @@ describe("checking bosses", () => {
   it("gives the current bosses", async () => {
     const { raidBosses } = await run(
       ann,
-      `{ raidBosses { fetchedAt bosses { tier boss { key name kind imageUrl } } } }`,
+      `{ raidBosses { fetchedAt refreshing bosses { tier boss { key name kind imageUrl } } } }`,
     );
+    expect(raidBosses.refreshing).toBe(false);
     const byKey = new Map(raidBosses.bosses.map((b: Data) => [b.boss.key, b]));
     expect(byKey.get("LAPRAS|SHADOW")).toMatchObject({
       tier: "3-Star",

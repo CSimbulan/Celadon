@@ -15,15 +15,13 @@
 import type { PokemonEntry } from "../../lib/pokemon";
 import { connectDb } from "../db/connect";
 import { PokemonCacheModel } from "../db/models";
+import { fetchFromApi, hasApiKey } from "./api";
 import { parsePokemonList } from "./parse";
 import { withPictures } from "./pictures";
 import { SAMPLE_POKEMON } from "./sample";
 
 export const MEMORY_TTL_MS = 60 * 60 * 1000;
 export const SAVED_TTL_MS = 24 * 60 * 60 * 1000;
-/** Long enough for Render's free plan to wake up. */
-const FETCH_TIMEOUT_MS = 120_000;
-const DEFAULT_API_URL = "https://pokemon-go-api.onrender.com";
 
 /** The Pokémon list can't be loaded at all (no saved copy and the API is unreachable). */
 export class PokemonDataUnavailable extends Error {}
@@ -55,15 +53,8 @@ export function resetPokemonMemory() {
   state.refreshing = false;
 }
 
-async function fetchFromApi(): Promise<PokemonEntry[]> {
-  const base = (process.env.POKEMON_API_URL?.trim() || DEFAULT_API_URL).replace(/\/$/, "");
-  const res = await fetch(`${base}/pokemon?full=true`, {
-    headers: { "X-API-Key": process.env.POKEMON_API_KEY!, accept: "application/json" },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`pokemon-go-api answered ${res.status}`);
-  const entries = parsePokemonList(await res.json());
+async function fetchList(): Promise<PokemonEntry[]> {
+  const entries = parsePokemonList(await fetchFromApi("/pokemon?full=true"));
   if (entries.length === 0) throw new Error("pokemon-go-api returned no Pokémon");
   return entries;
 }
@@ -91,7 +82,7 @@ function serve(entries: readonly PokemonEntry[]): PokemonEntry[] {
 
 /** Fetches a fresh list from the API and saves it (MongoDB and this instance's memory). */
 async function refresh(): Promise<PokemonEntry[]> {
-  const fetched = await fetchFromApi();
+  const fetched = await fetchList();
   await PokemonCacheModel.updateOne(
     { _id: CACHE_ID },
     { $set: { entries: fetched, fetchedAt: new Date() } },
@@ -118,7 +109,7 @@ function refreshLater(runLater: RunLater) {
 }
 
 async function load(runLater: RunLater): Promise<PokemonEntry[]> {
-  if (!process.env.POKEMON_API_KEY?.trim()) {
+  if (!hasApiKey()) {
     if (process.env.NODE_ENV === "production") {
       throw new PokemonDataUnavailable("POKEMON_API_KEY isn't set");
     }

@@ -6,14 +6,14 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { RisingStarQuery as RisingStarData } from "@/gql/graphql";
 import { bossGroups } from "@/lib/raids";
 import { risingStarHelp } from "../help/tools";
-import { RaidBossesQuery, RisingStarQuery } from "../operations";
+import { RisingStarQuery } from "../operations";
 import { useAccountsOnlySearch } from "./AccountSearch";
 import { useBulkFilter } from "./BulkToggle";
 import { GroupedRows, TableDragContext, TABLE_NAME_WIDTH, useTableDrag } from "./DraggableRows";
 import { groupStripStyle, useGroupInfo } from "./Groups";
 import { HeadingRow } from "./Help";
 import { Loading } from "./Loading";
-import { RaidCheck, RaidCredit, RaidPicture, useSetRaided } from "./RaidBosses";
+import { RaidCheck, RaidCredit, RaidPicture, useRaidBosses, useSetRaided } from "./RaidBosses";
 import { RisingStarAccount } from "./RisingStarAccount";
 import { usePageScope } from "./Scope";
 import { SortBy, usePageSort } from "./SortBy";
@@ -32,7 +32,7 @@ const NONE: never[] = [];
  */
 export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
   const { data, loading, error } = useQuery(RisingStarQuery);
-  const raids = useQuery(RaidBossesQuery);
+  const raids = useRaidBosses();
   const [problem, setProblem] = useState<string | null>(null);
   const setRaided = useSetRaided(setProblem);
 
@@ -49,8 +49,8 @@ export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
 
   // By raid level, hardest first, then the Shadow ones.
   const current = useMemo(
-    () => bossGroups(raids.data?.raidBosses.bosses ?? NONE).flatMap((group) => group.bosses),
-    [raids.data],
+    () => bossGroups(raids.list?.bosses ?? NONE).flatMap((group) => group.bosses),
+    [raids.list],
   );
   const keys = useMemo(() => new Set(current.map((c) => c.boss.key)), [current]);
   const raidedNow = useCallback(
@@ -85,6 +85,7 @@ export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
   const raidsProblem = raids.error && (
     <Alert tone="error">Couldn&apos;t load the current raid bosses: {raids.error.message}</Alert>
   );
+  const credit = <RaidCredit fetchedAt={raids.list?.fetchedAt} checking={raids.checking} />;
 
   return (
     <div className="flex flex-col gap-6">
@@ -110,8 +111,8 @@ export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
           <RisingStarAccount
             key={single.id}
             account={single}
-            current={raids.data?.raidBosses.bosses}
-            fetchedAt={raids.data?.raidBosses.fetchedAt}
+            current={raids.list?.bosses}
+            credit={credit}
             raidsProblem={raidsProblem}
             setRaided={setRaided}
           />
@@ -134,7 +135,7 @@ export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
             {!pageScope.scoped && bulk.toggle}
           </div>
           {raidsProblem}
-          {raids.loading && !raids.data && <Loading label="Loading the raid bosses" />}
+          {raids.loading && !raids.list && <Loading label="Loading the raid bosses" />}
 
           {accounts.length === 0 ? (
             <p className="text-muted border-border rounded-xl border border-dashed p-6 text-center text-sm">
@@ -240,7 +241,7 @@ export function RisingStarTracker({ scopeId }: { scopeId?: string } = {}) {
               </TableDragContext>
             </div>
           )}
-          <RaidCredit fetchedAt={raids.data?.raidBosses.fetchedAt} />
+          {credit}
         </>
       ) : null}
     </div>
