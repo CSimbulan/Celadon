@@ -59,8 +59,20 @@ type Column = {
 /** Number columns sit a little closer together than the others, so the table fits 1440px. */
 const NUMBER_PADDING = "px-1.5";
 
-/** The size of a picture heading (Rare Candy), in CSS pixels. */
-const HEADING_IMAGE = 28;
+/**
+ * The box a picture heading (the counts) is fitted into, in CSS pixels. The pictures are trimmed
+ * of the empty space around them first, so they all look the same size: round ones are as tall as
+ * the box, and the raid passes, which are wide, get the extra width. It just fits a `min-w-12`
+ * column.
+ */
+const HEADING_IMAGE = { width: 36, height: 28 };
+
+/**
+ * A soft dark edge round a picture heading, so the green and blue raid passes stand out on the
+ * light themes' green and blue headers (it can't be seen on the dark themes, which don't need it).
+ */
+const HEADING_IMAGE_EDGE =
+  "[filter:drop-shadow(0_0_1px_rgb(0_0_0/0.6))_drop-shadow(0_0_1px_rgb(0_0_0/0.6))]";
 
 const COLUMNS: Column[] = [
   { key: "name", label: "Name", sortKey: "name", className: "min-w-36" },
@@ -69,15 +81,15 @@ const COLUMNS: Column[] = [
   { key: "friendCode", label: "Friend Code", className: "min-w-40" },
   { key: "referralCode", label: "Referral Code", wrap: true, className: "min-w-24" },
   // The table fills the page, so columns grow on wide screens. These are their smallest sizes:
-  // the counts' headings wrap (Remote Raid Passes onto three lines) and their numbers set the
-  // width, so the table still fits a 1440px screen with the side nav open (with room to spare:
-  // CI's Linux fonts are a little wider). A bigger number widens its column.
+  // the counts' headings are pictures and their numbers set the width, so the table still fits a
+  // 1440px screen with the side nav open (with room to spare: CI's Linux fonts are a little
+  // wider). A bigger number widens its column.
   {
     key: "raidPasses",
     label: "Raid Passes",
     sortKey: "raidPasses",
     numeric: true,
-    wrap: true,
+    image: ITEM_ICONS.raidPasses,
     className: "min-w-12",
   },
   {
@@ -85,7 +97,7 @@ const COLUMNS: Column[] = [
     label: "Remote Raid Passes",
     sortKey: "remoteRaidPasses",
     numeric: true,
-    wrap: true,
+    image: ITEM_ICONS.remoteRaidPasses,
     className: "min-w-12",
   },
   {
@@ -93,7 +105,7 @@ const COLUMNS: Column[] = [
     label: "Max Particles",
     sortKey: "maxParticles",
     numeric: true,
-    wrap: true,
+    image: ITEM_ICONS.maxParticles,
     className: "min-w-12",
   },
   {
@@ -101,7 +113,7 @@ const COLUMNS: Column[] = [
     label: "Coins",
     sortKey: "coins",
     numeric: true,
-    wrap: true,
+    image: ITEM_ICONS.coins,
     className: "min-w-12",
   },
   {
@@ -369,12 +381,12 @@ function SortButton({
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element -- Cloudinary sizes it (src/lib/game-images.ts)
         <img
-          src={gameImage(image, { width: HEADING_IMAGE })}
+          src={gameImage(image, { width: HEADING_IMAGE.width, trim: true })}
           alt={label}
           title={label}
-          width={HEADING_IMAGE}
-          height={HEADING_IMAGE}
-          className="shrink-0 object-contain"
+          // A style, because Tailwind's own "height: auto" beats a height attribute.
+          style={HEADING_IMAGE}
+          className={`shrink-0 object-contain ${HEADING_IMAGE_EDGE}`}
         />
       ) : (
         label
