@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // Checking one medal or raid boss off for many accounts from its column header: who's listed, who's
 // left alone, Undo, and the unselected accounts being remembered. zz01 is a bulk account.
@@ -30,13 +30,17 @@ async function signIn(page: Page, project: string, path: string) {
   return ids;
 }
 
+/** An account's row in the dialog. (Its checkbox's own name starts with the team's emblem.) */
+const rowOf = (dialog: Locator, account: string) =>
+  dialog.getByRole("list", { name: "Accounts" }).getByRole("listitem").filter({ hasText: account });
+
 test("check a raid boss off for many accounts, and undo it", async ({ page }, testInfo) => {
   await signIn(page, testInfo.project.name, "/tools/risingstar");
   await page.reload();
   const box = (account: string) =>
     page.getByRole("checkbox", { name: `Ho-Oh for ${account}`, exact: true });
   const dialog = page.getByRole("dialog", { name: "Check Off Ho-Oh" });
-  const pick = (name: string) => dialog.getByRole("checkbox", { name: new RegExp(`^${name}`) });
+  const pick = (name: string) => rowOf(dialog, name).getByRole("checkbox");
   const open = () => page.getByRole("button", { name: "Check Off Ho-Oh", exact: true }).click();
 
   // Misty has it already; the hidden bulk account isn't listed.
@@ -88,7 +92,7 @@ test("check a medal off for many accounts without lowering any", async ({ page }
   const cell = (account: string) =>
     page.getByRole("button", { name: `Jogger for ${account}`, exact: true });
   const dialog = page.getByRole("dialog", { name: "Check Off Jogger" });
-  const pick = (name: string) => dialog.getByRole("checkbox", { name: new RegExp(`^${name}`) });
+  const pick = (name: string) => rowOf(dialog, name).getByRole("checkbox");
   const open = () => page.getByRole("button", { name: "Check Off Jogger", exact: true }).click();
 
   // Platinum is picked to start with. A lower rank leaves the ones already past it alone.
@@ -124,7 +128,11 @@ test("check a medal off for many accounts without lowering any", async ({ page }
   await dialog.getByRole("button", { name: "Check Off 1 Account" }).click();
   await expect(cell("Brock")).toContainText("Platinum");
   await expect(cell("Ash")).toContainText("4,210");
-  await page.getByRole("combobox", { name: "Search" }).fill("misty");
+  await page.getByRole("combobox", { name: "Search" }).fill("mis");
+  await page
+    .getByRole("listbox", { name: "Suggestions" })
+    .getByRole("option", { name: /^Misty/ })
+    .click();
   await expect(cell("Brock")).toHaveCount(0);
   await open();
   await expect(dialog.getByRole("checkbox")).toHaveCount(1);

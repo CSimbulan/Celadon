@@ -135,7 +135,8 @@ test("set progress, see tiers, fix targets, add a medal and add a Medal note", a
   // It has no targets to change, so its name leads to no editor.
   await page.getByRole("button", { name: "Check Off Legacy 50" }).click();
   const legacyOff = page.getByRole("dialog", { name: "Check Off Legacy 50" });
-  await expect(legacyOff.getByText("Level 44")).toBeVisible();
+  // Ash's level, in the account list (Level 44 is one of the buttons above it too).
+  await expect(legacyOff.getByRole("listitem")).toContainText("Level 44");
   await expect(legacyOff.getByRole("button", { name: "Edit Medal" })).toHaveCount(0);
   await legacyOff.getByRole("button", { name: "Cancel" }).click();
   await expect(legacyOff).toBeHidden();
