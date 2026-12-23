@@ -137,11 +137,27 @@ test("counts show when they last changed; the table fits a 1440px screen", async
     "Rare Candy XL": "9999",
   });
 
-  // Rare Candy entered when adding counts as updated then; its heading is a picture.
+  // Rare Candy entered when adding counts as updated then.
   const candy = page.getByRole("button", { name: "Rare Candy for WWWWWWWWWWWWWWW: 9999. Edit" });
   await candy.hover();
   await expect(candy).toHaveAttribute("title", /^Updated just now \(/);
-  await expect(page.getByRole("img", { name: "Rare Candy XL", exact: true })).toBeVisible();
+
+  // Every count's heading is a picture that keeps its name, in a box of the same size.
+  for (const name of [
+    "Raid Passes",
+    "Remote Raid Passes",
+    "Max Particles",
+    "Coins",
+    "Rare Candy",
+    "Rare Candy XL",
+  ]) {
+    const picture = page
+      .getByRole("columnheader", { name, exact: true })
+      .getByRole("img", { name, exact: true });
+    await expect(picture).toHaveAttribute("title", name);
+    const box = await picture.boundingBox();
+    expect([box?.width, box?.height]).toEqual([36, 28]);
+  }
 
   // Coins were left at 0, so they've never been updated; a new number stamps the time.
   const coins = page.getByRole("button", { name: "Coins for WWWWWWWWWWWWWWW: 0. Edit" });

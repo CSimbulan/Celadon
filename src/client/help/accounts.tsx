@@ -78,8 +78,9 @@ export const accountsHelp: HelpTopic = {
 
       <HelpSection title="Sorting">
         <p>
-          Click a column heading to sort by it, and again to flip the direction. The last two
-          headings are pictures of Rare Candy and Rare Candy XL (hover for the name). Level and the
+          Click a column heading to sort by it, and again to flip the direction. The counts&apos;
+          headings are pictures (hover for the name), in this order: Raid Passes (green), Remote
+          Raid Passes (blue), Max Particles, Coins, Rare Candy and Rare Candy XL. Level and the
           counts start with the biggest first; teams go Mystic, Valor, Instinct, No Team.{" "}
           <Ui>Your Order</Ui> goes back to your own order, which you set by dragging. The sort is
           remembered on this device, and other tabs can follow it with <Ui>Same as Accounts</Ui>.
