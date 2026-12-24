@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Unown" };
 export default async function UnownPage() {
   const user = await requireUser("/unown");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/unown">
       <UnownTracker />
     </AppShell>
   );

@@ -15,7 +15,7 @@ export default async function LuckyScopedPage({ params }: Props) {
   if (!isScopeId(id)) notFound();
   const user = await requireUser(`/lucky/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/lucky/${id}`}>
       <LuckyChart scopeId={id} />
     </AppShell>
   );

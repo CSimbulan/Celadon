@@ -25,7 +25,7 @@ export default async function BattleTypeScopedPage({ params, searchParams }: Pro
   if (!type || !isScopeId(id)) notFound();
   const user = await requireUser(`/battle/${partyTypeSlug(type)}/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/battle/${partyTypeSlug(type)}/${id}`}>
       <BattleTypeView
         type={type}
         scopeId={id}

@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Rising Star Tracker" };
 export default async function RisingStarPage() {
   const user = await requireUser("/tools/risingstar");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/tools/risingstar">
       <RisingStarTracker />
     </AppShell>
   );

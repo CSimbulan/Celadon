@@ -93,8 +93,9 @@ export default function PrivacyPage() {
       <p>
         Your browser also remembers display choices on each device: your color theme, how each page
         is sorted and viewed (for example List or Cards), whether bulk accounts are shown, and what
-        the side menu has open or hidden. They stay in your browser&apos;s storage and are never
-        sent to us.
+        the side menu has open or hidden. It also notes the time of your latest edit, so that a page
+        opened right after it shows the new value. All of this stays in your browser&apos;s storage
+        and is never sent to us.
       </p>
 
       <LegalHeading>How we use it</LegalHeading>

@@ -451,6 +451,13 @@ html[data-side-nav-bulk="closed"] [data-side-nav-chevron="bulk"] {
   position: fixed;
   inset: var(--app-header-height, 3.5rem) 0 0 0;
   pointer-events: none;
+  /* Most pages have their data by then, so it only shows when there's really something to wait for. */
+  animation: loading-appear 0.2s 0.4s both;
+}
+@keyframes loading-appear {
+  from {
+    opacity: 0;
+  }
 }
 @media (min-width: 64rem) {
   html:not([data-side-nav-open="closed"]) .loading-area {

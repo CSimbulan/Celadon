@@ -23,7 +23,7 @@ export default async function FeedbackPage({
   const { from } = await searchParams;
   const fromPath = safeReturnPath(from);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/feedback">
       <div className="max-w-2xl">
         <PageTitle
           title="Send Feedback"

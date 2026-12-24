@@ -15,7 +15,7 @@ export default async function HomeScopedPage({ params }: Props) {
   if (!isScopeId(id)) notFound();
   const user = await requireUser(`/home/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/home/${id}`}>
       <HomeTab scopeId={id} />
     </AppShell>
   );

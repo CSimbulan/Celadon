@@ -15,7 +15,7 @@ export default async function WishlistOwnPage({ params }: Props) {
   if (!isScopeId(pageId)) notFound();
   const user = await requireUser(`/wishlist/pages/${pageId}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/wishlist/pages/${pageId}`}>
       <WishlistTracker pageId={pageId} />
     </AppShell>
   );

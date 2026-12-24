@@ -15,7 +15,7 @@ export default async function WishlistScopedPage({ params }: Props) {
   if (!isScopeId(id)) notFound();
   const user = await requireUser(`/wishlist/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/wishlist/${id}`}>
       <WishlistTracker scopeId={id} />
     </AppShell>
   );

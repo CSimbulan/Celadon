@@ -171,6 +171,33 @@ same-site paths pass `safeReturnPath`. After sign-in people land on `HOME_PATH` 
 - The account menu's Sign Out calls the server action directly: a `<form>` inside a Headless UI
   menu item is unmounted before it submits.
 
+## Loading a page's data (`src/server/page-data.ts`, `src/client/page-queries.ts`)
+
+- On a full page load, the server starts the page's queries itself and streams each answer right
+  behind the page in the same response, so the browser doesn't come back for them. `AppShell` gets
+  the page's own `path`; `pageQueries(path)` lists what it needs. **Give a new page its queries
+  there** (a unit test covers tabs and tools). Without them it still works, but shows Loading while
+  it asks the API.
+- Pages still use `useQuery`. `answerFromPage` (`src/client/apollo/client.ts`) answers their first
+  questions with what came along: once each, for 10 seconds, and never after an edit. A query that
+  failed or took over 3 seconds comes as null, and the page asks the API as usual.
+- The server only does this for page loads (`Sec-Fetch-Dest: document`), when the browser has
+  nothing yet. Inside the app, a click on a link starts the next page's queries at once
+  (`preparePage`, from `Providers`), and questions wait for edits still being saved
+  (`askAfterEdits`): otherwise an older answer could undo what was just changed on screen.
+- A page refreshed while an edit is still being saved can come with the value from before it. So
+  the browser keeps until when it was saving (`celadon-editing-until` in localStorage), and a page
+  that started loading before then ignores what came along and asks the API (`editedDuringLoad`).
+- Pages are still rendered on the server as Loading, on purpose: what they show depends on the
+  device (time zone, saved sorting and views). `Loading` stays invisible for its first 0.4 seconds.
+- Answers travel as JSON text, not objects: React goes through objects value by value, which made
+  Home (1.5 MB) slower than asking the API. Home's tracker sections are `later`, after the rest.
+- In development the queries run outside React's render (`src/server/outside-render.ts`): there it
+  records a stack trace for every promise, which made Home take 6 seconds.
+- To measure a change here, use a production build with a throwaway database and look for real
+  content, such as an account's name: `next dev` is mostly script loading, and an error message
+  also ends Loading.
+
 ## GraphQL limits (`src/server/graphql/limits.ts`, `yoga.ts`)
 
 - `queryLimitsRule` refuses (`QUERY_TOO_LARGE`) an operation deeper than 10 fields, with more than

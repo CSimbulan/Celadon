@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Wishlist" };
 export default async function WishlistPage() {
   const user = await requireUser("/wishlist");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/wishlist">
       <WishlistTracker />
     </AppShell>
   );

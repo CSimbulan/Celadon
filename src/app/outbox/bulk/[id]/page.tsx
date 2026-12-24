@@ -15,7 +15,7 @@ export default async function BulkOutboxScopedPage({ params }: Props) {
   if (!isScopeId(id)) notFound();
   const user = await requireUser(`/outbox/bulk/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/outbox/bulk/${id}`}>
       <Outbox bulk scopeId={id} />
     </AppShell>
   );

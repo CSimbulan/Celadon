@@ -15,7 +15,7 @@ export default async function GeneralScopedPage({ params }: Props) {
   if (!isScopeId(id)) notFound();
   const user = await requireUser(`/accounts/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/accounts/${id}`}>
       <GeneralTab scopeId={id} />
     </AppShell>
   );

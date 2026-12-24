@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Bulk Outbox" };
 export default async function BulkOutboxPage() {
   const user = await requireUser("/outbox/bulk");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/outbox/bulk">
       <Outbox bulk />
     </AppShell>
   );

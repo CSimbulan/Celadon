@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Tools" };
 export default async function ToolsPage() {
   const user = await requireUser("/tools");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/tools">
       <PageTitle
         title="Tools"
         help={toolsHelp}

@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Outbox" };
 export default async function OutboxPage() {
   const user = await requireUser("/outbox");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/outbox">
       <Outbox />
     </AppShell>
   );

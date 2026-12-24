@@ -1,5 +1,6 @@
 import { isValidObjectId } from "mongoose";
 import { redirect } from "next/navigation";
+import type { HomeSection } from "../../lib/home";
 import { signInPath } from "../../lib/return-path";
 import { connectDb } from "../db/connect";
 import { UserModel, type UserDoc } from "../db/models";
@@ -12,6 +13,8 @@ export type SignedInUser = {
   image: string | null;
   /** Whether their email is confirmed (false shows the confirm-your-email banner). */
   verified: boolean;
+  /** The Home sections they hide, so the server knows which data Home needs. */
+  hiddenSections: HomeSection[];
 };
 
 /** The user a session id belongs to, or null if there's no such user in this database. */
@@ -48,5 +51,6 @@ export async function requireUser(from?: string): Promise<SignedInUser> {
     name: user.name,
     image: user.image,
     verified: session.user.verified,
+    hiddenSections: user.homeSettings?.hiddenSections ?? [],
   };
 }

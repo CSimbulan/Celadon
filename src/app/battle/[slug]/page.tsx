@@ -30,7 +30,7 @@ export default async function BattleSlugPage({ params, searchParams }: Props) {
   if (type) {
     const user = await requireUser(`/battle/${partyTypeSlug(type)}`);
     return (
-      <AppShell user={user}>
+      <AppShell user={user} path={`/battle/${partyTypeSlug(type)}`}>
         <BattleTypeView
           type={type}
           openPokemon={typeof pokemon === "string" ? pokemon : undefined}
@@ -41,7 +41,7 @@ export default async function BattleSlugPage({ params, searchParams }: Props) {
   if (!isScopeId(slug)) notFound();
   const user = await requireUser(`/battle/${slug}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/battle/${slug}`}>
       <BattleParties scopeId={slug} />
     </AppShell>
   );

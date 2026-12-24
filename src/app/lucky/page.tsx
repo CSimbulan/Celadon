@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Lucky Chart" };
 export default async function LuckyPage() {
   const user = await requireUser("/lucky");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/lucky">
       <LuckyChart />
     </AppShell>
   );

@@ -15,7 +15,7 @@ export default async function MedalsScopedPage({ params }: Props) {
   if (!isScopeId(id)) notFound();
   const user = await requireUser(`/medals/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/medals/${id}`}>
       <MedalsTracker scopeId={id} />
     </AppShell>
   );

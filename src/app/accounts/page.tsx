@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Accounts" };
 export default async function AccountsPage() {
   const user = await requireUser("/accounts");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/accounts">
       <GeneralTab />
     </AppShell>
   );

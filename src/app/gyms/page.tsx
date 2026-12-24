@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Gyms" };
 export default async function GymsPage() {
   const user = await requireUser("/gyms");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/gyms">
       <GymsTracker />
     </AppShell>
   );

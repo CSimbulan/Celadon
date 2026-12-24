@@ -15,7 +15,7 @@ export default async function GymsScopedPage({ params }: Props) {
   if (!isScopeId(id)) notFound();
   const user = await requireUser(`/gyms/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/gyms/${id}`}>
       <GymsTracker scopeId={id} />
     </AppShell>
   );

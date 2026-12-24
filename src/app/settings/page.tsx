@@ -39,7 +39,7 @@ export default async function SettingsPage({
   const email = contactEmail();
 
   return (
-    <AppShell user={sessionUser}>
+    <AppShell user={sessionUser} path="/settings">
       <div className="max-w-2xl">
         <PageTitle title="Settings" help={settingsHelp} />
 

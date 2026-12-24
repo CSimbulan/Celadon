@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { SignedInUser } from "@/server/auth/session";
+import { loadPageData } from "@/server/page-data";
 import { HOME_PATH } from "@/lib/return-path";
 import type { HelpTopic } from "../help/parts";
 import { ConfirmEmailBanner } from "./AuthForms";
@@ -14,11 +15,19 @@ import { UserMenu } from "./UserMenu";
 /**
  * The frame of every signed-in page: the top bar (side menu button, logo, dashboard tabs, account
  * menu), the confirm-your-email banner when needed, then the side nav (groups and accounts) beside
- * the page.
+ * the page. `path` is the page's own path: its data is sent along with it (see page-data.ts).
  */
-export function AppShell({ user, children }: { user: SignedInUser; children: ReactNode }) {
+export async function AppShell({
+  user,
+  path,
+  children,
+}: {
+  user: SignedInUser;
+  path: string;
+  children: ReactNode;
+}) {
   return (
-    <Providers userId={user.id}>
+    <Providers userId={user.id} pageData={await loadPageData(user, path)}>
       <SideNavProvider>
         <div className="flex min-h-dvh flex-col">
           <header data-app-header className="border-border bg-surface sticky top-0 z-10 border-b">

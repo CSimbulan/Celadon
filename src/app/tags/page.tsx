@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Tags" };
 export default async function TagsPage() {
   const user = await requireUser("/tags");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/tags">
       <div className="max-w-2xl">
         <PageTitle
           title="Tags"

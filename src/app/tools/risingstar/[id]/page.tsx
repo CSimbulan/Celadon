@@ -15,7 +15,7 @@ export default async function RisingStarScopedPage({ params }: Props) {
   if (!isScopeId(id)) notFound();
   const user = await requireUser(`/tools/risingstar/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/tools/risingstar/${id}`}>
       <RisingStarTracker scopeId={id} />
     </AppShell>
   );

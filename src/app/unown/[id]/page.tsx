@@ -15,7 +15,7 @@ export default async function UnownScopedPage({ params }: Props) {
   if (!isScopeId(id)) notFound();
   const user = await requireUser(`/unown/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/unown/${id}`}>
       <UnownTracker scopeId={id} />
     </AppShell>
   );

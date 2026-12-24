@@ -51,6 +51,7 @@ export const PAGES_BY_FILE: Record<string, string[]> = {
   notes: ["/tags", "/gyms"],
   outbox: ["/outbox"],
   "outbox-bulk": ["/outbox", "/outbox/bulk"],
+  "page-data": ["/home", "/gyms"],
   pokemon: ["/dev/pokemon"],
   "side-nav": ["/outbox", "/outbox/000000000000000000000000", "/lucky/000000000000000000000000"],
   theme: ["/settings"],

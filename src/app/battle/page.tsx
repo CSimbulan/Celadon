@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Battle Parties" };
 export default async function BattlePage() {
   const user = await requireUser("/battle");
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/battle">
       <BattleParties />
     </AppShell>
   );

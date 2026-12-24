@@ -18,7 +18,7 @@ export default async function PokemonPickerPage() {
     ? "pokemon-go-api (live)"
     : "the built-in sample list (no POKEMON_API_KEY)";
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path="/dev/pokemon">
       <PokemonPickerPreview source={source} />
     </AppShell>
   );

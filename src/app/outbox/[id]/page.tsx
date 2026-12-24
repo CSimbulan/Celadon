@@ -15,7 +15,7 @@ export default async function OutboxScopedPage({ params }: Props) {
   if (!isScopeId(id)) notFound();
   const user = await requireUser(`/outbox/${id}`);
   return (
-    <AppShell user={user}>
+    <AppShell user={user} path={`/outbox/${id}`}>
       <Outbox scopeId={id} />
     </AppShell>
   );
