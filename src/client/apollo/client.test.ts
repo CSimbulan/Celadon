@@ -1,4 +1,5 @@
-import { ApolloClient, ApolloLink, gql, InMemoryCache } from "@apollo/client";
+import { ApolloClient, ApolloLink, InMemoryCache } from "@apollo/client";
+import { parse } from "graphql";
 import { Observable, of } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pageQueries, type Answer } from "../page-queries";
@@ -7,11 +8,8 @@ import { answerFromPage, askAfterEdits, editedDuringLoad } from "./client";
 
 // How the browser uses the data sent along with a page, and asks for the rest.
 
-const EDIT = gql`
-  mutation Edit {
-    edit
-  }
-`;
+// Not a gql`` tag: codegen checks those against the real API, which has no such edit.
+const EDIT = parse("mutation Edit { edit }");
 const tags = (name: string) => ({
   me: {
     __typename: "User",
