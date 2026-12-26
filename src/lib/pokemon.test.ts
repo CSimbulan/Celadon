@@ -8,6 +8,7 @@ import {
   formLabel,
   searchPokemon,
   speciesName,
+  type PokemonEntry,
 } from "./pokemon";
 import { parseGameType, POKEMON_TYPES, TYPE_INFO, typeFromSlug, typeSlug } from "./pokemon-types";
 
@@ -169,5 +170,36 @@ describe("costumes", () => {
     expect(choices("WOOPER_PALDEA_WINTER_2026_01")).toEqual(paldean);
     expect(choices("WOOPER")).toEqual(["WOOPER", "WOOPER_FALL_2023"]);
     expect(choices("WOOPER_FALL_2023")).toEqual(["WOOPER", "WOOPER_FALL_2023"]);
+  });
+
+  it("belong to the form with their types, or their letter, when the id doesn't name it", () => {
+    const entry = (id: string, extra: Partial<PokemonEntry> = {}): PokemonEntry => ({
+      ...SAMPLE_POKEMON[0]!,
+      id,
+      species: id.split("_")[0]!,
+      form: id.includes("_") ? id : null,
+      types: ["GHOST"],
+      costume: id.includes("2026"),
+      ...extra,
+    });
+    const list = [
+      entry("CORSOLA", { types: ["WATER", "ROCK"] }),
+      entry("CORSOLA_GALARIAN"),
+      entry("CORSOLA_SPRING_2026"),
+      entry("CORSOLA_FALL_2026", { types: ["WATER", "ROCK"] }),
+      entry("SINISTEA", { formOnly: true }),
+      entry("SINISTEA_ANTIQUE"),
+      entry("SINISTEA_A_HALLOWEEN_2026_01"),
+      entry("SINISTEA_PHONY"),
+      entry("SINISTEA_P_HALLOWEEN_2026_01"),
+    ];
+    const choices = (id: string) => costumeChoices(list, id).map((p) => p.id);
+    expect(choices("CORSOLA_GALARIAN")).toEqual(["CORSOLA_GALARIAN", "CORSOLA_SPRING_2026"]);
+    expect(choices("CORSOLA")).toEqual(["CORSOLA", "CORSOLA_FALL_2026"]);
+    expect(choices("SINISTEA_ANTIQUE")).toEqual([
+      "SINISTEA_ANTIQUE",
+      "SINISTEA_A_HALLOWEEN_2026_01",
+    ]);
+    expect(choices("SINISTEA_PHONY")).toEqual(["SINISTEA_PHONY", "SINISTEA_P_HALLOWEEN_2026_01"]);
   });
 });

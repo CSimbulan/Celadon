@@ -954,8 +954,10 @@ has no search or pagination and sleeps on Render's free tier (up to a minute to 
   `searchPokemon` leaves costumes out; the details editor's and the Wishlist column form's
   **Costume** button (`CostumePicker` in `OwnedPokemonDetails.tsx`, query `pokemonCostumes(id)`,
   `costumeChoices` in `src/lib/pokemon.ts`) offers them for the form that wears them or another of
-  its costumes. That's the form the costume's id starts with (`WOOPER_PALDEA_WINTER_2026_01`:
-  Paldean Wooper), else the plain form. It shows the costume's picture and name, and opens Choose
+  its costumes (`wearerOf`). That's the form the costume's id starts with
+  (`WOOPER_PALDEA_WINTER_2026_01`: Paldean Wooper) or, in a `formOnly` species, starts with the first
+  letter of (`SINISTEA_A_HALLOWEEN_2026_01`: Antique); else the one with the costume's types when the
+  plain form's differ (`CORSOLA_SPRING_2026`: Galarian); else the plain form. It shows the costume's picture and name, and opens Choose
   Costume (`CostumeChart`), a chart of every costume's picture (shiny when tagged Shiny) with a
   search box, scrolled to the one picked.
   Picking one closes it and switches the owned Pokémon's `pokemonId` to the costume form (nothing else is
