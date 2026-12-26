@@ -262,14 +262,25 @@ export function costumeChoices(entries: readonly PokemonEntry[], id: string): Po
 }
 
 /**
- * The form without a costume that a Pokémon is: the one a costume's id starts with
- * ("WOOPER_PALDEA_WINTER_2026_01" is a Paldean Wooper), else the plain form.
+ * The form without a costume that a Pokémon is. For a costume, the first of these that fits:
+ * - the form its id starts with ("WOOPER_PALDEA_WINTER_2026_01" is a Paldean Wooper);
+ * - for a species the game only has in its forms, the one its id starts with the first letter of
+ *   ("SINISTEA_A_HALLOWEEN_2026_01" is an Antique Sinistea);
+ * - when its types aren't the plain form's, the form with the same ones ("CORSOLA_SPRING_2026", a
+ *   Ghost type, is a Galarian Corsola);
+ * - the plain form.
  */
 function wearerOf(p: PokemonEntry, forms: readonly PokemonEntry[]): PokemonEntry | undefined {
   if (!p.costume) return p;
+  const plain = forms.find((f) => !f.form);
+  const others = forms.filter((f) => f.form && !f.costume);
+  const initial = (f: PokemonEntry) => `${f.species}_${f.id.charAt(f.species.length + 1)}_`;
+  const types = (f: PokemonEntry) => f.types.join();
   return (
-    forms.find((f) => f.form && !f.costume && p.id.startsWith(`${f.id}_`)) ??
-    forms.find((f) => !f.form)
+    others.find((f) => p.id.startsWith(`${f.id}_`)) ??
+    (plain?.formOnly ? others.find((f) => p.id.startsWith(initial(f))) : undefined) ??
+    (plain && types(plain) !== types(p) ? others.find((f) => types(f) === types(p)) : undefined) ??
+    plain
   );
 }
 
