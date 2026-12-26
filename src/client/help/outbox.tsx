@@ -164,12 +164,14 @@ export function outboxPokemonHelp(bulk: boolean): HelpTopic {
             <li>
               <Ui>Tags</Ui>: <Ui>Shiny</Ui>, <Ui>Female</Ui> (only for Pokémon that look different),{" "}
               <Ui>Lucky</Ui>, <Ui>Purified</Ui>, <Ui>XXS</Ui> or <Ui>XXL</Ui> (its size),{" "}
-              <Ui>Dynamax</Ui>, <Ui>Gigantamax</Ui> and <Ui>Background</Ui>. Shadow and Mega Pokémon
-              can&apos;t be traded, so they aren&apos;t offered.
+              <Ui>Dynamax</Ui> and <Ui>Gigantamax</Ui>. Shadow and Mega Pokémon can&apos;t be
+              traded, so they aren&apos;t offered. <Ui>Background</Ui> shows only on one tagged
+              without picking which, so you can turn it off.
             </li>
             <li>
               <Ui>Details</Ui>: level, IVs, CP, moves, background and <Ui>Costume</Ui> (for Pokémon
-              that have costumes, which the search leaves out), like a battle party&apos;s. With all
+              that have costumes, which the search leaves out), like a battle party&apos;s. Picking
+              a background adds the Background tag, which the page&apos;s search finds. With all
               three IVs, the level and CP fill each other in.
             </li>
             {bulk && (

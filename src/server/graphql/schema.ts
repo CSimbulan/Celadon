@@ -41,6 +41,7 @@ import { boardInputSchema, DEFAULT_BOARD_NAME, WORKING_ON_BOARD_LIMIT } from "..
 import {
   FLAG_LABELS,
   NO_DETAILS,
+  hasBackground,
   OWNED_POKEMON_FLAGS,
   ownedKey,
   ownedPokemonSchema,
@@ -647,12 +648,9 @@ async function pokemonList(ctx: Context): Promise<PokemonEntry[]> {
   }
 }
 
-/** Whether `from` and `to` are the same species, one in a costume (or two costumes): see costumeChoices. */
+/** Whether `from` and `to` are the same Pokémon, one in a costume (or two costumes): see costumeChoices. */
 async function isCostumeSwap(ctx: Context, from: string, to: string): Promise<boolean> {
-  const list = await pokemonList(ctx);
-  const species = list.find((p) => p.id === from)?.species;
-  const choices = species ? costumeChoices(list, species).map((p) => p.id) : [];
-  return choices.includes(from) && choices.includes(to);
+  return costumeChoices(await pokemonList(ctx), from).some((p) => p.id === to);
 }
 
 async function ownedFodder(ctx: Context, id: string): Promise<TradeFodderDoc> {
@@ -1270,6 +1268,10 @@ function buildSchema() {
       ...(Object.fromEntries(
         OWNED_POKEMON_FLAGS.map((f) => [f, t.boolean({ resolve: (p) => !!p[f] })]),
       ) as Record<(typeof OWNED_POKEMON_FLAGS)[number], ReturnType<typeof t.boolean>>),
+      background: t.boolean({
+        description: "Whether it has a special background: `locationCard`, or only tagged.",
+        resolve: (p) => hasBackground(p),
+      }),
       level: t.float({ nullable: true, resolve: (p) => p.level ?? null }),
       cp: t.int({ nullable: true, resolve: (p) => p.cp ?? null }),
       ivAttack: t.int({ nullable: true, resolve: (p) => p.ivAttack ?? null }),
@@ -2111,11 +2113,11 @@ function buildSchema() {
       pokemonCostumes: t.field({
         type: [PokemonRef],
         description:
-          "The Costume box's choices for a species: its plain form first, then each costume form " +
-          "in the game data's order. Empty when the species has no costumes.",
-        args: { species: t.arg.string({ required: true }) },
-        resolve: async (_root, { species }, ctx) =>
-          costumeChoices(await pokemonList(ctx), species.toUpperCase()),
+          "The Costume box's choices for a Pokémon, by its id (its own or a costume's): the form " +
+          "without a costume first, then each of its costumes in the game data's order. Empty when " +
+          "that form has none.",
+        args: { id: t.arg.id({ required: true }) },
+        resolve: async (_root, { id }, ctx) => costumeChoices(await pokemonList(ctx), id),
       }),
     }),
   });

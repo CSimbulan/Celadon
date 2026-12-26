@@ -757,7 +757,7 @@ describe("GraphQL", () => {
     const pikachu = await run(`{ pokemonSearch(query: "pikachu") { id } }`);
     expect(pikachu.data!.pokemonSearch).toEqual([{ id: "PIKACHU" }]);
     const costumes = await run(
-      `{ pikachu: pokemonCostumes(species: "pikachu") { id form costume } raichu: pokemonCostumes(species: "RAICHU") { id } }`,
+      `{ pikachu: pokemonCostumes(id: "PIKACHU") { id form costume } raichu: pokemonCostumes(id: "RAICHU") { id } }`,
     );
     expect(costumes.data).toEqual({
       pikachu: [

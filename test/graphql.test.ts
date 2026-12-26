@@ -1618,6 +1618,21 @@ describe("trade fodder", () => {
     expect(await list(ann)).toEqual([]);
   });
 
+  it("has the Background tag whenever it has a background", async () => {
+    const ash = await addAccount(ann, { name: "Ash" });
+    const locationCard = "lc_GoFest2024_madrid";
+    await run(ann, ADD, { a: ash.id, p: { pokemonId: "EEVEE", locationCard } });
+    const tags = async () => (await list(ann)).map((e: Data) => e.pokemon.background);
+    expect(await tags()).toEqual([true]);
+    // Saved while the tag could be turned off by itself.
+    await TradeFodderModel.updateOne({ accountId: ash.id }, { "pokemon.background": false });
+    expect(await tags()).toEqual([true]);
+    // Taking the background off takes the tag off.
+    const [eevee] = await list(ann);
+    await run(ann, UPDATE, { id: eevee.id, p: { pokemonId: "EEVEE" } });
+    expect(await tags()).toEqual([false]);
+  });
+
   it("switches costume on an entry, but not to another form or Pokémon", async () => {
     const ash = await addAccount(ann, { name: "Ash" });
     await run(ann, ADD, { a: ash.id, p: { pokemonId: "PIKACHU" } });

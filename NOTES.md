@@ -937,7 +937,9 @@ has no search or pagination and sleeps on Render's free tier (up to a minute to 
   saves them with it (`sb_GoFest2026_global` → `sb_gofest2026_global_2`). To find newly uploaded
   files, list the Cloudinary folder with the API keys in `.env.local` and compare with the list. The game
   data doesn't say which Pokémon can have which background, so the details editor's Background
-  search box (`BackgroundPicker`) offers all of them; picking one also turns on the Background tag. Stored as the
+  search box (`BackgroundPicker`) offers all of them. The Background tag follows the one picked
+  (`setBackground`; the schema and the API's `background` field make sure). Pokémon tagged by hand
+  before that have the tag alone, and only they show its toggle. The background is stored as the
   owned Pokémon's `locationCard`, and shown on its battle card behind the picture (the top band
   up to the name, filled edge to edge; 90 cards end in an empty transparent, white or black strip, which `SCENE_HEIGHT` and
   `locationCardUrl` crop off), with a soft white glow around the picture so it stands out from
@@ -950,10 +952,12 @@ has no search or pagination and sleeps on Render's free tier (up to a minute to 
   `parse.ts`): the game leaves Clone (`CHARIZARD_COPY_2019`, also Venusaur, Blastoise, Pikachu)
   and Psyduck's `SWIM_2025` unflagged.
   `searchPokemon` leaves costumes out; the details editor's and the Wishlist column form's
-  **Costume** button (`CostumePicker` in `OwnedPokemonDetails.tsx`, query `pokemonCostumes(species)`,
-  `costumeChoices` in `src/lib/pokemon.ts`) offers them for a plain form or another costume: it
-  shows the costume's picture and name, and opens Choose Costume (`CostumeChart`), a chart of
-  every costume's picture (shiny when tagged Shiny) with a search box, scrolled to the one picked.
+  **Costume** button (`CostumePicker` in `OwnedPokemonDetails.tsx`, query `pokemonCostumes(id)`,
+  `costumeChoices` in `src/lib/pokemon.ts`) offers them for the form that wears them or another of
+  its costumes. That's the form the costume's id starts with (`WOOPER_PALDEA_WINTER_2026_01`:
+  Paldean Wooper), else the plain form. It shows the costume's picture and name, and opens Choose
+  Costume (`CostumeChart`), a chart of every costume's picture (shiny when tagged Shiny) with a
+  search box, scrolled to the one picked.
   Picking one closes it and switches the owned Pokémon's `pokemonId` to the costume form (nothing else is
   stored). `updateTradeFodder` allows that one change of Pokémon (`isCostumeSwap`).
 - **Uploaded pictures.** `src/server/pokemon/uploaded-icons.ts` lists every file in the Cloudinary

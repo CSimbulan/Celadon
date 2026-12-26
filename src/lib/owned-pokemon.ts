@@ -163,6 +163,20 @@ export function setFlag(p: OwnedPokemon, flag: OwnedPokemonFlag, on: boolean): O
 /** The tags that are on, in display order. */
 export const flagsOf = (p: OwnedPokemon) => OWNED_POKEMON_FLAGS.filter((f) => p[f]);
 
+/**
+ * Whether it has the Background tag: picking a background gives it. Ones tagged by hand, before
+ * the tag followed the pick, have it without one.
+ */
+export const hasBackground = (p: { background?: boolean | null; locationCard?: string | null }) =>
+  !!p.background || !!p.locationCard;
+
+/** The same Pokémon with this background (or none), and the Background tag to match. */
+export const setBackground = <T extends OwnedPokemon>(p: T, locationCard: string | null): T => ({
+  ...p,
+  locationCard,
+  background: !!locationCard,
+});
+
 /** Its size tag, or null when it's neither XXS nor XXL. */
 export const sizeOf = (p: Pick<OwnedPokemon, (typeof SIZE_FLAGS)[number]>) =>
   SIZE_FLAGS.find((f) => p[f]) ?? null;
@@ -236,4 +250,5 @@ export const ownedPokemonSchema = z
   .refine(
     (p) => OWNED_POKEMON_FLAGS.every((f) => !p[f] || CONFLICTS[f].every((other) => !p[other])),
     { message: "Those tags can't go together" },
-  );
+  )
+  .overwrite((p) => ({ ...p, background: hasBackground(p) }));

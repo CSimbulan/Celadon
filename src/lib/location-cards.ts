@@ -339,6 +339,8 @@ const WORDS: Record<string, string> = {
 const LABELS: Partial<Record<LocationCard, string>> = {
   // A new version of GO Fest 2026 Global, not a second background.
   sb_gofest2026_global_2: "GO Fest 2026 Global",
+  // With the name players know it by, so searching for that finds it.
+  sb_GoFest2025_Eternatus: "GO Fest 2025 Eternatus (Dark Skies)",
   // Named like "GO Fest 2025 Eternatus", not "Zacian Go Fest 2025".
   sb_zacian_go_fest_2025: "GO Fest 2025 Zacian",
   sb_zamazenta_go_fest_2025: "GO Fest 2025 Zamazenta",

@@ -149,7 +149,11 @@ test("add, combine, change, filter and delete Outbox Pokémon, and add an Outbox
   // Edit the Eevee's tags (XXL turns XXS off, and shows on the tile); Delete in its editor
   // removes it too.
   await misty.getByRole("button", { name: "Edit Lucky Eevee (2)" }).click();
-  await editEevee.getByRole("button", { name: "Background" }).click();
+  // Picking a background in Details adds the Background tag, which has no button of its own.
+  await expect(editEevee.getByRole("group", { name: "Tags" })).not.toContainText("Background");
+  await editEevee.getByRole("button", { name: "Details" }).click();
+  await editEevee.getByRole("combobox", { name: "Background" }).fill("dark skies");
+  await page.getByRole("option", { name: "GO Fest 2025 Eternatus (Dark Skies)" }).click();
   await editEevee.getByRole("button", { name: "XXS" }).click();
   await editEevee.getByRole("button", { name: "XXL" }).click();
   await expect(editEevee.getByRole("button", { name: "XXS" })).toHaveAttribute(

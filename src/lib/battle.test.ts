@@ -42,6 +42,7 @@ import {
   ownedPokemon,
   ownedPokemonSchema,
   PARTY_FLAGS,
+  setBackground,
   setFlag,
   sizeOf,
 } from "./owned-pokemon";
@@ -105,6 +106,20 @@ describe("owned Pokémon", () => {
     expect(message("level", NaN)).toBe("Levels go from 1 to 51 in half steps");
     expect(message("ivAttack", NaN)).toBe("IVs go from 0 to 15");
     expect(message("cp", 1500)).toBeUndefined();
+  });
+
+  it("have the Background tag when a background is picked, and only then", () => {
+    const card = "lc_GoFest2024_madrid";
+    const picked = setBackground(ownedPokemon("EEVEE"), card);
+    expect(picked).toMatchObject({ locationCard: card, background: true });
+    expect(setBackground(picked, null)).toEqual(ownedPokemon("EEVEE"));
+    // Saved together, whatever was sent.
+    const saved = (p: object) => ownedPokemonSchema.parse({ pokemonId: "EEVEE", ...p }).background;
+    expect(saved({ locationCard: card })).toBe(true);
+    expect(saved({ locationCard: card, background: false })).toBe(true);
+    expect(saved({})).toBe(false);
+    // One tagged by hand, before the tag followed the pick.
+    expect(saved({ background: true })).toBe(true);
   });
 
   it("validates ids and refuses clashing tags", () => {

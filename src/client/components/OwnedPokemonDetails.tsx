@@ -28,8 +28,8 @@ import {
   locationCardMatches,
 } from "@/lib/location-cards";
 import { MOVE_TYPES } from "@/lib/move-types";
-import { detailsShape, type PokemonDetails } from "@/lib/owned-pokemon";
-import { canWearCostume, type PokemonStats } from "@/lib/pokemon";
+import { detailsShape, setBackground, type PokemonDetails } from "@/lib/owned-pokemon";
+import type { PokemonStats } from "@/lib/pokemon";
 import { PokemonCostumesQuery } from "../operations";
 import type { OwnedPokemonView } from "./OwnedPokemon";
 import { moveLabel } from "./OwnedPokemon";
@@ -226,10 +226,10 @@ const fold = (s: string) =>
 
 /**
  * The Costume field: a button showing the costume (its picture and name, or "No costume") that
- * opens a chart of the species' costumes from the game data (Pikachu has dozens), each with its
- * picture, plain form first. Picking one switches the Pokémon to that costume form, so its name
- * and picture follow; the ✕ turns it back. Shows nothing for a species without costumes, or for
- * another form (an Alolan Raichu can't wear one); the Pokémon search leaves costumes out.
+ * opens a chart of its costumes from the game data (Pikachu has dozens), each with its picture,
+ * "No Costume" first. Picking one switches the Pokémon to that costume form, so its name and
+ * picture follow; the ✕ turns it back. Shows nothing for a Pokémon without costumes; a form has
+ * its own (Paldean Wooper's aren't regular Wooper's). The Pokémon search leaves costumes out.
  */
 export function CostumePicker({
   pokemon,
@@ -245,13 +245,12 @@ export function CostumePicker({
 }) {
   const [open, setOpen] = useState(false);
   const labelId = useId();
-  const wearable = !!pokemon && canWearCostume(pokemon);
   const { data } = useQuery(PokemonCostumesQuery, {
-    variables: { species: pokemon?.species ?? "" },
-    skip: !wearable,
+    variables: { id: pokemon?.id ?? "" },
+    skip: !pokemon,
   });
   const choices = data?.pokemonCostumes ?? [];
-  if (!pokemon || !wearable || !choices.some((c) => c.id === pokemon.id)) return null;
+  if (!pokemon || !choices.some((c) => c.id === pokemon.id)) return null;
 
   const plain = choices[0]!;
   const name = pokemon.costume ? (pokemon.form ?? "Costume") : "No costume";
@@ -314,8 +313,8 @@ export function CostumePicker({
 }
 
 /**
- * The Choose Costume dialog: every costume of the species as a picture with its name, "No
- * Costume" (the plain form) first, filtered by the search box. Clicking one picks it and closes.
+ * The Choose Costume dialog: every costume of the Pokémon as a picture with its name, "No
+ * Costume" first, filtered by the search box. Clicking one picks it and closes.
  */
 function CostumeChart({
   choices,
@@ -651,14 +650,7 @@ export function OwnedPokemonDetails({
       <div className="flex flex-col gap-3 sm:flex-row sm:gap-2">
         <BackgroundPicker
           value={pokemon.locationCard}
-          onChange={(card) =>
-            onChange({
-              ...pokemon,
-              locationCard: card,
-              // Picking a background also marks it with the Background tag (the Outbox's).
-              background: card ? true : pokemon.background,
-            })
-          }
+          onChange={(card) => onChange(setBackground(pokemon, card))}
         />
         <CostumePicker
           pokemon={pokemon.pokemon}

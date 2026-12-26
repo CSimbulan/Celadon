@@ -9,6 +9,7 @@ import {
   NO_DETAILS,
   ownedKey,
   ownedPokemon,
+  setBackground,
   TRADE_FLAGS,
   type OwnedPokemon,
 } from "@/lib/owned-pokemon";
@@ -286,7 +287,11 @@ function TradeForm({
                 setPicked(p);
                 // Details belong to one Pokémon (its moves, its CP): start them again. The Bulk
                 // page's Level up front stays.
-                setTags((t) => ({ ...t, ...NO_DETAILS, level: bulk ? t.level : null }));
+                setTags((t) => ({
+                  ...setBackground(t, null),
+                  ...NO_DETAILS,
+                  level: bulk ? t.level : null,
+                }));
                 setDetailsKey((k) => k + 1);
                 if (p) setErrors((e) => ({ ...e, pokemon: undefined }));
               }}

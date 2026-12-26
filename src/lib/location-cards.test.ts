@@ -19,6 +19,13 @@ describe("location card search", () => {
     expect(locationCardMatches("lc_CitySafari2024_saopaulo", "são paulo")).toBe(true);
     expect(locationCardMatches("lc_CitySafari2024_saopaulo", "sao paulo")).toBe(true);
   });
+
+  it("finds the GO Fest 2025 Eternatus background by Dark Skies, and only that one", () => {
+    const found = (query: string) => LOCATION_CARDS.filter((c) => locationCardMatches(c, query));
+    expect(found("dark skies")).toEqual(["sb_GoFest2025_Eternatus"]);
+    expect(found("Dark Skies 2025")).toEqual(["sb_GoFest2025_Eternatus"]);
+    expect(found("eternatus")).toEqual(["sb_GoFest2025_Eternatus"]);
+  });
 });
 
 describe("location card images", () => {
@@ -56,6 +63,7 @@ describe("location card names", () => {
     ["lc_ESA_ciudadDeLasArtes", "ESA Ciudad de las Artes"],
     ["sb_9thAnniversary", "9th Anniversary"],
     ["sb_10thAnniversary", "10th Anniversary"],
+    ["sb_GoFest2025_Eternatus", "GO Fest 2025 Eternatus (Dark Skies)"],
     ["sb_zacian_go_fest_2025", "GO Fest 2025 Zacian"],
     ["sb_zamazenta_go_fest_2025", "GO Fest 2025 Zamazenta"],
     ["sb_2024_decemberCdRecap", "December Community Day Recap 2024"],

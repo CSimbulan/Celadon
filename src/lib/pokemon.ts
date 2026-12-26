@@ -247,20 +247,31 @@ export function searchPokemon(
 }
 
 /**
- * The Costume box's choices for a species: its plain form first, then each costume (forms the
- * game data marks `isCostume`, e.g. Pikachu's "Pop Star") in the game data's order. Empty when the
- * species has no costumes. Only the plain form and its costumes can switch between each other:
- * see canWearCostume.
+ * The Costume box's choices for a Pokémon (or for one already in a costume): the form that wears
+ * them first, then each of its costumes (forms the game data marks `isCostume`, e.g. Pikachu's
+ * "Pop Star") in the game data's order. Empty when that form has no costumes. Only these can
+ * switch between each other.
  */
-export function costumeChoices(entries: readonly PokemonEntry[], species: string): PokemonEntry[] {
-  const forms = entries.filter((e) => e.species === species);
-  const plain = forms.find((e) => !e.form);
-  const costumes = forms.filter((e) => e.costume);
-  return plain && costumes.length > 0 ? [plain, ...costumes] : [];
+export function costumeChoices(entries: readonly PokemonEntry[], id: string): PokemonEntry[] {
+  const picked = entries.find((e) => e.id === id);
+  if (!picked) return [];
+  const forms = entries.filter((e) => e.species === picked.species);
+  const wearer = wearerOf(picked, forms);
+  const costumes = forms.filter((e) => e.costume && wearerOf(e, forms) === wearer);
+  return wearer && costumes.length > 0 ? [wearer, ...costumes] : [];
 }
 
-/** Whether a Pokémon can switch costume: it's the plain form or already in a costume. */
-export const canWearCostume = (p: Pick<PokemonEntry, "form" | "costume">) => !p.form || p.costume;
+/**
+ * The form without a costume that a Pokémon is: the one a costume's id starts with
+ * ("WOOPER_PALDEA_WINTER_2026_01" is a Paldean Wooper), else the plain form.
+ */
+function wearerOf(p: PokemonEntry, forms: readonly PokemonEntry[]): PokemonEntry | undefined {
+  if (!p.costume) return p;
+  return (
+    forms.find((f) => f.form && !f.costume && p.id.startsWith(`${f.id}_`)) ??
+    forms.find((f) => !f.form)
+  );
+}
 
 /** Moves whose game id names a form the game doesn't show (Morpeko's two Aura Wheels). */
 const MOVE_NAMES: Record<string, string> = {

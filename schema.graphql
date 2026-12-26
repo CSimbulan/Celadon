@@ -757,6 +757,7 @@ type NoteTag {
 A Pokémon an account owns, with its tags. Shared by the trackers (battle parties first).
 """
 type OwnedPokemon {
+  """Whether it has a special background: `locationCard`, or only tagged."""
   background: Boolean!
   chargedMove: String
   chargedMove2: String
@@ -954,9 +955,9 @@ type Query {
   pokemon(id: ID!): Pokemon
 
   """
-  The Costume box's choices for a species: its plain form first, then each costume form in the game data's order. Empty when the species has no costumes.
+  The Costume box's choices for a Pokémon, by its id (its own or a costume's): the form without a costume first, then each of its costumes in the game data's order. Empty when that form has none.
   """
-  pokemonCostumes(species: String!): [Pokemon!]!
+  pokemonCostumes(id: ID!): [Pokemon!]!
 
   """
   Every form of a species, base form first (e.g. "UNOWN" for the letters).

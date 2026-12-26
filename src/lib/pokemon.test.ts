@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { SAMPLE_POKEMON } from "../server/pokemon/sample";
 import { contrastRatio } from "./contrast";
 import {
-  canWearCostume,
   costumeChoices,
   displayName,
   editDistance,
@@ -136,15 +135,39 @@ describe("costumes", () => {
     ]);
   });
 
-  it("are empty for a species without costumes, even one with other forms", () => {
+  it("are the same when it's already in one", () => {
+    expect(costumeChoices(SAMPLE_POKEMON, "PIKACHU_POP_STAR")).toEqual(
+      costumeChoices(SAMPLE_POKEMON, "PIKACHU"),
+    );
+  });
+
+  it("are empty for a Pokémon without costumes, even one with other forms", () => {
     expect(costumeChoices(SAMPLE_POKEMON, "RAICHU")).toEqual([]);
+    expect(costumeChoices(SAMPLE_POKEMON, "RAICHU_ALOLA")).toEqual([]);
     expect(costumeChoices(SAMPLE_POKEMON, "MEWTWO")).toEqual([]);
     expect(costumeChoices(SAMPLE_POKEMON, "NOPE")).toEqual([]);
   });
 
-  it("can only be worn by the plain form or another costume", () => {
-    expect(canWearCostume({ form: null, costume: false })).toBe(true);
-    expect(canWearCostume({ form: "Fall 2019", costume: true })).toBe(true);
-    expect(canWearCostume({ form: "Alola", costume: false })).toBe(false);
+  it("belong to the form they're named after", () => {
+    const sample = SAMPLE_POKEMON[0]!;
+    const entry = (id: string, form: string | null, costume = false) => ({
+      ...sample,
+      id,
+      species: "WOOPER",
+      form,
+      costume,
+    });
+    const list = [
+      entry("WOOPER", null),
+      entry("WOOPER_PALDEA", "Paldea"),
+      entry("WOOPER_PALDEA_WINTER_2026_01", "Paldea Winter 2026", true),
+      entry("WOOPER_FALL_2023", "Fall 2023", true),
+    ];
+    const choices = (id: string) => costumeChoices(list, id).map((p) => p.id);
+    const paldean = ["WOOPER_PALDEA", "WOOPER_PALDEA_WINTER_2026_01"];
+    expect(choices("WOOPER_PALDEA")).toEqual(paldean);
+    expect(choices("WOOPER_PALDEA_WINTER_2026_01")).toEqual(paldean);
+    expect(choices("WOOPER")).toEqual(["WOOPER", "WOOPER_FALL_2023"]);
+    expect(choices("WOOPER_FALL_2023")).toEqual(["WOOPER", "WOOPER_FALL_2023"]);
   });
 });

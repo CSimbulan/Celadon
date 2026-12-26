@@ -119,7 +119,11 @@ export function FlagBadges({
   );
 }
 
-/** One toggle per tag in `flags`; turning one on turns off the ones it can't go with. */
+/**
+ * One toggle per tag in `flags`; turning one on turns off the ones it can't go with. Background
+ * follows the background picked in Details, so it's only here on a Pokémon tagged without one (from
+ * before that), to turn it off.
+ */
 export function FlagToggles<T extends OwnedPokemon>({
   pokemon,
   onChange,
@@ -135,7 +139,11 @@ export function FlagToggles<T extends OwnedPokemon>({
 }) {
   const toggle = (f: OwnedPokemonFlag) => onChange(setFlag(pokemon, f, !pokemon[f]) as T);
   const data = picked ?? (pokemon as Partial<OwnedPokemonView>).pokemon;
-  const shown = flags.filter((f) => f !== "female" || pokemon.female || !!data?.femaleImageUrl);
+  const shown = flags.filter((f) =>
+    f === "female"
+      ? pokemon.female || !!data?.femaleImageUrl
+      : f !== "background" || (pokemon.background && !pokemon.locationCard),
+  );
   return (
     <div className="flex flex-wrap gap-1" role="group" aria-label="Tags">
       {shown.map((f) => (

@@ -325,8 +325,8 @@ export const costumeHelp: HelpTopic = {
       <p>
         Every costume the game has for this Pokémon, each with its picture (shiny when the Pokémon
         is tagged Shiny). Click one to pick it: the Pokémon becomes that costume form, with its own
-        name, picture and the Costume tag. <Ui>No Costume</Ui> (first) turns it back to its plain
-        form. The one picked now is outlined.
+        name, picture and the Costume tag. <Ui>No Costume</Ui> (first) takes the costume off again.
+        The one picked now is outlined.
       </p>
       <p>
         Type in the search box to find a costume by name (&ldquo;hat&rdquo;, &ldquo;2019&rdquo;).{" "}
